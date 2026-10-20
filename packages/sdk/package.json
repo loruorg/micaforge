@@ -61,9 +61,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "node scripts/build.mjs && tsc -p tsconfig.build.json && node scripts/size.mjs",
+    "build": "node scripts/build.mjs && tsrs -p tsconfig.build.json && node scripts/size.mjs",
     "size": "node scripts/size.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsrs -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "prepublishOnly": "npm run build"
@@ -73,7 +73,7 @@
     "esbuild": "^0.25.0",
     "jsdom": "^26.1.0",
     "react": "^19.2.7",
-    "typescript": "^6.0.3",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "vitest": "^3.2.4"
   },
   "peerDependencies": {

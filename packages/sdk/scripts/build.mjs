@@ -10,7 +10,7 @@
  *   dist/vue.js  dist/svelte.js
  *   dist/react.js  dist/next.js   built apart so they can carry "use client"
  *
- * Declarations come from `tsc -p tsconfig.build.json`, which the build script runs next.
+ * Declarations come from `tsrs -p tsconfig.build.json`, which the build script runs next.
  */
 import { build } from "esbuild";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";

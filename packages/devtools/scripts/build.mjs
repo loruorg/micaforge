@@ -8,7 +8,7 @@
  *
  * The tracker helpers the overlay replays (`bucket`, `maskUrl`, ...) are bundled from
  * `@micaforge/sdk`, so the script-tag build stands alone and the ESM build carries the same
- * rules the tracker runs. Declarations come from `tsc -p tsconfig.build.json`, run next.
+ * rules the tracker runs. Declarations come from `tsrs -p tsconfig.build.json`, run next.
  *
  * There is no size budget: this file is never on a production page. Its size is printed so
  * a change that makes it heavy is at least seen.

@@ -653,7 +653,7 @@ Citation Gap. Exclude a health check, not a content type.
 ## Development
 
 ```bash
-pnpm --filter @micaforge/sdk-server build       # tsc to dist/
+pnpm --filter @micaforge/sdk-server build       # tsrs to dist/
 pnpm --filter @micaforge/sdk-server typecheck
 pnpm --filter @micaforge/sdk-server test
 ```

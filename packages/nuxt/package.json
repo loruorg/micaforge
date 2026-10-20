@@ -34,8 +34,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsrs -p tsconfig.build.json",
+    "typecheck": "tsrs -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "prepublishOnly": "npm run build"
@@ -50,7 +50,7 @@
     "@nuxt/schema": "^4.6.0",
     "@types/node": "^24.13.3",
     "jsdom": "^26.1.0",
-    "typescript": "^6.0.3",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "vitest": "^3.2.4",
     "vue": "^3.5.43"
   },
