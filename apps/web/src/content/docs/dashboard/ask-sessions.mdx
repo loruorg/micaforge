@@ -30,17 +30,21 @@ the path search too. To read other sessions, change those before you ask.
 
 ## What the model reads
 
-For each session, one session at a time:
+For each session:
 
+- when it started, how long it was, the device, browser, system and country, and how the
+  visitor arrived
 - the pages, in order
 - the events and the errors
 - the [frustration signals](/docs/tracking/frustration-signals): rage clicks, dead clicks and
   abandoned forms
-- when the session has a [recording](/docs/tracking/session-replay), the clicks and the inputs
-  from it
+- when the session has a [recording](/docs/tracking/session-replay), what was clicked, which
+  fields were used and the alerts and error messages the page showed
 
-Input values are never read. The model sees that a field was used, never what was typed.
-This is what goes to the model provider.
+This is what goes to the model provider. The visitor hash, the `identify()` id and traits,
+query strings, the city and property values that are email addresses are never sent. Input
+values are never read: the model sees that a field was used, never what was typed. Blocked
+and masked parts of a recording are never quoted.
 
 ## At most 100 sessions
 
