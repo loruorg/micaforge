@@ -540,9 +540,10 @@ describe("plugins", () => {
       forms: "1",
       track404: "",
       tags: "on",
+      replay: "",
     } as TrackerConfig);
     expect(all.scripts).toEqual(
-      ["errors", "frustration", "forms", "track404", "tags"].map((k) => ENDPOINT + "/p/" + k + ".js"),
+      ["errors", "frustration", "forms", "tags", "replay", "track404"].map((k) => ENDPOINT + "/p/" + k + ".js"),
     );
   });
 
@@ -592,6 +593,23 @@ describe("plugins", () => {
     mf.optOut();
     mf.x("error", { name: "TypeError", raw: true });
     expect(b.sent).toHaveLength(2);
+  });
+
+  it("hands a plugin the payload it would send, and only when it would send it", () => {
+    const b = stubBrowser();
+    const mf = start({ autoPageview: false, mask: ["/docs/*"], exclude: ["/private/**"] });
+    const built: any[] = [];
+    mf.x("custom", { raw: true, f: (p) => built.push(p) });
+    expect(b.sent).toHaveLength(0);
+    expect(built).toHaveLength(1);
+    expect(built[0]).toMatchObject({ s: 1, u: "https://example.com/docs/*?a=1" });
+
+    b.location.pathname = "/private/x";
+    mf.x("custom", { raw: true, f: (p) => built.push(p) });
+    b.location.pathname = "/docs/x";
+    mf.optOut();
+    mf.x("custom", { raw: true, f: (p) => built.push(p) });
+    expect(built).toHaveLength(1);
   });
 
   it("gives a plugin the moment the page hides, and flush() too", () => {
@@ -887,6 +905,7 @@ describe("script tag configuration", () => {
         "data-errors": "",
         "data-frustration": "",
         "data-tags": "",
+        "data-replay": "",
       }),
       "https://example.com",
     )!;
@@ -909,6 +928,7 @@ describe("script tag configuration", () => {
     expect(flagOn(cfg.errors, false)).toBe(true);
     expect(flagOn(cfg.frustration, false)).toBe(true);
     expect(flagOn(cfg.tags, false)).toBe(true);
+    expect(flagOn(cfg.replay, false)).toBe(true);
   });
 
   it("reads data-strip-query alone as the whole query string", () => {

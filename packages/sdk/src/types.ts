@@ -148,6 +148,9 @@ export interface TrackerConfig {
   /** send a custom event for every click on a `data-track` element. Default false.
    *  Loads the `tags` plugin. */
   tags?: Flagish;
+  /** record the session for replay, when the site has replay on. Default false.
+   *  Loads the `replay` plugin. */
+  replay?: Flagish;
 }
 
 /**
@@ -160,6 +163,12 @@ export interface PluginEvent {
   props?: Props;
   vitals?: Vitals;
   raw?: boolean;
+  /**
+   * Hand the built payload here instead of sending it. For a plugin whose
+   * body is not a hit (the replay recorder): it learns that the core would
+   * send from this page now, and the page address the core would report.
+   */
+  f?: (p: Payload) => void;
 }
 
 /** Per-call pageview overrides. */

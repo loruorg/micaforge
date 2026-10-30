@@ -55,7 +55,7 @@ copyFileSync(join(dist, "mf.js"), join(dist, "mf.min.js"));
 // 1b. The plugins. One IIFE each, because the tracker appends one <script> per
 //     feature the site turned on and each must run on its own. Their names are
 //     the closed set the server serves; `size.mjs` holds each to a budget.
-const PLUGINS = ["vitals", "errors", "frustration", "forms", "track404", "tags"];
+const PLUGINS = ["vitals", "errors", "frustration", "forms", "track404", "tags", "replay"];
 mkdirSync(join(dist, "p"), { recursive: true });
 for (const name of PLUGINS) {
   const out = await build({

@@ -26,6 +26,7 @@ const PLUGIN_BUDGETS = {
   forms: 384,
   track404: 384,
   tags: 512,
+  replay: 5120,
 };
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 

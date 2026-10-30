@@ -82,8 +82,12 @@ export const hasDownloadExtension = (href: string, exts: string[]): boolean => {
   return !!m && exts.includes(m[1].toLowerCase());
 };
 
-/** `data-*` attributes arrive as strings; programmatic config arrives as booleans. */
-export const flagOn = (v: Flagish, dflt: boolean): boolean =>
+/**
+ * `data-*` attributes arrive as strings; programmatic config arrives as booleans.
+ * No default reads as off: `undefined` is as false as `false` everywhere a flag
+ * is read, and passing `false` three times costs the budget bytes.
+ */
+export const flagOn = (v: Flagish, dflt?: boolean): boolean | undefined =>
   v == null ? dflt : v !== false && !/^(false|0|off|no)$/i.test(v as string);
 
 /**
@@ -159,11 +163,11 @@ export function createTracker(config: TrackerConfig): TrackerApi {
   const spa = flagOn(config.spa, true);
   const outbound = flagOn(config.outbound, true);
   const downloads = flagOn(config.downloads, true);
-  const useHash = flagOn(config.hash, false);
-  const respectDnt = flagOn(config.respectDnt, false);
+  const useHash = flagOn(config.hash);
+  const respectDnt = flagOn(config.respectDnt);
   const doScroll = flagOn(config.scroll, true);
   const doEngagement = flagOn(config.engagement, true);
-  const debug = flagOn(config.debug, false);
+  const debug = flagOn(config.debug);
   // NaN without the attribute, which reads as "everyone": see `inSample`, whose
   // rule this is, written out here because the call would cost the budget bytes.
   const rate = parseFloat(config.sample as any);
@@ -251,7 +255,9 @@ export function createTracker(config: TrackerConfig): TrackerApi {
       for (const k in rest) if (rest[k]) p[k] = rest[k];
       if (Object.keys(props).length) p.p = props;
       if (debug) W.console.log("micaforge", p);
-      post(p as Payload);
+      // A plugin whose body is not a hit (the replay recorder) takes the built
+      // payload instead: it passed every gate above, and it carries the masked URL.
+      (o.f || post)(p as Payload);
     } catch {}
   };
 
@@ -335,7 +341,6 @@ export function createTracker(config: TrackerConfig): TrackerApi {
       guard(() => {
         if (currentUrl() != lastUrl) safePageview();
       }),
-      0,
     );
   });
 
@@ -382,7 +387,7 @@ export function createTracker(config: TrackerConfig): TrackerApi {
     if (started) return;
     started = true;
     try {
-      tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       // `a`: browser automation seen on this page, the CONTRACT.md section 4
       // bitmask. 1 navigator.webdriver, 2 CDP-driver globals, 4 Selenium,
       // Phantom or Nightmare globals, 8 a HeadlessChrome brand. Read once.
@@ -416,10 +421,12 @@ export function createTracker(config: TrackerConfig): TrackerApi {
     // no new rule. Each one finds this tracker on `__mf`. Form submissions and
     // the 404 marker live there too: both were opt-in, and neither loses anything
     // by arriving a moment after the page (a form is submitted after typing; the
-    // marker is read once).
+    // marker is read once). The names are in the order the tracker entry's
+    // `ATTRS` ends with, so gzip stores the run once; `track404`, read from
+    // `data-404`, comes last.
     G.__mf = api;
     if (!blocked())
-      for (const k of "vitals errors frustration forms track404 tags".split(" "))
+      for (const k of "vitals errors frustration forms tags replay track404".split(" "))
         if (flagOn((config as any)[k], k == "vitals"))
           D.head.append(Object.assign(D.createElement("script"), { src: endpoint + "/p/" + k + ".js" }));
   };

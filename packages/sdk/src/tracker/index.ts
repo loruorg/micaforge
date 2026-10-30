@@ -11,7 +11,7 @@ import type { TrackerApi, TrackerConfig } from "../types.js";
 
 /** Every attribute whose name is its config key in kebab-case. */
 const ATTRS =
-  "autoPageview spa outbound downloads hash respectDnt scroll engagement debug sample vitals errors frustration forms tags";
+  "autoPageview spa outbound downloads hash respectDnt scroll engagement debug sample vitals errors frustration forms tags replay";
 
 const split = (v: string | null): string[] =>
   (v || "")
