@@ -767,6 +767,7 @@ With nothing set, no outbound call is made. Full variable list:
 |---|---|
 | `ai_conversations` | `id`, `site_id`, `user_id`, `title`, `created_at`, `updated_at` |
 | `ai_messages` | `id`, `conversation_id`, `role` (`user`\|`assistant`), `content`, `tool_calls` jsonb, `error`, `created_at` |
+| `ai_session_questions` | `id`, `site_id`, `user_id`, `question`, `scope` jsonb, `status` (`running`\|`done`\|`failed`), `matched`, `total`, `read`, `result` jsonb (exactly when `done`), `error` (exactly when `failed`), `created_at`, `updated_at` |
 | `investigations` | `id`, `site_id`, `signal_key`, `title`, `status` (`open`\|`monitoring`\|`resolved`), `severity`, `metric`, `dimension`, `dimension_value`, `direction`, `current_value`, `baseline_value`, `change_pct`, `window_label`, `findings`, `evidence`, `explanation`, `explanation_status` (`ready`\|`not_configured`\|`failed`), `calm_checks`, `created_at`, `updated_at`, `next_check_at`, `resolved_at`; unique `(site_id, signal_key)` where status is `open` or `monitoring` |
 | `investigation_events` | `id`, `investigation_id`, `kind` (`opened`\|`checked`\|`explained`\|`status`\|`posted`), `summary`, `data`, `created_at` |
 | `insight_subscriptions` | `site_id`, `user_id`, `weekly_digest` |
@@ -786,6 +787,7 @@ SHA-256 digests; authorization codes and chat link codes live in Valkey only.
 ```
 GET  /api/ai/status                     POST /api/ai/ask (JSON, or SSE with Accept: text/event-stream)
 GET  /api/ai/conversations?site=        GET|DELETE /api/ai/conversations/:id
+GET|POST /api/ai/sessions[?site=]       GET|DELETE /api/ai/sessions/:id
 GET  /api/investigations?site=&status=  GET|PATCH /api/investigations/:id
 POST /api/investigations/scan?site=     GET|PUT /api/insights/subscription?site=
 GET  /api/chat/status                   GET /api/chat/links?site=   DELETE /api/chat/links/:id
@@ -808,6 +810,18 @@ GET|POST /api/oauth/consent             GET /api/oauth/grants   DELETE /api/oaut
   calls with the equivalent stats request and the exact SQL each read ran. The model's tools
   are bounded to one authorised site and keep the caller's filters; `visitor_id` and
   `identified_id` are refused. `/api/ai/ask` and `/api/mcp` have a 115 s budget.
+- **Questions about sessions.** `POST /api/ai/sessions` takes `site`, `question` (1–500
+  characters), the envelope's window, `tz` and `filters`, and `recorded` (only sessions with a
+  recording). It takes one unit of the allowance, stores the question `running` and answers at
+  once; the work runs for at most 240 s. It reads the newest 100 human sessions in scope
+  (`matched` is how many there were), 20 to a model call, then one call groups the answers. The
+  model names sessions; the server counts them, and a theme holds only sessions that were read.
+  `result` is `{summary, read, relevant, themes: [{label, description, count, sessions}],
+  sessions: [{session_id, started, duration_s, pages, device_type, browser, os, country,
+  entry_path, exit_path, recorded, relevant, answer, themes}]}`. A transcript carries no
+  visitor hash, `identified_id`, `identify` traits, query string, city or email-like property
+  value, and no input value from a recording. A `running` row untouched for 6 minutes is closed
+  as `failed` on the next read.
 - **API keys.** `/api/feedback*` needs `stats:read`; `/api/annotations` needs `stats:read`
   to read and `manage:write` to write. `/api/ai/*`, `/api/investigations*`, `/api/insights/*`,
   `/api/chat/*` and `/api/oauth/*` refuse keys.
