@@ -30,6 +30,7 @@ import {
   CheckRow,
   Foot,
   Note,
+  NumberInput,
   QueryState,
   Result,
   Spec,
@@ -59,6 +60,16 @@ interface IngestKey {
   key: string;
   rotated_at?: string | null;
 }
+
+/** `GET /api/sites/:site/replay`. A site nobody has set is off. */
+interface ReplaySwitch {
+  enabled: boolean;
+  sample_rate: number;
+  mask_text: boolean;
+  updated_at?: string | null;
+}
+
+const rateIsValid = (n: number) => Number.isInteger(n) && n >= 1 && n <= 100;
 
 /* ── the install status ──────────────────────────────────────────────────── */
 
@@ -118,8 +129,9 @@ function Listener({ live, siteId }: { live: HasData | undefined; siteId: string 
 
 /* ── snippets, built from the options actually set ───────────────────────── */
 
-function scriptTag(siteNo: number, o: TrackingOptions): string {
+function scriptTag(siteNo: number, o: TrackingOptions, replay: boolean): string {
   const attrs: string[] = [`src="${publicOrigin()}/mf.js"`, `data-site="${siteNo}"`];
+  if (replay) attrs.push("data-replay");
   if (o.capture.outbound) attrs.push("data-outbound");
   if (o.capture.downloads) attrs.push("data-downloads");
   if (o.capture.forms) attrs.push("data-forms");
@@ -135,8 +147,9 @@ function scriptTag(siteNo: number, o: TrackingOptions): string {
   return `<script defer\n  ${attrs.join("\n  ")}></script>`;
 }
 
-function npmInit(siteNo: number, o: TrackingOptions): string {
+function npmInit(siteNo: number, o: TrackingOptions, replay: boolean): string {
   const opts: string[] = [`  site: ${siteNo},`, `  host: "${publicOrigin()}",`];
+  if (replay) opts.push("  replay: true,");
   if (o.capture.outbound) opts.push("  outbound: true,");
   if (o.capture.downloads) opts.push("  downloads: true,");
   if (o.capture.forms) opts.push("  forms: true,");
@@ -207,7 +220,27 @@ export function TrackingSetup() {
     onSuccess: (data) => qc.setQueryData(["settings", "site", id], data),
   });
 
+  const replay = useQuery({
+    queryKey: ["settings", "replay", id],
+    queryFn: () => api.get<ReplaySwitch>(`/api/sites/${id}/replay`).then((r) => r.data),
+    enabled: !!id,
+  });
+  const replayForm = useSyncedForm<ReplaySwitch>(
+    replay.data
+      ? { enabled: replay.data.enabled, sample_rate: replay.data.sample_rate, mask_text: replay.data.mask_text }
+      : undefined,
+  );
+  const saveReplay = useMutation({
+    mutationFn: (next: ReplaySwitch) =>
+      api.patch<ReplaySwitch>(`/api/sites/${id}/replay`, next).then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(["settings", "replay", id], data),
+  });
+
   const o = options.form ?? DEFAULT_TRACKING;
+  // The snippets follow the saved switch, not the form: the server refuses
+  // recordings while it is off, so a tag that asks for them would mislead.
+  const replayOn = !!replay.data?.enabled;
+  const rp = replayForm.form ?? { enabled: false, sample_rate: 100, mask_text: false };
   const siteNo = site?.site_id ?? 0;
   const host = domain || "example.com";
   const ingest = key.data?.key;
@@ -242,7 +275,7 @@ export function TrackingSetup() {
             {query.isPending ? (
               <span className="mf-wait" style={{ width: "70%" }} />
             ) : (
-              <CopyField label="HTML" value={scriptTag(siteNo, o)} />
+              <CopyField label="HTML" value={scriptTag(siteNo, o, replayOn)} />
             )}
             <Note>
               It never throws into your page, queues calls made before it loads, and sends with
@@ -263,7 +296,7 @@ export function TrackingSetup() {
             {query.isPending ? (
               <span className="mf-wait" style={{ width: "60%" }} />
             ) : (
-              <CopyField label="Initialise once, at the root" value={npmInit(siteNo, o)} />
+              <CopyField label="Initialise once, at the root" value={npmInit(siteNo, o, replayOn)} />
             )}
           </div>
         </div>
@@ -513,6 +546,90 @@ export function TrackingSetup() {
                 </Button>
                 <span className="mf-set-foot__spacer" />
                 <Result action={saveOptions} done="Capture options saved." />
+              </Foot>
+            </>
+          )}
+        </QueryState>
+      </Panel>
+
+      {/* ── session replay ───────────────────────────────────────────────── */}
+      <Panel>
+        <PanelHead
+          title="Session replay"
+          note="Off until you turn it on. A recording is the page a visitor saw, rebuilt in your browser from the changes the recorder sent. Read what it never records before you turn it on."
+        />
+        <QueryState query={replay}>
+          {() => (
+            <>
+              <Spec>
+                <SpecRow
+                  name="Record sessions"
+                  hint="Adds data-replay to the snippets above. Turn it off and the server refuses every recording at once, also from pages whose tag still asks for one."
+                >
+                  <Toggle
+                    label="Record sessions"
+                    checked={rp.enabled}
+                    onChange={(v) => replayForm.set({ enabled: v })}
+                  />
+                </SpecRow>
+
+                <SpecRow
+                  name="Visitors recorded"
+                  hint="A share of visitors, drawn on the server for each visitor and day. Every page a visitor opens that day is recorded, or none is."
+                  inline
+                >
+                  <NumberInput
+                    aria-label="Percent of visitors recorded"
+                    min={1}
+                    max={100}
+                    step={1}
+                    value={Number.isNaN(rp.sample_rate) ? "" : rp.sample_rate}
+                    onChange={(e) => replayForm.set({ sample_rate: e.target.value === "" ? NaN : Number(e.target.value) })}
+                  />
+                  % of visitors
+                </SpecRow>
+
+                <SpecRow
+                  name="Mask all text"
+                  hint="Every character of the page's text becomes *, in the browser, before anything is sent. The layout, the clicks and the scrolling still play."
+                >
+                  <Toggle
+                    label="Mask all text"
+                    checked={rp.mask_text}
+                    onChange={(v) => replayForm.set({ mask_text: v })}
+                  />
+                </SpecRow>
+
+                <SpecRow name="Never recorded" hint="Whatever is set above.">
+                  <Stated>
+                    What anyone types: each field is recorded as <span className="mf-data">*</span>, one per
+                    character, and a password field not at all. Which option was chosen. Script content. Anything
+                    inside <span className="mf-data">data-mf-block</span>, which is drawn as an empty box. Text
+                    inside <span className="mf-data">data-mf-mask</span> is masked.
+                  </Stated>
+                </SpecRow>
+              </Spec>
+
+              <Foot>
+                <Button
+                  tone="primary"
+                  icon={<IconCheck size={14} />}
+                  disabled={!replayForm.dirty || !rateIsValid(rp.sample_rate) || saveReplay.isPending}
+                  onClick={() => saveReplay.mutate(rp)}
+                >
+                  Save replay settings
+                </Button>
+                <Button tone="quiet" disabled={!replayForm.dirty} onClick={replayForm.reset}>
+                  Discard
+                </Button>
+                <span className="mf-set-foot__spacer" />
+                {rateIsValid(rp.sample_rate) ? (
+                  <Result action={saveReplay} done="Replay settings saved." />
+                ) : (
+                  <span className="mf-set-foot__say" data-tone="warn" role="alert">
+                    The share of visitors is a whole number from 1 to 100.
+                  </span>
+                )}
               </Foot>
             </>
           )}
