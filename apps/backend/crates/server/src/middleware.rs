@@ -134,6 +134,7 @@ pub fn is_collection_path(path: &str) -> bool {
         "/api/track"
             | "/api/track/batch"
             | "/api/track/pixel.gif"
+            | "/api/track/replay"
             | "/api/log/edge"
             | "/mf.js"
             | "/mf.min.js"
@@ -414,6 +415,13 @@ pub fn budget_for(method: &Method, path: &str) -> Option<Duration> {
     if method == Method::GET && path == "/api/export/raw" {
         return None;
     }
+    // A recording's first batch carries the whole page, and it is sent from
+    // whatever uplink the visitor has. The read of that body is the slow part,
+    // and cutting it off at the beacon's five seconds would lose the snapshot
+    // the rest of the recording depends on.
+    if method == Method::POST && path == "/api/track/replay" {
+        return Some(API_BUDGET);
+    }
     if is_collection_path(path) {
         Some(INGEST_BUDGET)
     } else {
@@ -644,6 +652,15 @@ mod tests {
             Some(INGEST_BUDGET),
             "a tracker plugin is a collection asset"
         );
+        assert_eq!(
+            budget_for(&Method::POST, "/api/track/replay"),
+            Some(API_BUDGET),
+            "a recording's snapshot is read at the visitor's upload speed"
+        );
+        assert_eq!(
+            budget_for(&Method::GET, "/api/track/replay"),
+            Some(INGEST_BUDGET)
+        );
         const { assert!(LIMITER_BUDGET.as_millis() <= 500) };
         const {
             assert!(
@@ -658,6 +675,7 @@ mod tests {
         for path in [
             "/api/track",
             "/api/track/pixel.gif",
+            "/api/track/replay",
             "/api/log/edge",
             "/mf.js",
         ] {

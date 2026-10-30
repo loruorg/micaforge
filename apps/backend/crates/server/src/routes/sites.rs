@@ -276,6 +276,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/sites/{site}/usage", get(usage))
         .route("/api/sites/{site}/has-data", get(has_data))
         .route("/api/sites/{site}/rotate-key", post(rotate_key))
+        .route(
+            "/api/sites/{site}/replay",
+            get(read_replay).patch(write_replay),
+        )
         .route("/api/share", get(list_share).post(create_share))
         .route(
             "/api/share/{link}",
@@ -563,13 +567,20 @@ async fn tracking(
     let key = ingest_key(&st.pg, &st.cfg, &site).await?;
     let base = st.cfg.public_url.trim_end_matches('/');
     let numeric = site.site_id_u16();
+    // The recorder is loaded by its attribute and refused by the server while
+    // the switch is off, so the snippet carries the attribute exactly when
+    // the switch is on.
+    let replay = sites::get_replay(&st.pg, site.id)
+        .await?
+        .is_some_and(|r| r.enabled);
 
     Ok(ok(json!({
         "site_id": numeric,
         "domain": site.domain,
         "script_url": format!("{base}/mf.js"),
         "snippet": format!(
-            "<script defer data-site=\"{numeric}\" src=\"{base}/mf.js\"></script>"
+            "<script defer data-site=\"{numeric}\"{} src=\"{base}/mf.js\"></script>",
+            if replay { " data-replay" } else { "" }
         ),
         "pixel_url": format!("{base}/api/track/pixel.gif?s={numeric}"),
         "edge_endpoint": format!("{base}/api/log/edge"),
@@ -736,6 +747,108 @@ async fn rotate_key(
         "rotated_at": Utc::now(),
         "note": "the previous key stopped verifying immediately",
     })))
+}
+
+// ---------------------------------------------------------------------------
+// Session replay
+// ---------------------------------------------------------------------------
+
+/// `GET /api/sites/{site}/replay` — the site's replay switch.
+///
+/// Any role on the site may read it: whether a site records sessions is a fact
+/// every reader of its recordings is owed.
+async fn read_replay(
+    State(st): State<AppState>,
+    auth: AuthUser,
+    Path(site_ref): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let site = authorize_site_ref(&st, &site_ref, auth.user.id, VIEWER).await?;
+    let replay = sites::get_replay(&st.pg, site.id).await?;
+    Ok(ok(replay_json(replay.as_ref())))
+}
+
+/// What the settings screen sends. Absent means unchanged.
+#[derive(Debug, Deserialize)]
+struct ReplayPatch {
+    #[serde(default)]
+    enabled: Option<bool>,
+    #[serde(default)]
+    sample_rate: Option<Value>,
+    #[serde(default)]
+    mask_text: Option<bool>,
+}
+
+/// `PATCH /api/sites/{site}/replay` — turn replay on or off, set the share of
+/// visitors recorded, and choose whether every text is masked. `admin`.
+///
+/// Applies to the next request this process serves, and within
+/// seconds on every other one: the ingest path holds the switch only briefly.
+async fn write_replay(
+    State(st): State<AppState>,
+    auth: AuthUser,
+    Path(site_ref): Path<String>,
+    Json(body): Json<ReplayPatch>,
+) -> ApiResult<Json<Value>> {
+    let site = authorize_site_ref(&st, &site_ref, auth.user.id, ADMIN).await?;
+    let before = sites::get_replay(&st.pg, site.id).await?;
+    let (enabled, sample_rate, mask_text) = apply_replay(before.as_ref(), &body)?;
+    let after = sites::set_replay(
+        &st.pg,
+        site.id,
+        enabled,
+        sample_rate,
+        mask_text,
+        Some(auth.user.id),
+    )
+    .await?;
+    crate::routes::ingest::forget_replay_switch(site.site_id_u16());
+
+    audit::record(
+        &st,
+        &auth,
+        Entry::new("site.replay_updated")
+            .site(&site)
+            .before(replay_json(before.as_ref()))
+            .after(replay_json(Some(&after))),
+    )
+    .await;
+    Ok(ok(replay_json(Some(&after))))
+}
+
+/// The settings a patch leaves, checked. A site with no row starts from off,
+/// every visitor, text shown.
+fn apply_replay(
+    current: Option<&sites::SiteReplay>,
+    patch: &ReplayPatch,
+) -> Result<(bool, i16, bool)> {
+    let enabled = patch
+        .enabled
+        .unwrap_or_else(|| current.is_some_and(|r| r.enabled));
+    let sample_rate = match &patch.sample_rate {
+        None => current.map_or(100, |r| i16::from(r.rate())),
+        Some(raw) => raw
+            .as_u64()
+            .filter(|n| (1..=100).contains(n))
+            .map(|n| n as i16)
+            .ok_or_else(|| {
+                Error::validation("sample_rate", "a whole percent of visitors, from 1 to 100")
+            })?,
+    };
+    let mask_text = patch
+        .mask_text
+        .unwrap_or_else(|| current.is_some_and(|r| r.mask_text));
+    Ok((enabled, sample_rate, mask_text))
+}
+
+/// A site's replay switch on the wire. `updated_at` is `null` for a site whose
+/// switch nobody has touched.
+fn replay_json(replay: Option<&sites::SiteReplay>) -> Value {
+    json!({
+        "enabled": replay.is_some_and(|r| r.enabled),
+        "sample_rate": replay.map_or(100, |r| r.rate()),
+        "mask_text": replay.is_some_and(|r| r.mask_text),
+        "updated_at": replay.map(|r| r.updated_at),
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1665,6 +1778,72 @@ fn month_start(timezone: &str) -> DateTime<Utc> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn replay_row(enabled: bool, sample_rate: i16, mask_text: bool) -> sites::SiteReplay {
+        sites::SiteReplay {
+            site_id: Uuid::nil(),
+            enabled,
+            sample_rate,
+            mask_text,
+            updated_by: None,
+            updated_at: Utc::now(),
+        }
+    }
+
+    fn replay_patch(body: Value) -> ReplayPatch {
+        serde_json::from_value(body).unwrap()
+    }
+
+    #[test]
+    fn replay_is_off_until_someone_turns_it_on() {
+        let off = replay_json(None);
+        assert_eq!(off["enabled"], false);
+        assert_eq!(off["sample_rate"], 100);
+        assert_eq!(off["mask_text"], false);
+        assert!(off["updated_at"].is_null());
+
+        // A patch that only sets the rate leaves a new site off.
+        let (enabled, rate, mask) =
+            apply_replay(None, &replay_patch(json!({ "sample_rate": 10 }))).unwrap();
+        assert_eq!((enabled, rate, mask), (false, 10, false));
+    }
+
+    #[test]
+    fn a_replay_patch_changes_only_what_it_names() {
+        let current = replay_row(true, 25, true);
+        let (enabled, rate, mask) =
+            apply_replay(Some(&current), &replay_patch(json!({ "enabled": false }))).unwrap();
+        // Switching off keeps the rate and the masking for the next time it is on.
+        assert_eq!((enabled, rate, mask), (false, 25, true));
+    }
+
+    #[test]
+    fn a_replay_sample_rate_is_a_whole_percent() {
+        for bad in [
+            json!(0),
+            json!(101),
+            json!(12.5),
+            json!(-1),
+            json!("50"),
+            json!(null),
+        ] {
+            let patch = replay_patch(json!({ "sample_rate": bad }));
+            // `null` deserialises as absent, which means unchanged.
+            if patch.sample_rate.is_none() {
+                continue;
+            }
+            assert!(
+                apply_replay(None, &patch).is_err(),
+                "{:?}",
+                patch.sample_rate
+            );
+        }
+        for good in [1, 50, 100] {
+            let (_, rate, _) =
+                apply_replay(None, &replay_patch(json!({ "sample_rate": good }))).unwrap();
+            assert_eq!(i64::from(rate), good);
+        }
+    }
 
     #[tokio::test]
     async fn argon2_runs_off_the_runtime_and_still_agrees_with_itself() {

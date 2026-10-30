@@ -76,6 +76,9 @@ use crate::ingest_guard::{self, Blocked, Guard};
 use crate::middleware::{LogGate, LIMITER_BUDGET};
 use crate::state::AppState;
 
+mod replay;
+pub(crate) use replay::forget as forget_replay_switch;
+
 // ---------------------------------------------------------------------------
 // Limits
 // ---------------------------------------------------------------------------
@@ -188,6 +191,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/track", post(track).options(preflight))
         .route("/api/track/batch", post(track_batch).options(preflight))
         .route("/api/track/pixel.gif", get(pixel).options(preflight))
+        .route(
+            "/api/track/replay",
+            get(replay::decide).post(replay::ingest).options(preflight),
+        )
         .route("/api/log/edge", post(edge).options(preflight))
 }
 
@@ -2509,7 +2516,7 @@ async fn exhausted(state: &AppState, key: &str) -> bool {
 /// and a `204` would tell them a batch arrived that did not.
 pub(crate) fn timed_out(path: &str) -> Option<Response> {
     match path {
-        "/api/track" => Some(no_content()),
+        "/api/track" | "/api/track/replay" => Some(no_content()),
         "/api/track/pixel.gif" => Some(gif()),
         "/api/log/edge" | "/api/track/batch" => {
             let mut res = api_error(

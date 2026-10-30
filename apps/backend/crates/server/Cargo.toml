@@ -56,7 +56,7 @@ clickhouse = { workspace = true }
 reqwest = { workspace = true }
 
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["raw_value"] }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
 uuid = { workspace = true }

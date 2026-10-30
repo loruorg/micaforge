@@ -100,8 +100,40 @@ impl ShareLink {
     }
 }
 
+/// A site's session replay settings: one row of `site_replay`.
+///
+/// No row means replay is off, and [`get_replay`] says so with `None` rather
+/// than inventing a row. The recorder is the one feature that is never on by
+/// default.
+#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
+pub struct SiteReplay {
+    /// Site, by UUID.
+    pub site_id: Uuid,
+    /// Whether the ingest path accepts frames for this site.
+    pub enabled: bool,
+    /// Percent of visitors recorded, 1-100 (a `CHECK` holds it there).
+    pub sample_rate: i16,
+    /// Every character of the page's text is replaced in the browser.
+    pub mask_text: bool,
+    /// Who changed it last, while that account exists.
+    pub updated_by: Option<Uuid>,
+    /// When it last changed.
+    pub updated_at: DateTime<Utc>,
+}
+
+impl SiteReplay {
+    /// The sample rate in the width the ingest path compares it in.
+    ///
+    /// The `CHECK` already holds the column inside 1-100; clamping here keeps a
+    /// hand-edited row from turning into "everyone" or "nobody" by wrapping.
+    pub fn rate(&self) -> u8 {
+        self.sample_rate.clamp(1, 100) as u8
+    }
+}
+
 const SITE_COLS: &str = "id, site_id, org_id, domain, name, timezone, \"public\", \
      salt_rotated_at, created_at, settings";
+const REPLAY_COLS: &str = "site_id, enabled, sample_rate, mask_text, updated_by, updated_at";
 const ACCESS_COLS: &str = "site_id, user_id, role";
 const SHARE_COLS: &str = "id, site_id, slug, password_hash, expires_at, scopes";
 
@@ -272,6 +304,64 @@ pub async fn delete(pool: &PgPool, id: Uuid) -> Result<()> {
 }
 
 // ---------------------------------------------------------------------------
+// Session replay
+// ---------------------------------------------------------------------------
+
+/// A site's replay settings, or `None` when nobody has set them (replay off).
+pub async fn get_replay(pool: &PgPool, id: Uuid) -> Result<Option<SiteReplay>> {
+    let row = sqlx::query_as::<_, SiteReplay>(&format!(
+        "SELECT {REPLAY_COLS} FROM site_replay WHERE site_id = $1"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row)
+}
+
+/// The same, by the numeric id a hit carries. For the ingest path's cache.
+pub async fn get_replay_by_site_id(pool: &PgPool, site_id: u16) -> Result<Option<SiteReplay>> {
+    let row = sqlx::query_as::<_, SiteReplay>(&format!(
+        "SELECT {cols} FROM site_replay r JOIN sites s ON s.id = r.site_id WHERE s.site_id = $1",
+        cols = prefixed(REPLAY_COLS, "r"),
+    ))
+    .bind(i32::from(site_id))
+    .fetch_optional(pool)
+    .await?;
+    Ok(row)
+}
+
+/// Write a site's replay settings. `sample_rate` must already be 1-100; the
+/// `CHECK` refuses anything else.
+pub async fn set_replay(
+    pool: &PgPool,
+    id: Uuid,
+    enabled: bool,
+    sample_rate: i16,
+    mask_text: bool,
+    updated_by: Option<Uuid>,
+) -> Result<SiteReplay> {
+    let row = sqlx::query_as::<_, SiteReplay>(&format!(
+        "INSERT INTO site_replay (site_id, enabled, sample_rate, mask_text, updated_by, updated_at)
+         VALUES ($1, $2, $3, $4, $5, now())
+         ON CONFLICT (site_id) DO UPDATE SET
+             enabled = EXCLUDED.enabled,
+             sample_rate = EXCLUDED.sample_rate,
+             mask_text = EXCLUDED.mask_text,
+             updated_by = EXCLUDED.updated_by,
+             updated_at = EXCLUDED.updated_at
+         RETURNING {REPLAY_COLS}"
+    ))
+    .bind(id)
+    .bind(enabled)
+    .bind(sample_rate)
+    .bind(mask_text)
+    .bind(updated_by)
+    .fetch_one(pool)
+    .await?;
+    Ok(row)
+}
+
+// ---------------------------------------------------------------------------
 // Per-site access
 // ---------------------------------------------------------------------------
 
@@ -438,6 +528,23 @@ mod tests {
         // Wrapping would land on 4464 and write this site's events into another
         // site's partition. Saturating is wrong loudly instead of quietly.
         assert_eq!(site.site_id_u16(), u16::MAX);
+    }
+
+    #[test]
+    fn a_hand_edited_replay_rate_never_wraps_into_everyone_or_nobody() {
+        let row = |sample_rate| SiteReplay {
+            site_id: Uuid::nil(),
+            enabled: true,
+            sample_rate,
+            mask_text: false,
+            updated_by: None,
+            updated_at: Utc::now(),
+        };
+        assert_eq!(row(25).rate(), 25);
+        assert_eq!(row(0).rate(), 1);
+        assert_eq!(row(300).rate(), 100);
+        assert_eq!(row(-1).rate(), 1);
+        assert!(prefixed(REPLAY_COLS, "r").starts_with("r.site_id, r.enabled"));
     }
 
     #[test]

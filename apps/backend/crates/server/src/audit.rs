@@ -73,6 +73,7 @@ pub const ACTIONS: &[(&str, &str)] = &[
     ("site.salt_rotated", "Rotated a site's visitor salt"),
     ("site.ingest_key_rotated", "Rotated a site's ingest key"),
     ("site.guards_updated", "Changed a site's ingest guards"),
+    ("site.replay_updated", "Changed a site's session replay"),
     ("site.access_granted", "Gave someone a role on one site"),
     ("site.access_changed", "Changed someone's role on one site"),
     ("site.access_revoked", "Removed someone's role on one site"),
