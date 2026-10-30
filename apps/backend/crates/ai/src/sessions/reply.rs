@@ -80,6 +80,9 @@ short labels (one to three words each) for the kind of answer, such as \"Price\"
 \"Comparing plans\" or \"Confused\". Use the same label for the same kind of answer in every \
 session. If the session does not bear on the question, set relevant to false and leave the \
 answer and the labels empty. Never guess at what the timeline does not show.\n\n\
+The last line, \"the session ended on /x\", means the visitor left the site from /x: they \
+closed it, went idle or went to another site. A visitor left a page if they went from it to \
+another page or if the session ended on it.\n\n\
 {DATA_RULE}\n\n\
 Reply with JSON only, no other text, one entry per session in the order given:\n\
 {{\"sessions\":[{{\"ref\":\"S1\",\"relevant\":true,\"answer\":\"…\",\"labels\":[\"…\"]}}]}}"

@@ -28,9 +28,8 @@ use super::replay::Moment;
 
 /// Longest transcript, in characters.
 ///
-/// Twenty of these and the instructions fit in a 32k-token context with room
-/// for the answer, which is the smallest window the models an operator is
-/// likely to point at have.
+/// Ten of these and the instructions are about 7k tokens, so even a small
+/// local model's context holds a reading call with room for the answer.
 pub const MAX_CHARS: usize = 2_400;
 
 /// Longest property summary on one line, in characters.

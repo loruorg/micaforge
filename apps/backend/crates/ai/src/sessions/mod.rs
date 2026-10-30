@@ -17,9 +17,9 @@
 //!    fails, the sessions' own labels make them instead.
 //! 5. **Count.** The server counts each theme's sessions. See [`reply`].
 //!
-//! With [`MAX_SESSIONS`] at 100 and [`BATCH`] at 20 a question is at most six
-//! model calls, the same ceiling as one question to the analyst
-//! ([`crate::analyst::MAX_TURNS`]), which is why it takes one unit of the
+//! With [`MAX_SESSIONS`] at 100 and [`BATCH`] at 10 a question is at most
+//! eleven model calls of a few thousand tokens each: about as many tokens as
+//! one long question to the analyst, which is why it takes one unit of the
 //! daily allowance like any other question.
 //!
 //! The model reads only what the caller could open themselves: the site and
@@ -49,10 +49,13 @@ use reply::{Grouped, Verdict};
 pub const MAX_SESSIONS: u32 = 100;
 
 /// Sessions shown to the model in one reading call.
-pub const BATCH: usize = 20;
+///
+/// Small enough that a reasoning model answers inside the default ceiling on
+/// one call (`MICAFORGE_LLM_TIMEOUT_SECS`, 45 s).
+pub const BATCH: usize = 10;
 
 /// Reading calls in flight at once.
-const READING_AT_ONCE: usize = 3;
+const READING_AT_ONCE: usize = 4;
 
 /// Recordings digested at once. Each holds its frames in memory while it is.
 const DIGESTS_AT_ONCE: usize = 4;
