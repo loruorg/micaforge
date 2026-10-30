@@ -54,12 +54,12 @@ read other sessions, narrow the range or add a filter.
 
 ## How the counts are made
 
-The model writes one sentence for each session, says if the question applies to it, and puts
-it in one or more themes. The server then counts the sessions in each theme. The model never
-writes a count.
+The model writes one sentence for each session and says if the question applies to it. A
+second call puts each of those sessions in one theme, its main answer. The server then counts
+the sessions in each theme. The model never writes a count.
 
-A theme's share is its count divided by the sessions the question applied to. One session can
-be in more than one theme, so the shares can add up to more than 100%.
+A theme's share is its count divided by the sessions the question applied to, so the shares
+add up to 100%.
 
 ## Past questions
 

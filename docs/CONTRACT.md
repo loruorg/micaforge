@@ -851,7 +851,7 @@ GET|POST /api/oauth/consent             GET /api/oauth/grants   DELETE /api/oaut
   recording). It takes one unit of the allowance, stores the question `running` and answers at
   once; the work runs for at most 240 s. It reads the newest 100 human sessions in scope
   (`matched` is how many there were), 10 to a model call, then one call groups the answers. The
-  model names sessions; the server counts them, and a theme holds only sessions that were read.
+  model names sessions; the server counts them, keeps each session in one theme, and a theme holds only sessions that were read.
   `result` is `{summary, read, relevant, themes: [{label, description, count, sessions}],
   sessions: [{session_id, started, duration_s, pages, device_type, browser, os, country,
   entry_path, exit_path, recorded, relevant, answer, themes}]}`. A transcript carries no

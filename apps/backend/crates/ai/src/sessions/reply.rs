@@ -9,7 +9,8 @@
 //! The model names sessions; it never counts them. Every count in the result
 //! is the length of a list the server built from the model's assignments,
 //! after dropping any reference the model made up, so a theme cannot claim
-//! more sessions than it holds. The summary is asked not to state counts
+//! more sessions than it holds. A session is in one theme, so the counts add
+//! up to the relevant sessions. The summary is asked not to state counts
 //! either, for the same reason.
 
 use std::collections::{BTreeMap, HashSet};
@@ -82,7 +83,8 @@ session. If the session does not bear on the question, set relevant to false and
 answer and the labels empty. Never guess at what the timeline does not show.\n\n\
 The last line, \"the session ended on /x\", means the visitor left the site from /x: they \
 closed it, went idle or went to another site. A visitor left a page if they went from it to \
-another page or if the session ended on it.\n\n\
+another page or if the session ended on it. A plain answer still counts: a visitor who clicked \
+a link to another page left for that page.\n\n\
 {DATA_RULE}\n\n\
 Reply with JSON only, no other text, one entry per session in the order given:\n\
 {{\"sessions\":[{{\"ref\":\"S1\",\"relevant\":true,\"answer\":\"…\",\"labels\":[\"…\"]}}]}}"
@@ -104,12 +106,12 @@ pub fn grouping_prompt(domain: &str) -> String {
         "You group the answers to one question about the visitors of one website, {domain}. You \
 are shown the sessions that bore on the question, each with its reference, a one-sentence answer \
 and labels.\n\n\
-Make two to {MAX_THEMES} themes. Each theme has a short label (one to three words), one sentence \
-that describes it, and the references of every session that fits it. A session may fit more than \
-one theme; put every session in at least one. Then write a summary of two or three plain \
-sentences that answers the question across the sessions. Do not say how many sessions there are \
-or what share of them a theme holds, in words or in numbers: the product counts the themes \
-itself.\n\n\
+Make at most {MAX_THEMES} themes, as few as the answers need, each a different kind of answer. \
+Each theme has a short label (one to three words), one sentence that describes it, and the \
+references of the sessions in it. Put every session in exactly one theme: the one that is its \
+main answer. Then write a summary of two or three plain sentences that answers the question \
+across the sessions. Do not say how many sessions there are or what share of them a theme \
+holds, in words or in numbers: the product counts the themes itself.\n\n\
 {DATA_RULE}\n\n\
 Reply with JSON only, no other text:\n\
 {{\"summary\":\"…\",\"themes\":[{{\"label\":\"…\",\"description\":\"…\",\"sessions\":[\"S1\",\"S4\"]}}]}}"
@@ -195,9 +197,10 @@ pub fn read_verdicts(reply: &str, asked: &[String]) -> Result<Vec<Verdict>> {
 
 /// Read the grouping call's reply into a summary and themes.
 ///
-/// Every theme keeps only references in `relevant`; an empty theme is
-/// dropped; themes with the same label are merged; a relevant session no
-/// theme names goes to [`OTHER`]. The themes come back largest first.
+/// Every theme keeps only references in `relevant`, each in the first theme
+/// that names it; an empty theme is dropped; themes with the same label are
+/// merged; a relevant session no theme names goes to [`OTHER`]. The themes
+/// come back largest first.
 pub fn read_grouping(reply: &str, relevant: &[String]) -> Result<(String, Vec<Grouped>)> {
     #[derive(Deserialize)]
     struct Body {
@@ -252,12 +255,13 @@ pub fn read_grouping(reply: &str, relevant: &[String]) -> Result<(String, Vec<Gr
 
 /// Themes from each session's own labels, for when the grouping call failed.
 ///
-/// The most common labels become themes, and the sessions with none of them
-/// go to [`OTHER`]. No description: nobody wrote one.
+/// The most common first labels become themes, and the sessions with none of
+/// them go to [`OTHER`]. No description: nobody wrote one.
 pub fn group_by_labels(verdicts: &[&Verdict]) -> Vec<Grouped> {
     let mut by_label: BTreeMap<String, (String, Vec<String>)> = BTreeMap::new();
+    // A session's first label is its main answer, and its only theme.
     for v in verdicts {
-        for l in &v.labels {
+        if let Some(l) = v.labels.first() {
             by_label
                 .entry(l.to_lowercase())
                 .or_insert_with(|| (l.clone(), Vec::new()))
@@ -281,6 +285,7 @@ pub fn group_by_labels(verdicts: &[&Verdict]) -> Vec<Grouped> {
 /// The rules every set of themes ends under, whoever proposed it.
 fn assemble(raw: Vec<(String, String, Vec<String>)>, relevant: &[String]) -> Vec<Grouped> {
     let allowed: HashSet<&str> = relevant.iter().map(String::as_str).collect();
+    let mut placed: HashSet<String> = HashSet::new();
     let mut themes: Vec<Grouped> = Vec::new();
     for (name, description, refs) in raw {
         let index = match themes
@@ -299,20 +304,17 @@ fn assemble(raw: Vec<(String, String, Vec<String>)>, relevant: &[String]) -> Vec
             None => continue,
         };
         for r in refs {
-            if allowed.contains(r.as_str()) && !themes[index].sessions.contains(&r) {
+            // A session is in one theme: the first that names it keeps it.
+            if allowed.contains(r.as_str()) && placed.insert(r.clone()) {
                 themes[index].sessions.push(r);
             }
         }
     }
     themes.retain(|t| !t.sessions.is_empty());
 
-    let claimed: HashSet<&str> = themes
-        .iter()
-        .flat_map(|t| t.sessions.iter().map(String::as_str))
-        .collect();
     let unclaimed: Vec<String> = relevant
         .iter()
-        .filter(|r| !claimed.contains(r.as_str()))
+        .filter(|r| !placed.contains(*r))
         .cloned()
         .collect();
     if !unclaimed.is_empty() {
@@ -338,24 +340,66 @@ fn assemble(raw: Vec<(String, String, Vec<String>)>, relevant: &[String]) -> Vec
 
 /// The JSON document in a reply.
 ///
-/// Asked for JSON only, a model still wraps it in a code fence or a sentence
-/// often enough to plan for: the outermost object is taken from wherever it
-/// sits.
+/// Asked for JSON only, a model still wraps it in a code fence or a sentence,
+/// and now and then stops before closing the last bracket, often enough to
+/// plan for. So the object is found by walking its brackets from each `{`
+/// in turn: it ends where the first one closes, and a reply that ends first
+/// has what it left open closed for it.
 fn json_in(reply: &str) -> Result<Json> {
-    let start = reply.find('{');
-    let end = reply.rfind('}');
-    let (Some(start), Some(end)) = (start, end) else {
-        return Err(Error::Upstream(
-            "the model did not answer in JSON".to_string(),
-        ));
-    };
-    if end < start {
-        return Err(Error::Upstream(
-            "the model did not answer in JSON".to_string(),
-        ));
+    let mut last_error = None;
+    for (start, _) in reply.match_indices('{').take(8) {
+        match serde_json::from_str::<Json>(&balanced(&reply[start..])) {
+            Ok(value) if value.is_object() => return Ok(value),
+            Ok(_) => {}
+            Err(e) => last_error = Some(e),
+        }
     }
-    serde_json::from_str(&reply[start..=end])
-        .map_err(|e| Error::Upstream(format!("the model's JSON could not be read: {e}")))
+    Err(Error::Upstream(match last_error {
+        Some(e) => format!("the model's JSON could not be read: {e}"),
+        None => "the model did not answer in JSON".to_string(),
+    }))
+}
+
+/// `text` from its opening `{` to the bracket that closes it, or to its end
+/// with the brackets still open closed.
+fn balanced(text: &str) -> String {
+    let mut open: Vec<char> = Vec::new();
+    let mut in_string = false;
+    let mut escaped = false;
+    for (i, c) in text.char_indices() {
+        if in_string {
+            match c {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '"' => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => in_string = true,
+            '{' => open.push('}'),
+            '[' => open.push(']'),
+            '}' | ']' => {
+                open.pop();
+                if open.is_empty() {
+                    return text[..=i].to_string();
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = text
+        .trim_end()
+        .trim_end_matches('`')
+        .trim_end()
+        .trim_end_matches(',')
+        .to_string();
+    if in_string {
+        out.push('"');
+    }
+    out.extend(open.iter().rev());
+    out
 }
 
 /// A label: one line, short, first letter capital.
@@ -402,6 +446,17 @@ mod tests {
     }
 
     #[test]
+    fn a_reply_left_open_or_after_other_braces_is_still_read() {
+        let open = "```json\n{\"summary\":\"Price {and} bugs.\",\"themes\":[{\"label\":\"Price\",\"sessions\":[\"S1\"]}\n```";
+        let (summary, themes) = read_grouping(open, &refs(&["S1"])).unwrap();
+        assert_eq!(summary, "Price {and} bugs.");
+        assert_eq!(themes[0].sessions, refs(&["S1"]));
+
+        let after = "Sessions {S1} read. {\"sessions\":[{\"ref\":\"S1\",\"relevant\":true,\"answer\":\"a\"}]} Done {x}";
+        assert_eq!(read_verdicts(after, &refs(&["S1"])).unwrap().len(), 1);
+    }
+
+    #[test]
     fn a_reply_without_json_is_an_upstream_error() {
         assert!(matches!(
             read_verdicts("I cannot help with that.", &refs(&["S1"])),
@@ -414,7 +469,7 @@ mod tests {
         let reply = r#"{"summary":"Most left over price.","themes":[
             {"label":"Price","description":"Saw the price and left.","sessions":["S1","S2","S2","S77"]},
             {"label":"price","description":"dup","sessions":["S3"]},
-            {"label":"Bug","description":"Hit an error.","sessions":["S4"]},
+            {"label":"Bug","description":"Hit an error.","sessions":["S4","S1"]},
             {"label":"Empty","description":"Nothing.","sessions":[]}]}"#;
         let (summary, themes) =
             read_grouping(reply, &refs(&["S1", "S2", "S3", "S4", "S5"])).unwrap();
@@ -422,6 +477,11 @@ mod tests {
         let labels: Vec<&str> = themes.iter().map(|t| t.label.as_str()).collect();
         assert_eq!(labels, vec!["Price", "Bug", OTHER]);
         assert_eq!(themes[0].sessions, refs(&["S1", "S2", "S3"]));
+        assert_eq!(
+            themes[1].sessions,
+            refs(&["S4"]),
+            "S1 stays in its first theme"
+        );
         assert_eq!(themes[2].sessions, refs(&["S5"]));
     }
 
@@ -442,6 +502,10 @@ mod tests {
         let themes = group_by_labels(&all);
         assert_eq!(themes[0].label, "Price");
         assert_eq!(themes[0].sessions.len(), 2);
+        assert!(
+            themes.iter().all(|t| t.label != "Bug"),
+            "only first labels make themes"
+        );
         assert_eq!(themes.last().unwrap().label, OTHER);
         assert_eq!(themes.last().unwrap().sessions, refs(&["S3"]));
     }
