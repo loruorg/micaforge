@@ -30,6 +30,9 @@ reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
+# A question about sessions reads several batches and recordings at once,
+# a bounded number at a time.
+futures = { workspace = true }
 # `Tool` is used as `Box<dyn Tool>`, and an async method on a trait object
 # still needs the boxed future this macro writes.
 async-trait = { workspace = true }

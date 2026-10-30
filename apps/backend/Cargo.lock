@@ -1599,6 +1599,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "clickhouse",
+ "futures",
  "micaforge-core",
  "micaforge-query",
  "micaforge-store",

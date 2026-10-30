@@ -54,6 +54,7 @@ pub mod orgs;
 pub mod revenue;
 pub mod search_console;
 pub mod segments;
+pub mod session_questions;
 pub mod site_ops;
 pub mod sites;
 pub mod status_pages;

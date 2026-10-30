@@ -47,8 +47,8 @@ pub use overview::{
     Series,
 };
 pub use people::{
-    session_detail, sessions, visitor_detail, visitors, Hit, SessionDetail, SessionRow,
-    VisitorDetail, VisitorRow,
+    recorded_sessions, session_detail, session_hits, sessions, visitor_detail, visitors, Hit,
+    SessionDetail, SessionRow, VisitorDetail, VisitorRow,
 };
 pub use profiles::{
     profile, search_profiles, AnonymousSession, LinkedVisitor, Profile, ProfileHit, TraitChange,

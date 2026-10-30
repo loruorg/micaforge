@@ -18,7 +18,7 @@ use micaforge_store::Ch;
 use serde::{Deserialize, Serialize};
 
 use crate::exec::{fetch_all, fetch_optional, ms_to_dt, round2};
-use crate::sql::{millis, scope_predicate, Param};
+use crate::sql::{fmt_ts, millis, scope_predicate, Param};
 
 /// Most hits returned for one session or one visitor.
 ///
@@ -345,7 +345,39 @@ fn hit_projection() -> String {
 /// `GET /api/stats/sessions`.
 pub async fn sessions(ch: &Ch, env: &QueryEnvelope) -> Result<Paged<SessionRow>> {
     let (scope, params) = scope_predicate(env, Table::Events)?;
+    session_page(ch, env, scope, params).await
+}
 
+/// The sessions in scope that have a recording, newest first.
+///
+/// A recording starts with its session, so the replay rows are looked for in
+/// the envelope's window with [`REPLAY_SLACK_MS`] after it, which finds a
+/// recording that began a moment before the session's first event was written.
+pub async fn recorded_sessions(ch: &Ch, env: &QueryEnvelope) -> Result<Paged<SessionRow>> {
+    let (scope, mut params) = scope_predicate(env, Table::Events)?;
+    let scope = format!(
+        "{scope} AND session_id IN (
+  SELECT session_id FROM replay_events
+  WHERE site_id = ?
+    AND timestamp >= toDateTime64(?, 3, 'UTC') - toIntervalMillisecond({REPLAY_SLACK_MS})
+    AND timestamp < toDateTime64(?, 3, 'UTC') + toIntervalMillisecond({REPLAY_SLACK_MS}))"
+    );
+    params.push(Param::U16(env.site));
+    params.push(Param::Str(fmt_ts(env.range.start)));
+    params.push(Param::Str(fmt_ts(env.range.end)));
+    session_page(ch, env, scope, params).await
+}
+
+/// How far outside a window a recording of a session inside it is looked for.
+const REPLAY_SLACK_MS: u32 = 60 * 60 * 1000;
+
+/// One page of the sessions `scope` selects, with their total.
+async fn session_page(
+    ch: &Ch,
+    env: &QueryEnvelope,
+    scope: String,
+    params: Vec<Param>,
+) -> Result<Paged<SessionRow>> {
     let total = fetch_optional::<ScalarU64Row>(
         ch,
         "sessions_total",
@@ -422,6 +454,79 @@ LIMIT {MAX_RECORD_HITS}",
         .collect();
 
     Ok(SessionDetail { meta, hits })
+}
+
+/// Every hit of each session in `ids`, oldest first, at most `per_session`
+/// of each, between `from` and `to`.
+///
+/// Unfiltered on purpose: the caller chose the sessions with its filters and
+/// now wants what happened in them, including the pages the filters did not
+/// name. One statement for the whole set, because a read per session is a
+/// round trip per session. The ids are joined into one bound string and split
+/// in ClickHouse; a session id is lowercase base32 and holds no comma.
+pub async fn session_hits(
+    ch: &Ch,
+    site: u16,
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+    ids: &[String],
+    per_session: u32,
+) -> Result<Vec<(String, Hit)>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sql = format!(
+        "SELECT
+  session_id AS sid,
+{projection}
+FROM events
+WHERE site_id = ?
+  AND timestamp >= toDateTime64(?, 3, 'UTC') AND timestamp < toDateTime64(?, 3, 'UTC')
+  AND has(splitByChar(',', ?), session_id)
+ORDER BY session_id, timestamp ASC
+LIMIT {per_session} BY session_id",
+        projection = hit_projection(),
+        per_session = per_session.clamp(1, MAX_RECORD_HITS),
+    );
+    let params = [
+        Param::U16(site),
+        Param::Str(fmt_ts(from)),
+        Param::Str(fmt_ts(to)),
+        Param::Str(ids.join(",")),
+    ];
+    let rows = fetch_all::<SessionHitRawRow>(ch, "session_hits_many", &sql, &params).await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let hit = Hit {
+                t: r.t,
+                kind: r.kind,
+                event_name: r.event_name,
+                pathname: r.pathname,
+                page_title: r.page_title,
+                referrer: r.referrer,
+                duration_ms: r.duration_ms,
+                scroll_pct: r.scroll_pct,
+                props: r.props,
+            };
+            (r.sid, hit)
+        })
+        .collect())
+}
+
+/// [`HitRawRow`] with the session it belongs to in front.
+#[derive(Debug, Row, Deserialize)]
+struct SessionHitRawRow {
+    sid: String,
+    t: i64,
+    kind: String,
+    event_name: String,
+    pathname: String,
+    page_title: String,
+    referrer: String,
+    duration_ms: u32,
+    scroll_pct: u8,
+    props: String,
 }
 
 /// `GET /api/stats/visitors`.

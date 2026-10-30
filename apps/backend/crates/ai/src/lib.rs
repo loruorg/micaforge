@@ -28,6 +28,8 @@
 //!   build script, so adding a tool is adding a file.
 //! - [`analyst`]: the bounded tool-calling loop.
 //! - [`limit`]: the per-organisation daily question limit.
+//! - [`sessions`]: one question asked of many sessions, read one by one and
+//!   counted by the server.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -35,8 +37,10 @@
 pub mod analyst;
 pub mod limit;
 pub mod llm;
+pub mod sessions;
 pub mod tools;
 
 pub use analyst::{ask, AnalystError, Answer, Progress, Turn};
 pub use llm::Llm;
+pub use sessions::{ask_sessions, SessionsAnswer, SessionsProgress};
 pub use tools::{BaseQuery, Registry, Tool, ToolCtx, ToolOutput, ToolTrace};

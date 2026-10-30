@@ -64,9 +64,12 @@ const MAX_QUESTION: usize = 2_000;
 /// Conversations listed at once.
 const MAX_CONVERSATIONS: i64 = 50;
 
+mod sessions;
+
 /// Every AI analyst route.
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(sessions::router())
         .route("/api/ai/status", get(status))
         .route("/api/ai/ask", axum::routing::post(ask))
         .route("/api/ai/conversations", get(list_conversations))
@@ -199,6 +202,14 @@ struct AskBody {
     question: String,
     #[serde(default)]
     conversation_id: Option<Uuid>,
+    #[serde(flatten)]
+    view: View,
+}
+
+/// What the person asking was looking at: the window, the filters and the
+/// audience, as the dashboard sends them with every question.
+#[derive(Debug, Default, Deserialize)]
+struct View {
     #[serde(default)]
     range: Option<String>,
     #[serde(default)]
@@ -213,8 +224,17 @@ struct AskBody {
     audience: Option<String>,
 }
 
+/// The site a request names, as the reference `authorize_site_ref` reads.
+fn site_reference(site: &Value) -> Result<String> {
+    match site {
+        Value::Number(n) => Ok(n.to_string()),
+        Value::String(s) => Ok(s.clone()),
+        _ => Err(Error::validation("site", "must be a site id")),
+    }
+}
+
 /// The caller's view, from the request.
-fn base_of(body: &AskBody) -> Result<BaseQuery> {
+fn base_of(body: &View) -> Result<BaseQuery> {
     let filters: Option<FilterGroup> = match body.filters.as_ref().filter(|v| !v.is_null()) {
         Some(raw) => {
             let text = serde_json::to_string(raw)?;
@@ -258,11 +278,7 @@ async fn ask(
     Json(body): Json<AskBody>,
 ) -> ApiResult<Response> {
     auth.require_session()?;
-    let reference = match &body.site {
-        Value::Number(n) => n.to_string(),
-        Value::String(s) => s.clone(),
-        _ => return Err(Error::validation("site", "must be a site id").into()),
-    };
+    let reference = site_reference(&body.site)?;
     let site = authorize_site_ref(&st, &reference, auth.user.id, VIEWER).await?;
     let question = body.question.trim().to_string();
     let length = question.chars().count();
@@ -273,7 +289,7 @@ async fn ask(
         )
         .into());
     }
-    let base = base_of(&body)?;
+    let base = base_of(&body.view)?;
     if st.cfg.llm.is_none() {
         return Ok(not_configured_response());
     }
@@ -545,7 +561,7 @@ mod tests {
             "audience": "all"
         }))
         .unwrap();
-        let base = base_of(&body).unwrap();
+        let base = base_of(&body.view).unwrap();
         assert_eq!(base.range.as_deref(), Some("30d"));
         assert_eq!(base.audience, Some(Audience::All));
         assert!(base.filters.is_some());
@@ -554,7 +570,7 @@ mod tests {
             "site": 3, "question": "q", "audience": "robots"
         }))
         .unwrap();
-        assert!(base_of(&bad).is_err());
+        assert!(base_of(&bad.view).is_err());
     }
 
     #[test]
