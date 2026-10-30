@@ -116,16 +116,39 @@ value: `data-forms` on its own means the same as `data-forms="true"`.
 | `data-release` | none | Your release name, sent with every captured error. |
 | `data-frustration` | `false` | Report rage clicks, dead clicks and abandoned forms (form id and the last field's name only). Loads the `frustration` plugin. |
 | `data-tags` | `false` | Send a custom event for every click on an element with `data-track="name"`, with its `data-track-*` attributes as properties. Loads the `tags` plugin. |
+| `data-replay` | `false` | Record the session for replay. Loads the `replay` plugin, which records only when the site has replay turned on in its settings. See [Session replay](#session-replay). |
+| `data-replay-mask-text` | `false` | With `data-replay`, mask every text on the page. |
 
 ### Plugins
 
 The core (`/mf.js`) stays under 3 KB. Every optional capability is a plugin, a second
 small file the core appends to the page only when its attribute asks for it, served from
 `/api/track/p/<name>.js` on the ingest host: `vitals` (on by default), `errors`,
-`frustration`, `forms`, `track404` and `tags`. A plugin sends through the core, so it
+`frustration`, `forms`, `track404`, `tags` and `replay`. A plugin sends through the core, so it
 passes the same opt-out, sample, exclude and mask rules as a pageview, and a browser that
 would send nothing loads none of them. Each plugin has its own gzip budget in
 `scripts/size.mjs`.
+
+### Session replay
+
+`data-replay` loads the recorder. It first asks `GET /api/track/replay` whether this visit is
+recorded: replay is off for each site until its owner turns it on, and the owner sets the
+share of visitors recorded and can mask all text. When the answer is yes, it records the page
+in the rrweb-compatible event format the dashboard plays, and sends the frames in batches to
+`POST /api/track/replay` with `sendBeacon`, then `fetch`.
+
+These are never recorded, whatever the settings say: field values (a text field is recorded as
+`*`, one per character, and a password field not at all), which option was chosen, script and
+noscript content, inline event handlers and `javascript:` links. Two attributes on your own
+elements:
+
+```html
+<div data-mf-block>…</div>   <!-- or class="mf-block": an empty box of the same size -->
+<div data-mf-mask>…</div>    <!-- each character of the text becomes * -->
+```
+
+Iframes, objects and embeds are always recorded as an empty box. Each page view stops at 60
+minutes, at 30 minutes without input, at 20,000 frames or at 8 MB, whichever comes first.
 
 A tracker with everything on:
 

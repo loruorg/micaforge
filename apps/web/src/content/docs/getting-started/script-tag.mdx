@@ -60,6 +60,8 @@ attribute reads as true, so `data-forms` and `data-forms="true"` mean the same t
 | `data-release` | none | Your release name, sent with every captured error. |
 | `data-frustration` | off | Report rage clicks, dead clicks and abandoned forms. See [Frustration signals](/docs/tracking/frustration-signals). |
 | `data-tags` | off | Send a custom event for every click on a `data-track` element. See [Click tags](/docs/tracking/click-tags). |
+| `data-replay` | off | Record the session for replay, when the site has replay on. See [Session replay](/docs/tracking/session-replay). |
+| `data-replay-mask-text` | off | With `data-replay`, mask every text on the page. |
 
 ## The core and its plugins
 
@@ -69,7 +71,7 @@ build fails when it does not.
 
 Everything else is a plugin, a second small file the core appends to the page only when
 its attribute asks for it: web vitals (on by default), error capture, frustration signals,
-form submissions, the 404 marker and click tags. A plugin is served from
+form submissions, the 404 marker, click tags and the session recorder. A plugin is served from
 `/api/track/p/<name>.js` on the same host the hits go to, so a proxy that already forwards
 `/api/track` forwards the plugins too. A browser that has opted out, or that is outside
 the sample, loads none of them.

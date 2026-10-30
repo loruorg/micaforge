@@ -31,13 +31,14 @@ replaced by a real version entry the day one is tagged, and not before.
   thresholds and four verdicts.
 - **The self-hosted stack.** One `./install.sh`, five containers, migrations applied on
   boot, `./update.sh` and `./backup.sh` with a restore drill beside every backup.
+- **Session replay.** A recorder plugin (`data-replay`) and its ingest, off for each site
+  until its owner turns it on. Field values, passwords and scripts are never recorded. See
+  [session replay](/docs/tracking/session-replay).
 
 ### Not built
 
 - **No client-side error recorder.** The `errors` table and its report exist; nothing feeds
   them. See [error tracking](/docs/tracking/error-tracking).
-- **No session replay recorder.** The store, the retention clock and the route exist;
-  nothing is recorded. See [session replay](/docs/tracking/session-replay).
 - **Agent verification is off by default**, because it needs an outbound fetch and a
   self-hosted install makes none at runtime. See
   [verifying agents](/docs/agents/verifying-agents).

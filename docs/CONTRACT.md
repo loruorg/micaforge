@@ -159,6 +159,17 @@ device, `sum(duration_ms)`, `max(revenue)`. Fed by a materialized view from `eve
 `(site_id, session_id, timestamp, seq UInt32, type UInt8, data String)` —
 rrweb-compatible, `ZSTD(3)` codec on `data`, `TTL timestamp + INTERVAL 30 DAY` (config).
 
+Written only by `POST /api/track/replay` (§3.3), from the `replay` plugin (§4). `session_id` is
+the session that the same visit's `events` rows carry: the server derives the visitor digest as
+`/api/track` does and reads that visitor's open session. A batch never opens or extends a
+session, and a batch with no open session is dropped. `timestamp` is the frame's own time,
+because playback is timing; a frame more than one hour from the server clock is dropped.
+`seq` is the frame's number on its page (`q` plus its index in the batch), which orders frames
+inside one millisecond. `type` is `2` (full snapshot), `3` (incremental, `data.source` `0`
+mutation, `1` mouse move, `2` mouse interaction, `3` scroll, `4` viewport resize, `5` input) or
+`4` (meta, `data.href` is the page address as the tracker masked it); nothing else is kept. An
+input frame carries `text` as one `*` per character and `masked: true`, never a value.
+
 ### 1.6 `errors`
 
 `(site_id, timestamp, session_id, visitor_id, name, message, stack, filename, lineno,
@@ -228,6 +239,7 @@ Enums are `TEXT` + `CHECK`. Every secret at rest sealed with XChaCha20-Poly1305.
 | `team_members` | `team_id`, `user_id` |
 | `sites` | `id`, `site_id` (serial UInt16 mirror), `org_id`, `domain`, `name`, `timezone`, `public` bool, `salt_rotated_at`, `created_at`, `settings` jsonb |
 | `site_access` | `site_id`, `user_id`, `role` — per-site override of org role |
+| `site_replay` | `site_id` (pk), `enabled` bool, `sample_rate` smallint 1-100, `mask_text` bool, `updated_by`, `updated_at` — the replay switch; no row = off (migration 0057) |
 | `share_links` | `id`, `site_id`, `slug`, `password_hash` nullable, `expires_at` nullable, `scopes` jsonb |
 | `api_keys` | `id`, `org_id`, `site_id` nullable, `name`, `prefix`, `hash`, `scopes` jsonb, `last_used_at`, `expires_at` |
 | `goals` | `id`, `site_id`, `name`, `kind` (`path`\|`event`\|`outbound`\|`file`\|`revenue`), `conditions` jsonb, `value_cents` |
@@ -320,14 +332,30 @@ POST /api/log/vercel/:drain     a Vercel log drain delivery, x-vercel-signature 
                                 the raw body with the drain secret; agents and bots only
 POST /api/log/mcp               MCP server calls (§1.11), signed like /api/log/edge; no CORS,
                                 1 MB, 500 calls, 202 { accepted, rejected }
+GET  /api/track/replay          ?s=<site>&u=<page>&a=<automation>: 200 { data: { record, mask_text } },
+                                never cached, never an error; the recorder records only on record: true
+POST /api/track/replay          rrweb frames for replay_events (§1.5): { s, u, v, a, q, f: [frame] };
+                                204, 403 for a hostname that is not the site's
 GET  /mf.js                     the tracker, immutable-cached, ETagged
 GET  /mf.min.js                 alias
-GET  /api/track/p/:name.js      a tracker plugin: vitals | errors | frustration | forms | track404 | tags
+GET  /api/track/p/:name.js      a tracker plugin: vitals | errors | frustration | forms | track404 | tags | replay
 ```
 
-Rows from the three unauthenticated routes are stamped with the server's receive time; a
+Rows from the three unauthenticated hit routes are stamped with the server's receive time; a
 `timestamp` in the payload is ignored. Only `/api/log/edge`, which is signed, carries an
-event time of its own.
+event time of its own. A replay frame keeps its own time inside one hour of the server clock
+(§1.5).
+
+Replay gates, in order, for both replay routes: the site exists and the hostname (from `u`,
+else `Origin`) is one of its own; the path is not in the site's excluded paths; its
+`site_replay` switch is on (read through a cache of 10 s, and dropped at once on the process
+that saves a change); the address lists; 600 requests per minute per site and address digest,
+apart from the hit limit; `respect_dnt`; the classifier calls the request human (anything else
+is dropped, never filed in `bot_events`); the visitor digest's first 32 bits modulo 100 are
+below `sample_rate`. The POST needs a `u`, and then the visitor's open session. Limits: a body of
+3 MB, 1000 frames a batch, 2 MB a frame, 32 MB a session (counted in Valkey; past it the rest
+of the session is dropped). The POST has the 30-second API time budget, because its first
+batch carries the whole page.
 
 Edge signature: `x-micaforge-signature: t=<unix seconds>,v1=<hex>`, where `v1` is
 HMAC-SHA256 keyed with the site ingest key over the bytes `"<t>.<raw body>"` (the decimal
@@ -401,6 +429,10 @@ GET  /api/content/decay          pages whose human traffic fell while agent traf
 `/api/reports/*` `/api/keys/*` `/api/imports/*` `/api/share/*` `/api/admin/*`
 plus `GET /api/health/live`, `GET /api/health/ready`, `GET /api/health`, `GET /api/config`,
 and `POST /api/mcp` (MCP server, tools mirror the read endpoints).
+`GET|PATCH /api/sites/:site/replay` is the replay switch, `{ enabled, sample_rate, mask_text,
+updated_at }` (`updated_at` null when never set); any role reads it, `admin` writes it, and an
+absent key in a `PATCH` is unchanged. `GET /api/sites/:site/tracking` puts `data-replay` in its
+`snippet` while the switch is on.
 
 **Monitoring and growth**
 ```
@@ -648,8 +680,12 @@ throws into the host page; queues before init.
 `data-strip-query` are applied in the core, before anything is sent. Every other optional
 capability is a plugin (`/api/track/p/<name>.js`, each with its own gzip budget) that the
 core appends only when its attribute asks: `vitals` (default on), `errors`, `frustration`,
-`forms`, `track404`, `tags`. A plugin sends through the core's internal `x(kind, event)`,
-so it passes the same opt-out, sample, exclude and mask gates as a pageview.
+`forms`, `track404`, `tags`, `replay`. A plugin sends through the core's internal `x(kind, event)`,
+so it passes the same opt-out, sample, exclude and mask gates as a pageview. With `event.f` set,
+the core hands the built payload to `f` instead of sending it: the `replay` plugin learns from
+it that the core would send from this page now, and the page address it would report, and
+sends its own batch to `POST /api/track/replay` (`data-replay`; `data-replay-mask-text` masks
+every text).
 
 **Native apps** (`packages/sdk-swift`) send this same payload, in arrays, to
 `POST /api/track/batch`. A screen is a `pageview` whose `u` is
