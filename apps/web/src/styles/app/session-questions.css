@@ -1,0 +1,362 @@
+/* ============================================================================
+   PEOPLE: one question asked of many sessions, on Sessions and Replay.
+
+   Built on the shared panel, buttons, disclosure and states in global.css,
+   and on the AI badge and failure note of Ask AI. Three rules:
+
+     1. Orange appears in one place: the "AI" badge on an answer. A theme's
+        share bar is the people blue of every share bar, because what it
+        counts is people's sessions. Links are ink.
+     2. Nothing inside the panel has an edge but the question field. Rows part
+        by space and a hover fill, never by a rule.
+     3. Motion is the share bar drawing in once and the reading bar moving on,
+        both off under reduced motion.
+
+   Class names carry an `mf-sq-` prefix, for the same reason the rest of this
+   area uses `mf-p-`. Deliberately unlayered, like people.css.
+   ========================================================================= */
+
+.mf-sq-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-3);
+  padding: 0 var(--mf-5) var(--mf-4);
+  min-width: 0;
+}
+
+/* A link in running text: ink, underlined, never orange or blue. */
+.mf-sq-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-1);
+  font-weight: 500;
+  color: var(--mf-ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--mf-rule-strong);
+  text-underline-offset: 3px;
+  transition: color var(--mf-dur-1) linear, text-decoration-color var(--mf-dur-1) linear;
+}
+.mf-sq-link:hover { color: var(--mf-ink-strong); text-decoration-color: currentColor; }
+
+.mf-sq-quiet { font-size: var(--mf-t-sm); color: var(--mf-ink-3); }
+.mf-sq-note { font-size: var(--mf-t-xs); color: var(--mf-ink-3); max-width: var(--mf-measure); }
+.mf-sq-off { font-size: var(--mf-t-sm); color: var(--mf-ink-2); }
+
+/* ── the question box ────────────────────────────────────────────────────── */
+
+.mf-sq-ask {
+  display: flex;
+  align-items: stretch;
+  gap: var(--mf-2);
+  max-width: 48rem;
+}
+.mf-sq-ask__box {
+  flex: 1;
+  min-width: 0;
+  padding: 7px var(--mf-3);
+  font: inherit;
+  font-size: var(--mf-t-sm);
+  line-height: 1.2;
+  color: var(--mf-ink);
+  background: var(--mf-well);
+  border: 1px solid var(--mf-rule-strong);
+  border-radius: var(--mf-r-sm);
+  box-shadow: var(--mf-shadow-xs);
+  transition: border-color var(--mf-dur-1) linear;
+}
+.mf-sq-ask__box::placeholder { color: var(--mf-ink-3); }
+.mf-sq-ask__box:hover { border-color: var(--mf-ink-3); }
+.mf-sq-ask__box[readonly] { background: var(--mf-well-2); color: var(--mf-ink-2); }
+
+.mf-sq-hint { font-size: var(--mf-t-xs); color: var(--mf-ink-3); max-width: var(--mf-measure); }
+.mf-sq-hint__v { color: var(--mf-ink-2); font-weight: 500; }
+
+/* Examples read as links in a line of text, not as buttons or chips. */
+.mf-sq-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mf-1) var(--mf-4);
+  font-size: var(--mf-t-xs);
+  color: var(--mf-ink-3);
+}
+.mf-sq-example {
+  padding: 0;
+  font: inherit;
+  font-size: var(--mf-t-sm);
+  text-align: left;
+  color: var(--mf-ink-2);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--mf-rule-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color var(--mf-dur-1) linear, text-decoration-color var(--mf-dur-1) linear;
+}
+.mf-sq-example:hover { color: var(--mf-ink-strong); text-decoration-color: currentColor; }
+.mf-sq-example[disabled] { opacity: 0.42; cursor: not-allowed; }
+
+/* ── the open question ───────────────────────────────────────────────────── */
+
+.mf-sq-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-3);
+  max-width: 56rem;
+  margin-top: var(--mf-3);
+  min-width: 0;
+}
+.mf-sq-open__head { display: flex; align-items: flex-start; gap: var(--mf-3); min-width: 0; }
+.mf-sq-open__head > p,
+.mf-sq-open__text { flex: 1; min-width: 0; }
+.mf-sq-open__text { display: flex; flex-direction: column; gap: var(--mf-1); }
+.mf-sq-open__q {
+  font-size: var(--mf-t-md);
+  line-height: var(--mf-lead-snug);
+  letter-spacing: 0;
+  color: var(--mf-ink);
+  overflow-wrap: anywhere;
+}
+.mf-sq-open__scope { font-size: var(--mf-t-xs); color: var(--mf-ink-3); }
+.mf-sq-body .mf-empty { padding: var(--mf-4) 0; }
+
+.mf-sq-wait { display: grid; gap: var(--mf-3); padding: var(--mf-3) 0; }
+
+/* ── while the model reads ───────────────────────────────────────────────── */
+
+.mf-sq-reading { display: flex; flex-direction: column; align-items: flex-start; gap: var(--mf-2); }
+.mf-sq-reading__line {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-2);
+  font-size: var(--mf-t-sm);
+  font-weight: 500;
+  color: var(--mf-ink-2);
+}
+.mf-sq-track {
+  position: relative;
+  display: block;
+  width: min(24rem, 100%);
+  height: 4px;
+  background: var(--mf-ground-3);
+  border-radius: var(--mf-r-pill);
+  overflow: hidden;
+}
+/* A width with square caps, never a scaled rounded bar. */
+.mf-sq-track__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--mf-ink-2);
+}
+
+/* ── a question that failed ──────────────────────────────────────────────── */
+
+.mf-sq-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-2);
+  padding: var(--mf-3) var(--mf-4);
+  background: var(--mf-danger-wash);
+  border-radius: var(--mf-r-sm);
+  max-width: var(--mf-measure);
+}
+.mf-sq-failed__title {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-2);
+  font-size: var(--mf-t-sm);
+  font-weight: 500;
+  color: var(--mf-danger-deep);
+}
+.mf-sq-failed__title svg { flex: none; }
+.mf-sq-failed__body { font-size: var(--mf-t-sm); color: var(--mf-ink); overflow-wrap: anywhere; }
+
+/* ── the answer ──────────────────────────────────────────────────────────── */
+
+.mf-sq-answer { display: flex; flex-direction: column; gap: var(--mf-3); min-width: 0; }
+.mf-sq-answer__head {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-2);
+  font-size: var(--mf-t-xs);
+  font-weight: 500;
+  color: var(--mf-ink-2);
+}
+.mf-sq-answer__summary {
+  font-size: var(--mf-t-base);
+  line-height: var(--mf-lead-body);
+  color: var(--mf-ink);
+  max-width: var(--mf-measure);
+  overflow-wrap: anywhere;
+}
+
+/* The themes, ranked. Three columns that the head and every row share: the
+   label with its share bar behind it, the count, the share. */
+.mf-sq-themes { --mf-sq-cols: minmax(0, 1fr) 9ch 7ch; margin-top: var(--mf-2); }
+.mf-sq-themes__head,
+.mf-sq-theme__row {
+  display: grid;
+  grid-template-columns: var(--mf-sq-cols);
+  align-items: center;
+  column-gap: var(--mf-3);
+  padding-right: var(--mf-3);
+}
+.mf-sq-themes__head {
+  padding-bottom: var(--mf-1);
+  font-size: var(--mf-t-xs);
+  font-weight: 500;
+  color: var(--mf-ink-3);
+}
+.mf-sq-themes__head > span:first-child { padding-left: var(--mf-3); }
+.mf-sq-themes__head > span:not(:first-child) { text-align: right; }
+
+.mf-sq-themes__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.mf-sq-theme__row {
+  width: 100%;
+  padding-left: 0;
+  font: inherit;
+  font-size: var(--mf-t-sm);
+  text-align: left;
+  color: var(--mf-ink);
+  background: none;
+  border: 0;
+  border-radius: var(--mf-r-sm);
+  cursor: pointer;
+  transition: background-color var(--mf-dur-1) linear;
+}
+.mf-sq-theme__row:hover { background: var(--mf-ground-3); }
+.mf-sq-theme[data-open="true"] .mf-sq-theme__row { font-weight: 500; }
+
+.mf-sq-theme__label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mf-2);
+  min-width: 0;
+  padding: var(--mf-2) var(--mf-3);
+}
+/* The share as a soft bar behind the label, as in every ranked table. */
+.mf-sq-theme__ink {
+  position: absolute;
+  inset: 2px auto 2px 0;
+  background: var(--mf-people-fill);
+  border-radius: 0 1px 1px 0;
+  pointer-events: none;
+}
+.mf-sq-theme__caret {
+  position: relative;
+  flex: none;
+  color: var(--mf-ink-3);
+  transform: rotate(-90deg);
+  transition: transform var(--mf-dur-1) var(--mf-ease-snap);
+}
+.mf-sq-theme[data-open="true"] .mf-sq-theme__caret { transform: rotate(0deg); }
+.mf-sq-theme__name {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mf-sq-theme__fig { text-align: right; font-size: var(--mf-t-sm); color: var(--mf-ink-2); }
+
+/* The sessions sit under the label, past the caret. */
+.mf-sq-theme__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-3);
+  padding: var(--mf-2) var(--mf-3) var(--mf-4) calc(var(--mf-3) + 14px + var(--mf-2));
+}
+.mf-sq-theme__desc { font-size: var(--mf-t-sm); color: var(--mf-ink-2); max-width: var(--mf-measure); }
+
+.mf-sq-sessions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--mf-3); }
+.mf-sq-session__answer {
+  font-size: var(--mf-t-sm);
+  line-height: var(--mf-lead-snug);
+  color: var(--mf-ink);
+  max-width: var(--mf-measure);
+  overflow-wrap: anywhere;
+}
+.mf-sq-session__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mf-1) var(--mf-3);
+  margin-top: 2px;
+  font-size: var(--mf-t-xs);
+  color: var(--mf-ink-3);
+}
+
+/* ── past questions ──────────────────────────────────────────────────────── */
+
+.mf-sq-past__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 48rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mf-sq-past__row { display: flex; align-items: center; gap: var(--mf-1); min-width: 0; }
+.mf-sq-past__link {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: var(--mf-2) var(--mf-3);
+  color: var(--mf-ink-2);
+  text-decoration: none;
+  border-radius: var(--mf-r-sm);
+  transition: background-color var(--mf-dur-1) linear, color var(--mf-dur-1) linear;
+}
+.mf-sq-past__link:hover { background: var(--mf-ground-3); color: var(--mf-ink); }
+/* The open question: fill, weight and a left rule, so no single cue carries it. */
+.mf-sq-past__link[aria-current="true"] {
+  background: var(--mf-ground-3);
+  color: var(--mf-ink-strong);
+  box-shadow: inset 2px 0 0 var(--mf-ink-strong);
+}
+.mf-sq-past__link[aria-current="true"] .mf-sq-past__q { font-weight: 600; }
+.mf-sq-past__q {
+  font-size: var(--mf-t-sm);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mf-sq-past__meta { font-size: var(--mf-t-2xs); color: var(--mf-ink-3); }
+.mf-sq-past__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-2);
+  padding: 0 var(--mf-3) var(--mf-3);
+  font-size: var(--mf-t-xs);
+  color: var(--mf-ink-2);
+}
+.mf-sq-past__err { padding: 0 var(--mf-3) var(--mf-3); font-size: var(--mf-t-xs); color: var(--mf-danger); }
+
+/* ── motion ──────────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: no-preference) {
+  .mf-sq-theme__ink { animation: mf-pen-write var(--mf-dur-3) var(--mf-ease-out) both; }
+  .mf-sq-track__fill { transition: width var(--mf-dur-3) var(--mf-ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-sq-theme__caret { transition: none; }
+}
+
+/* ── narrow screens ──────────────────────────────────────────────────────── */
+
+@media (max-width: 560px) {
+  .mf-sq-body { padding: 0 var(--mf-4) var(--mf-4); }
+  .mf-sq-themes { --mf-sq-cols: minmax(0, 1fr) 6ch 6ch; }
+  .mf-sq-theme__body { padding-left: var(--mf-3); }
+}

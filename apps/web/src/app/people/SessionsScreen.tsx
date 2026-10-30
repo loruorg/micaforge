@@ -24,6 +24,7 @@ import type { Column } from "../../components/react/ui";
 import { IconDownload, IconSearch } from "../../components/react/icons";
 import { useAppState } from "../state";
 import { useSite } from "../providers";
+import { SessionQuestions } from "./SessionQuestions";
 import "../../styles/app/people.css";
 
 /* ── shapes ──────────────────────────────────────────────────────────────
@@ -434,6 +435,7 @@ export function SessionsScreen() {
 
   return (
     <div className="mf-p-stack">
+      <SessionQuestions listFilters={pathFilter} />
       <Panel>
         <PanelHead
           title="Sessions"

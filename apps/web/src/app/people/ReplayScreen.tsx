@@ -32,6 +32,7 @@ import {
 } from "./SessionsScreen";
 import { ErasureDialog, IconErase } from "./VisitorDetail";
 import type { ErasureLine } from "./VisitorDetail";
+import { SessionQuestions } from "./SessionQuestions";
 import "../../styles/app/people.css";
 
 export interface ReplayRow {
@@ -175,6 +176,7 @@ export function ReplayScreen() {
 
   return (
     <div className="mf-p-stack">
+      <SessionQuestions recorded />
       <Panel>
         <PanelHead
           title="Replay"

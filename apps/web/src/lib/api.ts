@@ -470,6 +470,95 @@ export interface AskAnswer {
   message: AiMessage;
 }
 
+/* ── one question asked of many sessions ─────────────────────────────────── */
+
+export type SessionQuestionStatus = "running" | "done" | "failed";
+
+export interface SessionQuestionBody {
+  site: number | string;
+  question: string;
+  range?: string;
+  start?: string;
+  end?: string;
+  tz?: string;
+  filters?: Filter[];
+  /** Read only the sessions that have a recording. */
+  recorded?: boolean;
+}
+
+/** One row of `GET /api/ai/sessions?site=`, newest first, at most 50. */
+export interface SessionQuestionSummary {
+  id: string;
+  question: string;
+  status: SessionQuestionStatus;
+  created_at: string;
+  /** Sessions in scope before the cap. */
+  matched: number;
+  /** Sessions read. */
+  read: number;
+  recorded: boolean;
+}
+
+export interface SessionTheme {
+  label: string;
+  description: string;
+  /** Counted by the server: always `sessions.length`. */
+  count: number;
+  sessions: string[];
+}
+
+/** One session the model read, with its one-sentence answer. */
+export interface SessionAnswer {
+  session_id: string;
+  /** Epoch milliseconds. */
+  started: number;
+  duration_s: number;
+  pages: number;
+  device_type: string;
+  browser: string;
+  os: string;
+  country: string;
+  entry_path: string;
+  exit_path: string;
+  recorded: boolean;
+  /** False when the question did not apply to this session. */
+  relevant: boolean;
+  answer: string;
+  /** Indexes into the result's `themes`. */
+  themes: number[];
+}
+
+export interface SessionQuestion {
+  id: string;
+  site: number;
+  question: string;
+  status: SessionQuestionStatus;
+  error: string | null;
+  scope: {
+    range?: string | null;
+    start?: string | null;
+    end?: string | null;
+    tz?: string | null;
+    filters?: Filter[] | null;
+    recorded?: boolean;
+  };
+  created_at: string;
+  updated_at: string;
+  /** Sessions read so far, of the sessions it will read. */
+  progress: { read: number; total: number };
+  /** Sessions in scope before the cap. */
+  matched: number;
+  result: null | {
+    summary: string;
+    /** Sessions read, and the sessions the question applied to. */
+    read: number;
+    relevant: number;
+    /** Sorted by count, largest first. */
+    themes: SessionTheme[];
+    sessions: SessionAnswer[];
+  };
+}
+
 /* ── insights and investigations ─────────────────────────────────────────── */
 
 export type InvestigationStatus = "open" | "monitoring" | "resolved";
