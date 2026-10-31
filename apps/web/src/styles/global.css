@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The font script's CSS keywords would otherwise become utilities. */
+@source not "../../scripts";
 @import "./fonts.css";
 @import "./tokens.css";
 

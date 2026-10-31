@@ -7,9 +7,11 @@ interface Props {
   /** Marketing pages get the wide reading shell; the app supplies its own. */
   bare?: boolean;
   ogImage?: string;
+  /** Preload Geist Mono too: set where the first view shows it. */
+  preloadMono?: boolean;
 }
 
-const { title, description, bare = false, ogImage = "/og/default.png" } = Astro.props;
+const { title, description, bare = false, ogImage = "/og/default.png", preloadMono = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://micaforge.com");
 ---
 
@@ -34,6 +36,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://micaforge.c
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
 
     <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    {preloadMono && <link rel="preload" href="/fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin />}
     <meta name="theme-color" content="#fafafa" />
     <slot name="head" />
     <!--

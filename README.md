@@ -231,5 +231,8 @@ The dev compose file publishes Postgres, ClickHouse and Valkey on 127.0.0.1 with
 a development password, and section 10 of `.env.example` is the matching
 configuration block.
 
+`apps/web/scripts/subset-fonts.py` cuts the web fonts. Run it by hand after a font
+update, or when CSS asks for a weight below 400 or a new OpenType feature.
+
 [`CONTRIBUTING.md`](CONTRIBUTING.md) covers the rest. Security reports go the way
 [`SECURITY.md`](SECURITY.md) describes, not to the issue tracker.
