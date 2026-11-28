@@ -249,6 +249,18 @@ pub fn f64_of(expr: &str) -> String {
 // Dimension availability
 // ---------------------------------------------------------------------------
 
+/// Whether the audience's trace records a dimension at all.
+///
+/// AI agent fetches carry no browser, device, source or event name.
+pub fn audience_records(d: &Dimension, audience: Audience) -> bool {
+    let source = match audience {
+        Audience::Human => Source::One(Table::Events),
+        Audience::Agent => Source::One(Table::AgentEvents),
+        Audience::All => Source::Union,
+    };
+    dimension_available(d, source)
+}
+
 /// Whether a dimension exists on a source.
 ///
 /// Caught here rather than at ClickHouse, because the driver's answer to
@@ -965,17 +977,18 @@ pub fn sessions_subquery(
     let mut params: Vec<Param> = Vec::new();
     let mut group = String::from("site_id, session_id");
 
-    // A breakdown key and a conversion predicate are both written in terms of
-    // raw `events` columns — `browser`, `country`, `device_type`. Those names
-    // are also the aliases this SELECT gives its own session-level aggregates,
-    // and ClickHouse resolves a bare name against a sibling alias before it
-    // resolves it against the table. Evaluated up here, `toString(browser)`
-    // would therefore mean `toString(any(toString(browser)))`, and the query
-    // fails at run time with ILLEGAL_AGGREGATION rather than at compile time.
+    // The filter, a breakdown key and a conversion predicate are all written in
+    // terms of raw `events` columns — `channel`, `browser`, `country`. Those
+    // names are also the aliases this SELECT gives its own session-level
+    // aggregates, and ClickHouse resolves a bare name against a sibling alias
+    // before it resolves it against the table. Evaluated up here, `channel =
+    // 'search'` would therefore mean `any(toString(channel)) = 'search'`, and
+    // the query fails at run time with ILLEGAL_AGGREGATION rather than at
+    // compile time.
     //
-    // So both are computed one level down, over `events` itself, where no alias
-    // exists to shadow anything. The extra projection costs nothing: it adds
-    // columns to a scan that was already reading those rows.
+    // So all three are evaluated one level down, over `events` itself, where no
+    // alias exists to shadow anything. ClickHouse reads only the columns the
+    // outer query uses, so the extra level costs nothing.
     let mut inner_extras: Vec<String> = Vec::new();
 
     if let Some((expr, p)) = extra_key {
@@ -994,14 +1007,8 @@ pub fn sessions_subquery(
 
     params.extend(scope_params);
 
-    let from_clause = if inner_extras.is_empty() {
-        format!("events\nWHERE {scope}")
-    } else {
-        format!(
-            "(\n  SELECT *, {}\n  FROM events\n  WHERE {scope}\n)",
-            inner_extras.join(", ")
-        )
-    };
+    let extras: String = inner_extras.iter().map(|e| format!(", {e}")).collect();
+    let from_clause = format!("(\n  SELECT *{extras}\n  FROM events\n  WHERE {scope}\n)");
 
     let sql = format!(
         "SELECT
@@ -1304,6 +1311,47 @@ mod tests {
                 Param::Str("2026-08-08 00:00:00.000".into()),
             ]
         );
+    }
+
+    /// A filter on a column the rollup also names (`channel`, `country`) must be
+    /// evaluated below the rollup's aliases, or ClickHouse reads it as the
+    /// aggregate and refuses the query with ILLEGAL_AGGREGATION.
+    #[test]
+    fn the_session_rollup_filters_below_its_own_aliases() {
+        let mut env = envelope();
+        env.filters = Some(FilterGroup::and(vec![
+            leaf(
+                "channel",
+                FilterOp::Is,
+                FilterValue::One("answer_engine".into()),
+            ),
+            leaf("country", FilterOp::Is, FilterValue::One("US".into())),
+        ]));
+        let (sql, _) = sessions_subquery(&env, None, None).unwrap();
+        let (outer, inner) = sql.split_once("FROM (").expect("an inner subquery");
+        assert!(
+            !outer.contains("WHERE"),
+            "no predicate beside the aliases: {sql}"
+        );
+        assert!(
+            inner.contains("WHERE"),
+            "the predicate is one level down: {sql}"
+        );
+    }
+
+    /// AI agent fetches record no browser, so a breakdown of them by one never
+    /// reaches ClickHouse.
+    #[test]
+    fn each_trace_records_only_its_own_dimensions() {
+        let dim = |d: &str| Dimension::parse(d).unwrap();
+        for d in ["browser", "device_type", "source", "event_name"] {
+            assert!(!audience_records(&dim(d), Audience::Agent), "{d}");
+            assert!(audience_records(&dim(d), Audience::Human), "{d}");
+        }
+        for d in ["pathname", "country"] {
+            assert!(audience_records(&dim(d), Audience::Agent), "{d}");
+        }
+        assert!(!audience_records(&dim("operator"), Audience::Human));
     }
 
     /// The session rollup answers to the same column names as `sessions_mv`, so

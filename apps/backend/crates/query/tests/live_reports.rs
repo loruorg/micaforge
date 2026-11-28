@@ -155,6 +155,19 @@ async fn the_new_reports_read_a_live_store() {
         page: 1,
     };
 
+    // An overview filtered by a column the session rollup also names.
+    let mut filtered = env.clone();
+    filtered.filters = Some(micaforge_core::FilterGroup::and(vec![
+        micaforge_core::FilterNode::Leaf(micaforge_core::Filter::new(
+            micaforge_core::Dimension::parse("channel").unwrap(),
+            micaforge_core::FilterOp::Is,
+            micaforge_core::FilterValue::One("direct".into()),
+        )),
+    ]));
+    stats::overview(&ch, &filtered)
+        .await
+        .expect("a filtered overview reads");
+
     // Frustration.
     let report = stats::frustration(&ch, &env)
         .await

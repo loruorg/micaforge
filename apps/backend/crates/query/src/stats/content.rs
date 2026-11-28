@@ -12,7 +12,9 @@ use micaforge_store::Ch;
 use serde::{Deserialize, Serialize};
 
 use crate::exec::{fetch_all, round2};
-use crate::sql::{compile_union_filters, f64_of, scope_predicate, sessions_subquery, Param};
+use crate::sql::{
+    audience_records, compile_union_filters, f64_of, scope_predicate, sessions_subquery, Param,
+};
 
 /// Rows on each list inside a composite report (sources, locations, devices).
 ///
@@ -129,6 +131,11 @@ pub async fn breakdown(
     dimension: &Dimension,
     metrics: &[Metric],
 ) -> Result<Vec<BreakdownRow>> {
+    // A trace that does not record the dimension has no rows for it: AI agent
+    // fetches have no browser. Asking ClickHouse would fail on the column.
+    if !audience_records(dimension, env.audience) {
+        return Ok(Vec::new());
+    }
     let rank = rank_column(metrics);
     // The non-human traces carry no session quality, so a request to rank by it
     // falls back to visitors rather than naming a column that is not there.

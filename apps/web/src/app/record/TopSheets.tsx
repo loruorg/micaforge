@@ -280,6 +280,7 @@ export function TopSheets({
       {
         title: "Top pages",
         dimension: "pathname",
+        agents: true,
         width: "lead" as Width,
         seeAll: `${base}/pages`,
         limit: 8,
@@ -348,6 +349,7 @@ export function TopSheets({
       {
         title: "Countries",
         dimension: "country",
+        agents: true,
         width: "unit" as Width,
         seeAll: `${base}/locations`,
         limit: 7,
@@ -464,7 +466,9 @@ export function TopSheets({
     /* Which audience these tables read. The bar behind a row takes that
        audience's colour: blue for people, orange for AI crawlers. */
     <div className="mfr-bench" data-trace={q.audience === "agent" ? "agent" : "human"}>
-      {sheets.map((s) => (
+      {/* AI agent fetches record no source, browser, device or event, so
+         their trace shows only the sheets it can fill. */}
+      {sheets.filter((s) => q.audience !== "agent" || s.agents).map((s) => (
         <BenchSheet
           key={s.dimension}
           q={q}
