@@ -1,0 +1,63 @@
+# Deploys micaforge.com to Cloudflare Pages on each push to main that touches
+# the web app. Cloudflare's own Git build cannot reach this repository.
+
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        env:
+          PUBLIC_API_URL: https://api.micaforge.com
+          PUBLIC_SITE_URL: https://micaforge.com
+        run: pnpm --filter @micaforge/web build
+
+      # Run from apps/web so the upload includes functions/. The token has
+      # Pages Write only.
+      - name: Deploy
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+        run: >
+          pnpm dlx wrangler@4 pages deploy dist
+          --project-name micaforge --branch main
+          --commit-hash "$GITHUB_SHA" --commit-dirty=false
