@@ -236,7 +236,7 @@ LIMIT {limit} OFFSET {offset}",
             let mut params: Vec<Param> = key_params.into_iter().map(Param::Str).collect();
             params.extend(union_params);
             let mut where_clause = String::new();
-            if let Some((predicate, filter_params)) = compile_union_filters(env.filters.as_ref())? {
+            if let Some((predicate, filter_params)) = compile_union_filters(env)? {
                 where_clause = format!("\n  WHERE {predicate}");
                 params.extend(filter_params);
             }

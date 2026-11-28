@@ -452,6 +452,7 @@ pub fn guard_match_pattern(pattern: &str) -> Result<()> {
 fn compile_group(
     g: &FilterGroup,
     source: Source,
+    visits: Option<Visits>,
     params: &mut Vec<Param>,
     depth: usize,
     leaves: &mut usize,
@@ -474,10 +475,11 @@ fn compile_group(
                         format!("more than {MAX_FILTER_LEAVES} conditions in one query"),
                     ));
                 }
-                parts.push(compile_leaf(f, source, params)?);
+                parts.push(compile_leaf(f, source, visits, params)?);
             }
             FilterNode::Group(inner) => {
-                if let Some(sql) = compile_group(inner, source, params, depth + 1, leaves)? {
+                if let Some(sql) = compile_group(inner, source, visits, params, depth + 1, leaves)?
+                {
                     parts.push(sql);
                 }
             }
@@ -509,7 +511,87 @@ fn first_value(values: &[String]) -> String {
 /// placeholders are positional and a property dimension carries its key as a
 /// placeholder of its own. Every form below mentions the dimension expression
 /// exactly once, which is what keeps that ordering true.
-fn compile_leaf(f: &Filter, source: Source, params: &mut Vec<Param>) -> Result<String> {
+/// Where a visit-level condition looks for each visit's first event: the
+/// envelope's site and window.
+#[derive(Debug, Clone, Copy)]
+struct Visits<'a> {
+    site: u16,
+    range: &'a TimeRange,
+}
+
+/// Dimensions that describe how a visit arrived rather than one page of it.
+///
+/// The tracker stamps them per page, so only a visit's first page says where it
+/// came from: the pages after it read `internal`. A filter on one of them
+/// therefore selects whole visits by their first event, or "visits from
+/// ChatGPT" would keep only the landing pages and show every visit as a bounce.
+fn describes_visit(d: &Dimension) -> bool {
+    use micaforge_core::Dimension as D;
+    matches!(
+        d,
+        D::Channel
+            | D::Source
+            | D::Referrer
+            | D::ReferrerHost
+            | D::UtmSource
+            | D::UtmMedium
+            | D::UtmCampaign
+            | D::UtmTerm
+            | D::UtmContent
+    )
+}
+
+/// One condition. With `visits`, a condition on a [`describes_visit`] dimension
+/// keeps every event of each visit whose first event in the window matches.
+/// Without it (goals, funnel steps) every condition matches single events.
+fn compile_leaf(
+    f: &Filter,
+    source: Source,
+    visits: Option<Visits>,
+    params: &mut Vec<Param>,
+) -> Result<String> {
+    let first = params.len();
+    let row = compile_row_leaf(f, source, params)?;
+    let Some(v) = visits.filter(|_| describes_visit(&f.dimension)) else {
+        return Ok(row);
+    };
+    if !matches!(source, Source::One(Table::Events) | Source::Union) {
+        return Ok(row);
+    }
+
+    // `argMin` takes the condition's value on each visit's earliest event, in
+    // one grouped pass with no sort. Only `session_id` is selected, so no alias
+    // can shadow a column the condition names.
+    let row_params = params.split_off(first);
+    let in_visits = format!(
+        "session_id IN (
+    SELECT session_id FROM events
+    WHERE site_id = ? AND timestamp >= toDateTime64(?, 3, 'UTC') AND timestamp < toDateTime64(?, 3, 'UTC')
+    GROUP BY session_id
+    HAVING argMin(toUInt8({row}), timestamp) = 1
+  )"
+    );
+    let visit_params = [
+        Param::U16(v.site),
+        Param::Str(fmt_ts(v.range.start)),
+        Param::Str(fmt_ts(v.range.end)),
+    ];
+    if matches!(source, Source::Union) {
+        // An agent fetch is not part of a visit, so its own row decides.
+        params.extend(row_params.iter().cloned());
+        params.extend(visit_params);
+        params.extend(row_params);
+        return Ok(format!(
+            "((is_agent = 1 AND {row}) OR (is_agent = 0 AND {in_visits}))"
+        ));
+    }
+    params.extend(visit_params);
+    params.extend(row_params);
+    Ok(in_visits)
+}
+
+/// One condition on one row.
+fn compile_row_leaf(f: &Filter, source: Source, params: &mut Vec<Param>) -> Result<String> {
     f.validate()?;
 
     if !dimension_available(&f.dimension, source) {
@@ -779,7 +861,7 @@ impl QueryBuilder {
         }
         let mut params = Vec::new();
         let mut leaves = 0usize;
-        if let Some(sql) = compile_group(g, self.source, &mut params, 0, &mut leaves)? {
+        if let Some(sql) = compile_group(g, self.source, None, &mut params, 0, &mut leaves)? {
             self.wheres.push(sql);
             self.where_params.extend(params);
         }
@@ -881,21 +963,31 @@ pub fn compile_filter_group(g: &FilterGroup, table: Table) -> Result<Option<(Str
     }
     let mut params = Vec::new();
     let mut leaves = 0usize;
-    Ok(compile_group(g, Source::One(table), &mut params, 0, &mut leaves)?.map(|sql| (sql, params)))
+    Ok(
+        compile_group(g, Source::One(table), None, &mut params, 0, &mut leaves)?
+            .map(|sql| (sql, params)),
+    )
 }
 
-/// Compile a filter tree against the normalised union projection.
+/// Compile the envelope's filter tree against the normalised union projection.
 ///
 /// The union's column names are the ones [`union_projection`] declares, which
 /// is a deliberate subset: a crawler has no UTM tag and a browser hit has no
 /// operator, so a filter naming either is refused rather than silently ignored.
-pub fn compile_union_filters(g: Option<&FilterGroup>) -> Result<Option<(String, Vec<Param>)>> {
-    let Some(g) = g.filter(|g| !g.is_empty()) else {
+pub fn compile_union_filters(env: &QueryEnvelope) -> Result<Option<(String, Vec<Param>)>> {
+    let Some(g) = env.filters.as_ref().filter(|g| !g.is_empty()) else {
         return Ok(None);
+    };
+    let visits = Visits {
+        site: env.site,
+        range: &env.range,
     };
     let mut params = Vec::new();
     let mut leaves = 0usize;
-    Ok(compile_group(g, Source::Union, &mut params, 0, &mut leaves)?.map(|sql| (sql, params)))
+    Ok(
+        compile_group(g, Source::Union, Some(visits), &mut params, 0, &mut leaves)?
+            .map(|sql| (sql, params)),
+    )
 }
 
 /// The `site / range / filters` predicate for a hand-written statement.
@@ -916,9 +1008,13 @@ pub fn scope_predicate(env: &QueryEnvelope, table: Table) -> Result<(String, Vec
     }
 
     if let Some(g) = env.filters.as_ref().filter(|g| !g.is_empty()) {
+        let visits = (table == Table::Events).then_some(Visits {
+            site: env.site,
+            range: &env.range,
+        });
         let mut fp = Vec::new();
         let mut leaves = 0usize;
-        if let Some(sql) = compile_group(g, Source::One(table), &mut fp, 0, &mut leaves)? {
+        if let Some(sql) = compile_group(g, Source::One(table), visits, &mut fp, 0, &mut leaves)? {
             parts.push(sql);
             params.extend(fp);
         }
@@ -1339,6 +1435,42 @@ mod tests {
         );
     }
 
+    /// Channel, source, referrer and UTM conditions select whole visits by their
+    /// first event; page conditions and goal conditions match single events.
+    #[test]
+    fn acquisition_filters_select_whole_visits() {
+        let mut env = envelope();
+        env.filters = Some(FilterGroup::and(vec![
+            leaf("channel", FilterOp::Is, FilterValue::One("search".into())),
+            leaf(
+                "pathname",
+                FilterOp::Is,
+                FilterValue::One("/pricing".into()),
+            ),
+        ]));
+        let (sql, params) = scope_predicate(&env, Table::Events).unwrap();
+        assert!(sql.contains("session_id IN ("), "{sql}");
+        assert!(
+            sql.contains("argMin(toUInt8(toString(channel) = ?), timestamp)"),
+            "{sql}"
+        );
+        assert!(!sql.contains("argMin(toUInt8(toString(pathname)"), "{sql}");
+        // Placeholders bind in text order: site and window, the visit window,
+        // the channel, then the page.
+        assert_eq!(params[3], Param::U16(7));
+        assert_eq!(params[6], Param::Str("search".into()));
+        assert_eq!(params[7], Param::Str("/pricing".into()));
+
+        // A goal is a condition on one event row.
+        let goal = FilterGroup::and(vec![leaf(
+            "channel",
+            FilterOp::Is,
+            FilterValue::One("search".into()),
+        )]);
+        let (sql, _) = compile_filter_group(&goal, Table::Events).unwrap().unwrap();
+        assert!(!sql.contains("session_id"), "{sql}");
+    }
+
     /// AI agent fetches record no browser, so a breakdown of them by one never
     /// reaches ClickHouse.
     #[test]
@@ -1506,20 +1638,38 @@ mod tests {
         // The union projects a deliberate subset of columns, so it takes a
         // filter tree written against that subset. A property filter is refused
         // there, which is itself worth asserting.
-        assert!(compile_union_filters(env.filters.as_ref()).is_err());
+        assert!(compile_union_filters(&env).is_err());
 
-        let union_filters = FilterGroup::and(vec![
+        let mut union_env = env.clone();
+        union_env.filters = Some(FilterGroup::and(vec![
             leaf(
                 "pathname",
                 FilterOp::Contains,
                 FilterValue::One("docs".into()),
             ),
             leaf("operator", FilterOp::Is, FilterValue::One("openai".into())),
-        ]);
-        let (sql, params) = compile_union_filters(Some(&union_filters))
+            leaf("channel", FilterOp::Is, FilterValue::One("search".into())),
+        ]));
+        let (sql, params) = compile_union_filters(&union_env)
             .unwrap()
             .expect("the tree is not empty");
         balanced(&sql, &params, "compile_union_filters");
+
+        let mut visit_env = env.clone();
+        visit_env.filters = Some(FilterGroup::and(vec![
+            leaf(
+                "pathname",
+                FilterOp::Contains,
+                FilterValue::One("docs".into()),
+            ),
+            leaf(
+                "utm_campaign",
+                FilterOp::Is,
+                FilterValue::One("launch".into()),
+            ),
+        ]));
+        let (sql, params) = scope_predicate(&visit_env, Table::Events).unwrap();
+        balanced(&sql, &params, "scope_predicate with a visit condition");
 
         let prev = micaforge_core::time::previous_period(&env.range, Compare::Previous).unwrap();
         let (sql, params) = scope_predicate_over(&env, Table::Events, &prev).unwrap();

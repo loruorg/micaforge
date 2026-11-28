@@ -119,7 +119,13 @@ async fn the_new_reports_read_a_live_store() {
     second_call.props = r#"{"plan":"pro"}"#.into();
     let mut sampled = event(10, "pageview", "", "/blog", "v4", "s4");
     sampled.sample_rate = 25;
+    let mut landing = event(32, "pageview", "", "/landing", "v9", "s-search");
+    landing.channel = "search".into();
+    let mut next = event(31, "pageview", "", "/next", "v9", "s-search");
+    next.channel = "internal".into();
     events.extend([
+        landing,
+        next,
         rage,
         dead,
         abandon_a,
@@ -155,18 +161,27 @@ async fn the_new_reports_read_a_live_store() {
         page: 1,
     };
 
-    // An overview filtered by a column the session rollup also names.
+    // A channel filter keeps whole visits: the search visit's second page reads
+    // `internal`, and it still counts.
     let mut filtered = env.clone();
     filtered.filters = Some(micaforge_core::FilterGroup::and(vec![
         micaforge_core::FilterNode::Leaf(micaforge_core::Filter::new(
             micaforge_core::Dimension::parse("channel").unwrap(),
             micaforge_core::FilterOp::Is,
-            micaforge_core::FilterValue::One("direct".into()),
+            micaforge_core::FilterValue::One("search".into()),
         )),
     ]));
-    stats::overview(&ch, &filtered)
+    let visit = stats::overview(&ch, &filtered)
         .await
         .expect("a filtered overview reads");
+    assert_eq!((visit.pageviews, visit.sessions, visit.visitors), (2, 1, 1));
+    assert_eq!(visit.bounce_rate, Some(0.0));
+    let mut everyone = filtered.clone();
+    everyone.audience = Audience::All;
+    let union = stats::overview(&ch, &everyone)
+        .await
+        .expect("a filtered union overview reads");
+    assert_eq!(union.pageviews, 2);
 
     // Frustration.
     let report = stats::frustration(&ch, &env)

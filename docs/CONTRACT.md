@@ -320,6 +320,12 @@ type FilterGroup = { logic: "and" | "or"; filters: (Filter | FilterGroup)[] };
 `flag.<key>` `revenue` `agent_id` `operator` `purpose` `verified` `robots_allowed`
 `status` `content_type`.
 
+A condition on `channel`, `source`, `referrer`, `referrer_host` or a `utm_*` dimension
+selects whole visits: it keeps every event of each visit whose first event in the window
+matches. The tracker stamps these per page, and pages after the first read `internal`.
+Every other condition matches single events. Goal and funnel step conditions always
+match single events. An AI agent fetch has no visit, so its own row decides.
+
 ### 3.3 Endpoints
 
 **Ingest** (no auth; CORS `*`)

@@ -230,9 +230,7 @@ WHERE {scope}"
   toUInt64(countIf(kind = 'pageview') + countIf(is_agent = 1)) AS pageviews
 FROM ({union})"
             );
-            if let Some((predicate, filter_params)) =
-                crate::sql::compile_union_filters(env.filters.as_ref())?
-            {
+            if let Some((predicate, filter_params)) = crate::sql::compile_union_filters(env)? {
                 sql.push_str(&format!("\nWHERE {predicate}"));
                 params.extend(filter_params);
             }
