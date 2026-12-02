@@ -48,7 +48,7 @@
   },
   "devDependencies": {
     "@micaforge/sdk": "workspace:*",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "jsdom": "^26.1.0",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "vitest": "^3.2.4"
