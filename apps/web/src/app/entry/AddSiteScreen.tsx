@@ -6,7 +6,7 @@
  * the browser so a paste of a full URL is fixed rather than rejected, and what
  * will actually be recorded is stated back before anything is created.
  */
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -144,7 +144,7 @@ export function AddSiteScreen({ nextPath = ENTRY_PATHS.onboarding }: AddSiteScre
   const busy = create.isPending;
   const err = create.error;
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
     setTouched(true);
     if (busy || reading.error) return;

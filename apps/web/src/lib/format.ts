@@ -10,11 +10,11 @@ const nf = new Intl.NumberFormat();
 
 /** Full precision, grouped. The default for a table cell. */
 export const num = (n: number | null | undefined): string =>
-  n == null || !Number.isFinite(n) ? "—" : nf.format(Math.round(n));
+  n == null || !Number.isFinite(n) ? "–" : nf.format(Math.round(n));
 
 /** Abbreviated. For axis labels and readouts where width is genuinely scarce. */
 export function compact(n: number | null | undefined): string {
-  if (n == null || !Number.isFinite(n)) return "—";
+  if (n == null || !Number.isFinite(n)) return "–";
   const a = Math.abs(n);
   if (a >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(a >= 10_000_000_000 ? 0 : 1)}B`;
   if (a >= 1_000_000) return `${(n / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1)}M`;
@@ -25,7 +25,7 @@ export function compact(n: number | null | undefined): string {
 
 /** A fraction (0..1) as a percentage. */
 export function pct(x: number | null | undefined, digits?: number): string {
-  if (x == null || !Number.isFinite(x)) return "—";
+  if (x == null || !Number.isFinite(x)) return "–";
   const v = x * 100;
   const d = digits ?? (Math.abs(v) < 1 && v !== 0 ? 1 : 0);
   return `${v.toFixed(d)}%`;
@@ -33,7 +33,7 @@ export function pct(x: number | null | undefined, digits?: number): string {
 
 /** Seconds as an instrument-legible duration. */
 export function duration(s: number | null | undefined): string {
-  if (s == null || !Number.isFinite(s) || s < 0) return "—";
+  if (s == null || !Number.isFinite(s) || s < 0) return "–";
   const t = Math.round(s);
   if (t < 60) return `${t}s`;
   const m = Math.floor(t / 60);
@@ -44,7 +44,7 @@ export function duration(s: number | null | undefined): string {
 }
 
 export function bytes(b: number | null | undefined): string {
-  if (b == null || !Number.isFinite(b)) return "—";
+  if (b == null || !Number.isFinite(b)) return "–";
   const units = ["B", "kB", "MB", "GB", "TB"];
   let i = 0;
   let v = b;
@@ -57,7 +57,7 @@ export function bytes(b: number | null | undefined): string {
 
 /** Milliseconds, for web vitals. */
 export function ms(v: number | null | undefined): string {
-  if (v == null || !Number.isFinite(v)) return "—";
+  if (v == null || !Number.isFinite(v)) return "–";
   return v >= 1000 ? `${(v / 1000).toFixed(2)}s` : `${Math.round(v)}ms`;
 }
 
@@ -153,7 +153,7 @@ export const purposeLabel = (p: string): string => PURPOSE_LABELS[p] ?? p;
  * product print it this way.
  */
 export function ratioText(r: number | null | undefined): string {
-  if (r == null || !Number.isFinite(r) || r < 0) return "—";
+  if (r == null || !Number.isFinite(r) || r < 0) return "–";
   // Precision follows the magnitude. One decimal is right in the middle of the
   // range and wrong at both ends: it prints a crushed whole number above 100,
   // and below 0.05 it prints "0.0 : 1", which states that nothing was taken

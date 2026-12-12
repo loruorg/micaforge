@@ -168,7 +168,7 @@ export function VisitorsScreen() {
       head: "Traits",
       render: (r) => {
         const s = traitSummary(r.traits);
-        return <span className="mf-p-dim">{s || "—"}</span>;
+        return <span className="mf-p-dim">{s || "–"}</span>;
       },
     },
     {
@@ -211,7 +211,7 @@ export function VisitorsScreen() {
       head: "Traits",
       render: (r) => {
         const s = traitSummary(r.traits);
-        return s ? <span className="mf-p-dim">{s}</span> : <span className="mf-p-dim">—</span>;
+        return s ? <span className="mf-p-dim">{s}</span> : <span className="mf-p-dim">–</span>;
       },
     },
     {

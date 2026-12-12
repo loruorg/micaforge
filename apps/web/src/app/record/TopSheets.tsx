@@ -14,7 +14,7 @@
  */
 import { useMemo } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api, ApiError } from "../../lib/api";
 import type { Audience, BreakdownRow, Envelope, Filter, SiteSummary } from "../../lib/api";
@@ -192,6 +192,9 @@ function BenchSheet({
 }: BenchSheetProps) {
   const query = useQuery({
     queryKey: statsKey(`breakdown:${dimension}`, q.siteId, q.range, q.audience, q.filtersJson, limit),
+    // A new range or filter keeps the old figures on screen until the new
+    // ones land, so they count, morph and reorder from the old state.
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api
         .get<BreakdownRow[]>("/api/stats/breakdown", baseEnvelope(q, { dimension, limit }))
@@ -241,7 +244,7 @@ function BenchSheet({
             rows={rows}
             columns={inked}
             loading={loading}
-            getKey={(r, i) => `${r.key}-${i}`}
+            getKey={(r) => String(r.key)}
             onRowClick={onDrill}
             empty={<Empty title={emptyTitle} body={emptyBody} />}
           />

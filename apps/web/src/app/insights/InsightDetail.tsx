@@ -359,7 +359,7 @@ export function InsightDetail() {
         <Sheet
           rows={inv.findings ?? []}
           columns={findingColumns}
-          getKey={(f, i) => `${f.label}-${i}`}
+          getKey={(f) => String(f.label)}
           empty={
             <Empty
               title="No separate findings"

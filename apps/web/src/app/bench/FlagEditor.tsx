@@ -332,7 +332,7 @@ export function RolloutBand({
                 )}
               </div>
             </div>
-            <span className="mf-bn-band__fig mf-data">{liveTotal > 0 ? num(liveTotal) : "—"}</span>
+            <span className="mf-bn-band__fig mf-data">{liveTotal > 0 ? num(liveTotal) : "–"}</span>
           </div>
 
           <p className="mf-bn-band__note">

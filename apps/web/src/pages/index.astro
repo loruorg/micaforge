@@ -3,6 +3,7 @@ import Base from "../layouts/Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import DashboardPreview from "../components/home/DashboardPreview.astro";
+import Idea from "../components/home/Idea.astro";
 import {
   IconAlert,
   IconCheck,
@@ -128,26 +129,32 @@ const jsonLd = [
 
     <main id="main" class="home">
       <section class="hero" aria-labelledby="hero-h">
-        <div class="mf-wrap hero__text">
-          <h1 id="hero-h">Web analytics that shows your AI&nbsp;traffic</h1>
-          <p class="hero__sub">
-            See the visitors ChatGPT, Perplexity and Google send you, and the AI crawlers that read your site.
-          </p>
-          <div class="hero__acts">
-            <a class="mf-cta" href="/app/">
-              Start free
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
-                ><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg
-              >
-            </a>
-            <a class="mf-cta mf-cta--ghost" href="/self-host">Self-host</a>
+        <div class="mf-wrap hero__grid">
+          <div class="hero__text">
+            <h1 id="hero-h">Web analytics that shows your AI&nbsp;traffic</h1>
+            <p class="hero__sub">
+              See the visitors ChatGPT, Perplexity and Google send you, and the AI crawlers that read your site.
+            </p>
+            <div class="hero__acts">
+              <a class="mf-cta" href="/app/">
+                Start free
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
+                  ><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg
+                >
+              </a>
+              <a class="mf-cta mf-cta--ghost" href="/self-host">Self-host</a>
+            </div>
+            <p class="hero__fine">Open source · No cookies · Free during the beta</p>
           </div>
-          <p class="hero__fine">Open source · No cookies · Free during the beta</p>
+          <div class="hero__idea" data-nosnippet>
+            <Idea />
+          </div>
         </div>
-        <div class="mf-wrap hero__shot">
-          <div data-nosnippet>
-            <DashboardPreview />
-          </div>
+      </section>
+
+      <section class="shot" aria-label="Dashboard preview">
+        <div class="mf-wrap" data-nosnippet>
+          <DashboardPreview />
         </div>
       </section>
 
@@ -282,10 +289,10 @@ const jsonLd = [
                       <span class="gap__path">{p.path}</span>
                       <span class="gap__bars">
                         <span class="gap__bar" data-key="ai" style={`--w:${(p.crawled / maxCrawled).toFixed(3)}`}>
-                          <em>{nf.format(p.crawled)} crawls</em>
+                          <span class="gap__note">{nf.format(p.crawled)} crawls</span>
                         </span>
                         <span class="gap__bar" data-key="people" style={`--w:${(p.returned / maxCrawled).toFixed(3)}`}>
-                          <em>{nf.format(p.returned)} visitors</em>
+                          <span class="gap__note">{nf.format(p.returned)} visitors</span>
                         </span>
                       </span>
                       <span class="gap__verdict" data-good={p.returned / p.crawled > 0.05 ? "true" : "false"}>

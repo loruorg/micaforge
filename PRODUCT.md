@@ -15,7 +15,7 @@ web
 
 Delegated (the brief constrained the choice but did not fully specify it).
 
-- **Monorepo** — pnpm workspaces + Turborepo, Node >= 24, pnpm 11.
+- **Monorepo** — pnpm workspaces + Turborepo, Node >= 24, pnpm 12.
 - **`apps/web`** — Astro 7 static build, Tailwind v4, shadcn primitives on React 19
   islands. Marketing and docs are pure Astro; the dashboard is one `client:only` React
   island under `/app` with React Router in library mode.

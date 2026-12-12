@@ -139,7 +139,7 @@ export function LocationsScreen() {
       key: "share",
       head: "Share",
       numeric: true,
-      render: (r) => (n(r, "share") == null ? "—" : pct(n(r, "share")!, 1)),
+      render: (r) => (n(r, "share") == null ? "–" : pct(n(r, "share")!, 1)),
     },
   ];
 
@@ -290,7 +290,7 @@ export function LocationsScreen() {
                   rows={rows}
                   columns={columns}
                   loading={listQ.isLoading}
-                  getKey={(r, i) => `${r.key}-${i}`}
+                  getKey={(r) => String(r.key)}
                   onRowClick={openRow}
                   empty={emptyForLevel}
                 />

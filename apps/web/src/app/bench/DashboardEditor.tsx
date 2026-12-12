@@ -276,7 +276,7 @@ function CardReading({ card }: { card: DashCard }) {
         {card.vis === "sheet" && data ? (
           <Sheet
             rows={data as BreakdownRow[]}
-            getKey={(r, i) => `${r.key}-${i}`}
+            getKey={(r) => String(r.key)}
             columns={
               [
                 {
@@ -353,7 +353,7 @@ function Distribution({ rows, metric }: { rows: BreakdownRow[]; metric: MetricKe
             <span className="mf-bn-dist__mark mf-bn-dist__mark--rest" aria-hidden="true" />
             <span className="mf-bn-dist__name">Everything else</span>
             <span className="mf-bn-dist__pct mf-data">{pct(rest)}</span>
-            <span className="mf-bn-dist__val mf-data">—</span>
+            <span className="mf-bn-dist__val mf-data">–</span>
           </li>
         ) : null}
       </ul>

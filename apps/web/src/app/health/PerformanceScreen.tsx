@@ -173,7 +173,7 @@ export function PerformanceScreen() {
     return {
       key: s.key,
       label: s.abbr,
-      value: stat?.p75 == null ? "—" : s.format(stat.p75),
+      value: stat?.p75 == null ? "–" : s.format(stat.p75),
       // Every vital reads better lower, so a fall is the good outcome.
       delta: stat?.p75 == null ? null : delta(stat.p75, before),
       inverse: true,
@@ -205,7 +205,7 @@ export function PerformanceScreen() {
       numeric: true,
       render: (row: PerformanceRow) => {
         const v = row.metrics?.[metric]?.[q];
-        return <span className="mf-data">{v == null ? "—" : spec.format(v)}</span>;
+        return <span className="mf-data">{v == null ? "–" : spec.format(v)}</span>;
       },
     })),
     {
@@ -336,7 +336,7 @@ export function PerformanceScreen() {
           <Sheet
             rows={rows}
             columns={columns}
-            getKey={(row, i) => `${row.key}-${i}`}
+            getKey={(row) => String(row.key)}
             loading={breakdown.isPending || siteLoading}
             empty={
               dimension === "props.connection" ? (

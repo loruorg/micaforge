@@ -157,13 +157,13 @@ export function OnboardingScreen({ recordPath = ENTRY_PATHS.record }: Onboarding
             {
               key: "human",
               label: "Pageviews recorded",
-              value: humanQuery.isPending ? "—" : num(pageviews),
+              value: humanQuery.isPending ? "–" : num(pageviews),
               note: humanDone ? "the snippet is live" : "waiting for the first hit",
             },
             {
               key: "agent",
               label: "Agent fetches recorded",
-              value: agentQuery.isPending ? "—" : num(fetches),
+              value: agentQuery.isPending ? "–" : num(fetches),
               note: agentDone
                 ? `${num(agentQuery.data?.unique_agents ?? 0)} agents named`
                 : "waiting for the first line of log",

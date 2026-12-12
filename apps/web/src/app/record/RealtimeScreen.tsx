@@ -26,6 +26,7 @@ import {
   Button,
   Empty,
   ErrorState,
+  Figure,
   LivePulse,
   Panel,
   PanelHead,
@@ -247,7 +248,7 @@ export function RealtimeScreen() {
       width: "10rem",
       render: (r) =>
         r.agent ? (
-          <span className="mf-data">{r.country?.trim() || "—"}</span>
+          <span className="mf-data">{r.country?.trim() || "–"}</span>
         ) : (
           <span className="mfr-name">{titleCase(r.source) || "Direct"}</span>
         ),
@@ -265,7 +266,7 @@ export function RealtimeScreen() {
         <div className="mfr-status">
           <span role="status">
             {penState === "live" ? (
-              <LivePulse label={`Updates every ${POLL_MS / 1000} seconds`} />
+              <LivePulse label={`Updates every ${POLL_MS / 1000} seconds`} tick={rt.dataUpdatedAt} />
             ) : penState === "held" ? (
               <span className="mfr-status__held">Paused. Updates are stopped.</span>
             ) : (
@@ -344,7 +345,7 @@ export function RealtimeScreen() {
                     <span className="mfr-pen" data-pen="written" aria-hidden="true" />
                     People online
                   </span>
-                  <span className="mfr-live__n">{waiting ? "—" : num(data?.visitors_now)}</span>
+                  <Figure className="mfr-live__n" value={waiting ? "–" : num(data?.visitors_now)} />
                   <span className="mfr-live__note">
                     {waiting ? "loading" : pagesOpen(data?.top_pages?.length ?? 0)}
                   </span>
@@ -354,7 +355,7 @@ export function RealtimeScreen() {
                     <span className="mfr-pen" data-pen="stepped" aria-hidden="true" />
                     AI crawlers now
                   </span>
-                  <span className="mfr-live__n">{waiting ? "—" : num(data?.agents_now)}</span>
+                  <Figure className="mfr-live__n" value={waiting ? "–" : num(data?.agents_now)} />
                   <span className="mfr-live__note">named AI crawlers</span>
                 </div>
               </div>
@@ -375,7 +376,7 @@ export function RealtimeScreen() {
                 rows={data?.top_pages ?? []}
                 columns={pageCols}
                 loading={waiting}
-                getKey={(r, i) => `${r.path}-${i}`}
+                getKey={(r) => r.path}
                 empty={
                   <Empty
                     title="No page is open right now"
@@ -397,7 +398,7 @@ export function RealtimeScreen() {
                 rows={data?.top_sources ?? []}
                 columns={sourceCols}
                 loading={waiting}
-                getKey={(r, i) => `${r.source}-${i}`}
+                getKey={(r) => r.source || "direct"}
                 empty={
                   <Empty
                     title="No source in the last five minutes"
@@ -425,7 +426,7 @@ export function RealtimeScreen() {
                 rows={data?.recent ?? []}
                 columns={feedCols}
                 loading={waiting}
-                getKey={(r, i) => `${r.t}-${r.path}-${i}`}
+                getKey={(r) => `${r.t}-${r.path}-${r.agent ?? r.kind}`}
                 empty={
                   <Empty
                     title="No events yet"

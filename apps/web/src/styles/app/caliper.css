@@ -2,21 +2,13 @@
    The date range control (.mf-caliper) at narrow width, settled once for every
    dashboard screen.
 
-   The control itself is drawn in global.css: six presets in one segmented row,
-   set to scroll under a hidden scrollbar when it does not fit. On a phone that
-   row is wider than the screen, so the last presets were cut off by the edge
-   with nothing to say they were there.
-
-   ONE behaviour on every screen: when the row cannot hold six presets it
-   becomes a three-by-two grid, divided by hairlines inside itself. Six presets
-   divide evenly into three columns, so no row is ragged and no cell is empty,
-   and every preset stays on screen with nothing to scroll.
+   At desk width it is one segmented row (global.css). On a phone six presets
+   do not fit in a row, so the row becomes a three-by-two grid: no preset is
+   cut off and nothing has to scroll. The sliding segment measures the chosen
+   button, so it follows into the grid.
 
    Written outside @layer so it wins against the base rules in global.css and
-   against the area sheets, whatever order they load in. Scoped under
-   .mf-caliper throughout, because the same segmented-button construction is
-   used elsewhere (a campaign pivot, a playback speed row) by controls that hold
-   a different number of buttons.
+   against the area sheets, whatever order they load in.
    ========================================================================= */
 
 @media (max-width: 560px) {
@@ -29,21 +21,14 @@
   .mf-caliper__jaws {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    /* Nothing to scroll, so nothing to hide a scrollbar for: every preset has
-       a cell of its own and the whole control is on screen. */
     overflow: visible;
     min-width: 0;
     max-width: 100%;
   }
 
   .mf-caliper .mf-caliper__stop {
-    padding: var(--mf-2) var(--mf-2);
+    justify-content: center;
+    padding: var(--mf-2);
     text-align: center;
-    /* Divided inside itself and nowhere else: the outer edge is the
-       container's own border. */
-    border-left: 1px solid var(--mf-rule);
-    border-top: 1px solid var(--mf-rule);
   }
-  .mf-caliper .mf-caliper__stop:nth-child(3n + 1) { border-left: 0; }
-  .mf-caliper .mf-caliper__stop:nth-child(-n + 3) { border-top: 0; }
 }

@@ -2,9 +2,8 @@
 /**
  * The argument.
  *
- * A long-form technical report, composed as numbered movements with the section
- * number written in the register margin the way a report numbers its parts. Not
- * a stack of feature cards, and not a headline with a kicker over it.
+ * A long-form report in five sections. Not a stack of feature cards, and not a
+ * headline with a kicker over it.
  *
  * The one figure is a live record fed demonstration data. It is here because the
  * argument turns on a SHAPE (bursts of machine fetches against a weekly human
@@ -92,9 +91,7 @@ const verdicts = [
         </div>
       </header>
 
-      <!-- 01 ─────────────────────────────────────────────────────────────── -->
       <section class="mf-mv" aria-labelledby="mv-1">
-        <span class="mf-mv__n" aria-hidden="true">01</span>
         <Prose class="mf-mv__body">
           <h2 id="mv-1">What actually arrives at your server</h2>
           <p>
@@ -146,9 +143,8 @@ const verdicts = [
         </Prose>
       </section>
 
-      <!-- the record ─────────────────────────────────────────────────────── -->
       <figure class="mf-fig">
-        <div class="mf-panel mf-panel--feed arg-record">
+        <div class="arg-record">
           <Drum
             client:idle
             writeOnMount={false}
@@ -162,19 +158,17 @@ const verdicts = [
           />
         </div>
         <figcaption class="mf-fig__cap">
-          <strong>Demonstration record. Illustrative figures, not measured traffic.</strong>{" "}
-          Two audiences over sixty days, written from the same centre rule: machine fetches
-          upward, readers arriving from an answer downward. Read the shape, not the totals.
-          The machine pen steps, because a crawl arrives in bursts around a publish. The human
-          pen is written, because reading is continuous. Each pen has its own gain and prints
-          its full-scale value, because the two differ by about two orders of magnitude. That
-          difference is the finding, so it is stated as a number rather than left to the eye.
+          <strong>Demo data, not measured traffic.</strong> Two audiences over sixty days on
+          one axis: AI agent fetches above the line, readers from an answer engine below it.
+          Read the shape, not the totals. The AI line is stepped, because a crawl arrives in
+          bursts after a publish. The people line is smooth, because reading is continuous.
+          Each line has its own scale, shown in the legend, because the two differ by about
+          two orders of magnitude. That difference is the finding, so it is stated as a
+          number.
         </figcaption>
       </figure>
 
-      <!-- 02 ─────────────────────────────────────────────────────────────── -->
       <section class="mf-mv" aria-labelledby="mv-2">
-        <span class="mf-mv__n" aria-hidden="true">02</span>
         <Prose class="mf-mv__body">
           <h2 id="mv-2">What an answer-engine referral is</h2>
           <p>The path from your page to a reader now has a step in the middle.</p>
@@ -224,9 +218,7 @@ const verdicts = [
         </Prose>
       </section>
 
-      <!-- 03 ─────────────────────────────────────────────────────────────── -->
       <section class="mf-mv" aria-labelledby="mv-3">
-        <span class="mf-mv__n" aria-hidden="true">03</span>
         <Prose class="mf-mv__body">
           <h2 id="mv-3">Why filtering the bots is the wrong default</h2>
           <p>
@@ -269,9 +261,7 @@ const verdicts = [
         </Prose>
       </section>
 
-      <!-- 04 ─────────────────────────────────────────────────────────────── -->
       <section class="mf-mv" id="citation-gap" aria-labelledby="mv-4">
-        <span class="mf-mv__n" aria-hidden="true">04</span>
         <Prose class="mf-mv__body">
           <h2 id="mv-4">What the Citation Gap tells an operator</h2>
           <p>
@@ -327,9 +317,7 @@ const verdicts = [
         </Prose>
       </section>
 
-      <!-- 05 ─────────────────────────────────────────────────────────────── -->
       <section class="mf-mv" aria-labelledby="mv-5">
-        <span class="mf-mv__n" aria-hidden="true">05</span>
         <Prose class="mf-mv__body">
           <h2 id="mv-5">What it costs to see it</h2>
           <p>
@@ -373,19 +361,14 @@ const verdicts = [
 </Base>
 
 <style>
-  /* The record sits on a sheet of the instrument's own paper, pin-fed down the
-     left gutter. Padding is set per side so the gutter padding that
-     `.mf-panel--feed` establishes survives: a shorthand here would overwrite it
-     and the perforations would run under the trace. */
+  /* The chart stands apart from the text on the quiet inset tone. */
   .arg-record {
-    padding-block: var(--mf-6) var(--mf-5);
-    padding-right: var(--mf-6);
+    padding: var(--mf-6) var(--mf-6) var(--mf-5);
+    background: var(--mf-ground-3);
+    border-radius: var(--mf-r-lg);
   }
 
   @media (max-width: 700px) {
-    .arg-record {
-      padding-block: var(--mf-4) var(--mf-3);
-      padding-right: var(--mf-4);
-    }
+    .arg-record { padding: var(--mf-4) var(--mf-4) var(--mf-3); }
   }
 </style>

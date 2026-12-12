@@ -87,7 +87,7 @@ function BenchCell({
           rows={rows}
           columns={inked}
           loading={query.isLoading}
-          getKey={(r, i) => `${r.key}-${i}`}
+          getKey={(r) => String(r.key)}
           onRowClick={onPick}
           empty={empty}
         />
@@ -181,17 +181,17 @@ export function DevicesScreen() {
       {
         key: "desktop",
         label: "On desktop",
-        value: split.total > 0 ? pct(split.desktop / split.total, 1) : "—",
+        value: split.total > 0 ? pct(split.desktop / split.total, 1) : "–",
       },
       {
         key: "mobile",
         label: "On mobile",
-        value: split.total > 0 ? pct(split.mobile / split.total, 1) : "—",
+        value: split.total > 0 ? pct(split.mobile / split.total, 1) : "–",
       },
       {
         key: "other",
         label: "Tablet and other",
-        value: split.total > 0 ? pct(split.other / split.total, 1) : "—",
+        value: split.total > 0 ? pct(split.other / split.total, 1) : "–",
       },
     ],
     [split, machines],
@@ -230,7 +230,7 @@ export function DevicesScreen() {
         key: "share",
         head: "Share",
         numeric: true,
-        render: (r: AudienceRow) => (n(r, "share") == null ? "—" : pct(n(r, "share")!, 0)),
+        render: (r: AudienceRow) => (n(r, "share") == null ? "–" : pct(n(r, "share")!, 0)),
       },
     ];
 

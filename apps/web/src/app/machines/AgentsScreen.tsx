@@ -47,18 +47,10 @@ const PIVOTS: { v: Pivot; label: string }[] = [
 ];
 
 /**
- * Five steps of the AI orange, darkest first, defined in machines.css. Blue
- * means people everywhere in the product, so a breakdown of AI operators never
- * uses the blue categorical ramp. The steps differ by lightness, so the bands
- * survive greyscale, and each operator also has its own band and label.
+ * Every operator is drawn in the one AI orange. Each has its own band and its
+ * own label, so no band needs a shade of its own to be told apart.
  */
-const RAMP = [
-  "var(--mf-ai-ramp-1)",
-  "var(--mf-ai-ramp-2)",
-  "var(--mf-ai-ramp-3)",
-  "var(--mf-ai-ramp-4)",
-  "var(--mf-ai-ramp-5)",
-];
+const RAMP = ["var(--mf-ai)"];
 const MAX_TRACES = 5;
 
 /* ── crawls over time ────────────────────────────────────────────────────── */

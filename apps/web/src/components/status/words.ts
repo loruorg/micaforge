@@ -128,7 +128,7 @@ export const isClosing = (s: IncidentStatus): boolean => s === "resolved" || s =
  * measured, and only a true 1 prints as "100%".
  */
 export function uptimeText(x: number | null | undefined): string {
-  if (x == null || !Number.isFinite(x)) return "—";
+  if (x == null || !Number.isFinite(x)) return "–";
   if (x >= 1) return "100%";
   const floored = Math.floor(Math.max(0, x) * 10000) / 100;
   return `${floored.toFixed(2)}%`;
@@ -152,8 +152,8 @@ const dateTimeZoned = new Intl.DateTimeFormat(undefined, {
 
 /** A timestamp in the reader's own locale and time zone. */
 export function when(iso: string | null | undefined, zoned = false): string {
-  if (!iso) return "—";
+  if (!iso) return "–";
   const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return "—";
+  if (!Number.isFinite(t)) return "–";
   return (zoned ? dateTimeZoned : dateTime).format(t);
 }

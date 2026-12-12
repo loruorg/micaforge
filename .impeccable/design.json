@@ -1,35 +1,43 @@
 {
   "$comment": "Extensions the DESIGN.md frontmatter cannot hold: shadows, motion, breakpoints, and the narrative. Regenerate alongside DESIGN.md.",
   "northStar": "The Morning Report",
-  "antiReference": "The GA4 report wall, and interface metaphors that need explaining (the previous smoked-drum design).",
+  "antiReference": "The GA4 report wall, interface metaphors that need explaining (the previous smoked-drum design), and the outlined look: containers with borders, divider lines, pills.",
   "audiences": {
     "people": "#2f6bff",
     "ai": "#f25a1d",
     "rule": "Blue is people, orange is AI, on every surface; never colour alone."
   },
   "elevation": {
-    "xs": "0 1px 2px rgba(16,24,40,.05)",
+    "xs": "0 1px 2px rgba(16,24,40,.04)",
     "md": "0 1px 2px rgba(16,24,40,.04), 0 4px 12px rgba(16,24,40,.06)",
     "lg": "0 2px 4px rgba(16,24,40,.04), 0 12px 32px rgba(16,24,40,.10)",
     "hero": "0 1px 2px rgba(16,24,40,.04), 0 24px 64px -12px rgba(16,24,40,.14)",
-    "philosophy": "Hairline edge plus soft offset shadow. No glow."
+    "philosophy": "Tone plus a soft offset shadow. No drawn edges, no glow."
   },
   "focus": "2px solid #2f6bff outline, 2px offset; inputs: blue border plus 0 0 0 3px rgba(47,107,255,.1)",
   "motion": {
-    "philosophy": "A few useful first-appearance moments. Complete without motion; none under prefers-reduced-motion.",
-    "easeOut": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "philosophy": "Motion shows a change, a cause, an order or a live state. Short, interruptible, transform and opacity only (plus the chart path). Complete without motion; none under prefers-reduced-motion.",
+    "easeOut": "cubic-bezier(0.23, 1, 0.32, 1)",
+    "easeInOut": "cubic-bezier(0.77, 0, 0.175, 1)",
+    "easeSnap": "cubic-bezier(0.32, 0.72, 0, 1)",
     "durations": {
       "micro": "120ms",
-      "short": "220ms",
-      "medium": "420ms",
-      "chart": "900ms to 1.6s"
+      "short": "200ms",
+      "medium": "280ms",
+      "figure": "320ms",
+      "morph": "420ms",
+      "chart": "600ms"
     },
     "moments": [
-      "Hero chart draws in left to right (clip-path), held from first paint by html.hm",
-      "Hero figures tick from 86% to their value",
-      "Live feed adds a visit every 2.6s while visible and the tab is shown",
-      "Homepage feature visuals build once when scrolled into view",
-      "App charts draw in on first view and on range change"
+      "Hero: AI crawlers send marks to one page often, AI answers send a person now and then; the counts and the Citation Gap tick (only while visible)",
+      "Metric figures count from the old value to the new one on a range or filter change",
+      "Charts morph from the old range's line to the new one; a live chart slides one sample left",
+      "Table rows slide to their new rank; new rows fade in",
+      "Segmented controls slide the raised segment to the new choice",
+      "Live dots ring once per update",
+      "Placeholder bars breathe; content fades in over them",
+      "Popovers grow from their trigger; the crawler sheet slides in from the right edge",
+      "Buttons scale to 0.97 on press"
     ]
   },
   "breakpoints": {
@@ -41,5 +49,12 @@
   "fonts": {
     "ui": "Geist (variable, public/fonts, OFL)",
     "data": "Geist Mono (variable, public/fonts, OFL)"
+  },
+  "surfaces": {
+    "page": "#f3f3f5",
+    "panel": "#ffffff",
+    "raised": "#f3f3f5",
+    "band": "#f7f7f8",
+    "rule": "Chart grid and input outlines only, never a container edge or a divider."
   }
 }

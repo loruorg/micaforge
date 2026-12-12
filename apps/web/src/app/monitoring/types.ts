@@ -219,7 +219,7 @@ export function everyText(minutes: number): string {
  * hours, and "75h 12m" makes a reader do arithmetic that "3d 3h" does not.
  */
 export function spanText(secs: number | null | undefined): string {
-  if (secs == null || !Number.isFinite(secs) || secs < 0) return "—";
+  if (secs == null || !Number.isFinite(secs) || secs < 0) return "–";
   const s = Math.round(secs);
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);
@@ -232,7 +232,7 @@ export function spanText(secs: number | null | undefined): string {
 
 /** "12 days", "1 day". */
 export const daysText = (n: number | null | undefined): string =>
-  n == null || !Number.isFinite(n) ? "—" : `${n} ${n === 1 ? "day" : "days"}`;
+  n == null || !Number.isFinite(n) ? "–" : `${n} ${n === 1 ? "day" : "days"}`;
 
 /**
  * The problem in words and the way out of it. A 403 keeps the server's own

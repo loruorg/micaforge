@@ -152,13 +152,13 @@ export function JourneysScreen() {
             {
               key: "pages",
               label: "Pages",
-              value: payload ? num(nodes.length) : "—",
+              value: payload ? num(nodes.length) : "–",
               note: "in these journeys",
             },
             {
               key: "links",
               label: "Transitions",
-              value: payload ? num(links.length) : "—",
+              value: payload ? num(links.length) : "–",
             },
             { key: "depth", label: "Steps deep", value: num(payload?.depth) },
           ]}

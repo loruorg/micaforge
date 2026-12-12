@@ -13,7 +13,7 @@
  * an answer engine sends readers or tourists.
  */
 import { useMemo, useState } from "react";
-import { Empty, ErrorState, Panel, PanelHead, Readout, Sheet } from "../../components/react/ui";
+import { Empty, ErrorState, Panel, PanelHead, Readout, Segmented, Sheet } from "../../components/react/ui";
 import type { Channel, Column } from "../../components/react/ui";
 import type { Envelope, Filter } from "../../lib/api";
 import { channelLabel, compact, num, pct } from "../../lib/format";
@@ -90,7 +90,7 @@ function Gauge({
         ) : null}
       </span>
       <span className="mfa-gauge__val" data-empty={value == null}>
-        {value == null ? "—" : format(value)}
+        {value == null ? "–" : format(value)}
       </span>
     </div>
   );
@@ -146,7 +146,7 @@ export function SourcesScreen() {
       {
         key: "share",
         label: "Answer-engine share",
-        value: totals.visitors > 0 ? pct(totals.answer / totals.visitors, 1) : "—",
+        value: totals.visitors > 0 ? pct(totals.answer / totals.visitors, 1) : "–",
       },
     ],
     [totals, rows.length, machines],
@@ -299,7 +299,7 @@ export function SourcesScreen() {
       key: "share",
       head: "Share",
       numeric: true,
-      render: (r) => (n(r, "share") == null ? "—" : pct(n(r, "share")!, 1)),
+      render: (r) => (n(r, "share") == null ? "–" : pct(n(r, "share")!, 1)),
     },
   ];
 
@@ -483,7 +483,7 @@ export function SourcesScreen() {
             rows={sourceRows}
             columns={sourceCols}
             loading={sourcesQ.isLoading}
-            getKey={(r, i) => `${r.key}-${i}`}
+            getKey={(r) => String(r.key)}
             onRowClick={(r) =>
               addFilter({ dimension: "source", op: "is", value: r.key } as Filter)
             }
@@ -513,19 +513,12 @@ export function SourcesScreen() {
           title="Campaigns"
           note="The UTM parameters on the links people followed. Choose a parameter to group the same traffic by a different tag."
           actions={
-            <div className="mf-caliper__jaws" role="group" aria-label="UTM parameter">
-              {PIVOTS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="mf-caliper__stop"
-                  aria-pressed={pivot === p.id}
-                  onClick={() => setPivot(p.id)}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="UTM parameter"
+              value={pivot}
+              onChange={setPivot}
+              options={PIVOTS.map((p) => ({ value: p.id, label: p.label }))}
+            />
           }
         />
         {campaignsQ.isError ? (
@@ -539,7 +532,7 @@ export function SourcesScreen() {
             rows={campaignRows}
             columns={campaignCols}
             loading={campaignsQ.isLoading}
-            getKey={(r, i) => `${r.key}-${i}`}
+            getKey={(r) => String(r.key)}
             onRowClick={(r) => addFilter({ dimension: pivot, op: "is", value: r.key } as Filter)}
             empty={
               <Empty

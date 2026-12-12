@@ -70,44 +70,57 @@ function smooth(points: [number, number][]): string {
   return d;
 }
 
-export interface StackBand {
-  key: ChannelSeries["key"];
-  label: string;
-  /** The filled band between this series and the one below it. */
+export interface Trace {
+  /** The filled area under the line. */
   area: string;
-  /** The band's top edge, drawn as a line. */
   line: string;
 }
 
 /**
- * Stack the series bottom-up into bands on a `width` x `height` plot, with the
- * ceiling rounded up to a clean grid step. Returns the bands and the grid.
+ * The preview chart: every visitor (people blue) and the visitors AI answers
+ * sent (AI orange), on one scale, on a `width` x `height` plot. The AI series
+ * is drawn stepped, so the two differ by shape as well as by colour.
  */
-export function stackBands(series: ChannelSeries[], width: number, height: number) {
+export function peopleAndAi(series: ChannelSeries[], width: number, height: number) {
   const n = series[0].values.length;
   const totals = Array.from({ length: n }, (_, i) => series.reduce((sum, s) => sum + s.values[i], 0));
+  const ai = series.find((s) => s.key === "ai")?.values ?? [];
   const peak = Math.max(...totals);
   const step = peak > 1500 ? 500 : 250;
   const ceiling = Math.ceil((peak * 1.08) / step) * step;
   const x = (i: number) => (i / (n - 1)) * width;
   const y = (v: number) => height - (v / ceiling) * height;
 
-  const below = new Array<number>(n).fill(0);
-  const bands: StackBand[] = series.map((s) => {
-    const lower = below.slice();
-    const upper = lower.map((v, i) => v + s.values[i]);
-    for (let i = 0; i < n; i++) below[i] = upper[i];
-    const top = upper.map((v, i): [number, number] => [x(i), y(v)]);
-    const bottom = lower.map((v, i): [number, number] => [x(i), y(v)]).reverse();
-    const topPath = smooth(top);
-    const bottomPath = smooth(bottom).replace(/^M/, "L");
-    return { key: s.key, label: s.label, area: `${topPath} ${bottomPath} Z`, line: topPath };
-  });
+  const peoplePts = totals.map((v, i): [number, number] => [x(i), y(v)]);
+  const peopleLine = smooth(peoplePts);
+  let aiLine = `M${x(0).toFixed(1)},${y(ai[0]).toFixed(1)}`;
+  for (let i = 1; i < n; i++) {
+    const mid = ((x(i - 1) + x(i)) / 2).toFixed(1);
+    aiLine += ` L${mid},${y(ai[i - 1]).toFixed(1)} L${mid},${y(ai[i]).toFixed(1)} L${x(i).toFixed(1)},${y(ai[i]).toFixed(1)}`;
+  }
+  const close = (line: string) => `${line} L${width},${height} L0,${height} Z`;
 
   const grid: { y: number; label: string }[] = [];
   for (let v = 0; v <= ceiling; v += step) grid.push({ y: y(v), label: v >= 1000 ? `${v / 1000}k` : String(v) });
-  return { bands, grid, totals };
+  return {
+    people: { area: close(peopleLine), line: peopleLine } as Trace,
+    ai: { area: close(aiLine), line: aiLine } as Trace,
+    grid,
+  };
 }
+
+/**
+ * The hero: one page, read by AI crawlers and by the people AI answers send.
+ * The counts start here and tick up in the browser; the ratio between them is
+ * the Citation Gap.
+ */
+export const IDEA = {
+  page: "acme.dev/docs/install",
+  crawlers: ["GPTBot", "ClaudeBot", "PerplexityBot", "OAI-SearchBot"],
+  answers: ["ChatGPT", "Perplexity", "Claude"],
+  reads: 1284,
+  sentBack: 37,
+} as const;
 
 export const STATS = [
   { label: "Visitors", value: 48213, delta: "+12%", tone: "people" },

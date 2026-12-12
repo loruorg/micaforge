@@ -233,7 +233,7 @@ function Breakdown({ env, currency }: { env: Envelope; currency: string }) {
           rows={data}
           columns={columns}
           loading={rows.isPending}
-          getKey={(r, i) => `${r.value}-${i}`}
+          getKey={(r) => String(r.value)}
           empty={
             <Empty
               title="Nothing to split"
@@ -276,7 +276,7 @@ function Customers({ env, currency }: { env: Envelope; currency: string }) {
       key: "refunds",
       head: "Refunds",
       numeric: true,
-      render: (r) => <span className="mf-data">{r.refunds ? money(negative(r.refunds), r.currency) : "—"}</span>,
+      render: (r) => <span className="mf-data">{r.refunds ? money(negative(r.refunds), r.currency) : "–"}</span>,
     },
     { key: "channel", head: "First channel", render: (r) => <span>{r.channel ? channelLabel(r.channel) : "Unknown"}</span> },
     { key: "first", head: "First payment", render: (r) => <span>{day(r.first_at)}</span> },
@@ -305,7 +305,7 @@ function Customers({ env, currency }: { env: Envelope; currency: string }) {
             rows={data}
             columns={columns}
             loading={rows.isPending}
-            getKey={(r, i) => `${r.customer}-${i}`}
+            getKey={(r) => String(r.customer)}
             empty={<Empty title="No customers in this range" body={`No payment in ${currency} was recorded for this range.`} />}
           />
           {data.length >= limit && limit < 50 ? (
@@ -353,7 +353,7 @@ function Payments({ env, currency }: { env: Envelope; currency: string }) {
       head: "Customer",
       render: (r) => (
         <span className="mf-data" title={r.customer}>
-          {r.customer || "—"}
+          {r.customer || "–"}
         </span>
       ),
     },
@@ -382,7 +382,7 @@ function Payments({ env, currency }: { env: Envelope; currency: string }) {
             rows={data}
             columns={columns}
             loading={rows.isPending}
-            getKey={(r, i) => `${r.at}-${r.customer}-${i}`}
+            getKey={(r) => `${r.at}-${r.customer}`}
             empty={<Empty title="No payments in this range" body={`No payment in ${currency} was recorded for this range.`} />}
           />
           {data.length >= limit && limit < 50 ? (

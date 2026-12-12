@@ -31,7 +31,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, api } from "../../lib/api";
 import { bytes as fmtBytes, duration, num } from "../../lib/format";
-import { Button, Empty, ErrorState, Panel, PanelHead } from "../../components/react/ui";
+import { Button, Empty, ErrorState, Panel, PanelHead, Segmented } from "../../components/react/ui";
 import { IconChevron, IconSessions } from "../../components/react/icons";
 import { useSite } from "../providers";
 import { apiMessage, asRows, countryName, deviceLabel, stampAt, useBase } from "./SessionsScreen";
@@ -912,19 +912,13 @@ export function ReplayStage({ events, label }: { events: ReplayEvent[]; label?: 
           />
         </div>
 
-        <div className="mf-caliper__jaws" role="group" aria-label="Playback speed">
-          {SPEEDS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className="mf-caliper__stop mf-data"
-              aria-pressed={speed === s}
-              onClick={() => setSpeed(s)}
-            >
-              {s}×
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Playback speed"
+          optionClassName="mf-data"
+          value={String(speed)}
+          onChange={(v) => setSpeed(Number(v))}
+          options={SPEEDS.map((s) => ({ value: String(s), label: `${s}×` }))}
+        />
 
         <Button
           size="sm"
@@ -1122,13 +1116,13 @@ export function ReplayPlayer() {
                 <dt>Device</dt>
                 <dd>{deviceLabel(recording.device_type)}</dd>
                 <dt>Browser</dt>
-                <dd>{recording.browser ?? "—"}</dd>
+                <dd>{recording.browser ?? "–"}</dd>
                 <dt>System</dt>
-                <dd>{recording.os ?? "—"}</dd>
+                <dd>{recording.os ?? "–"}</dd>
                 <dt>Country</dt>
                 <dd>{countryName(recording.country)}</dd>
                 <dt>On disk</dt>
-                <dd className="mf-data">{recording.bytes != null ? fmtBytes(recording.bytes) : "—"}</dd>
+                <dd className="mf-data">{recording.bytes != null ? fmtBytes(recording.bytes) : "–"}</dd>
                 <dt>Deleted</dt>
                 <dd>{recording.expires_at ? stampAt(recording.expires_at, timezone) : "when retention runs out"}</dd>
               </dl>

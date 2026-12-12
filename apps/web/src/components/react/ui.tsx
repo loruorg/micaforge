@@ -1,16 +1,19 @@
 /**
  * Micaforge's shared controls and containers for the dashboard.
  *
- * Two rules govern the whole file:
+ * Three rules govern the whole file:
  *
- *   1. A row of metrics is one strip divided by hairlines, not a grid of
- *      separate cards, so the figures line up on one baseline.
- *   2. Nothing glows or bounces. State changes by tone and fill; depth comes
- *      only from the soft shadow tokens.
+ *   1. A row of metrics is one strip, not a grid of separate cards, so the
+ *      figures line up on one baseline.
+ *   2. Surfaces separate by tone and space. Nothing has a drawn edge, nothing
+ *      glows and nothing bounces.
+ *   3. Motion shows a change: a figure counts to its new value, a selection
+ *      slides to the new choice, a row moves to its new rank. See motion.ts.
  */
 import type { ReactNode } from "react";
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconCheck, IconChevron, IconClose, IconCopy } from "./icons";
+import { useCountTo, useReorder } from "./motion";
 
 /* ── panel ───────────────────────────────────────────────────────────────── */
 
@@ -96,11 +99,7 @@ export function Readout({ channels, dense }: { channels: Channel[]; dense?: bool
             aria-pressed={c.onSelect ? !!c.active : undefined}
           >
             <span className="mf-readout__label">{c.label}</span>
-            {/* Keyed by the value, so a new figure animates in once when it
-                lands and a re-render that changes nothing leaves it alone. */}
-            <span key={String(c.value)} className="mf-readout__value mf-data mf-ink-write">
-              {c.value}
-            </span>
+            <Figure value={c.value} className="mf-readout__value mf-data" />
             <span className="mf-readout__foot">
               {c.delta != null && Number.isFinite(c.delta) ? (
                 <span
@@ -109,7 +108,7 @@ export function Readout({ channels, dense }: { channels: Channel[]; dense?: bool
                 >
                   {/* Direction is carried by the caret AND the sign, so the
                       meaning survives with no colour at all. */}
-                  <span aria-hidden="true">{c.delta > 0 ? "▲" : c.delta < 0 ? "▼" : "—"}</span>
+                  <DeltaMark delta={c.delta} />
                   {Math.abs(c.delta * 100) < 0.05
                     ? "0%"
                     : `${Math.abs(c.delta * 100).toFixed(Math.abs(c.delta) < 0.1 ? 1 : 0)}%`}
@@ -121,6 +120,33 @@ export function Readout({ channels, dense }: { channels: Channel[]; dense?: bool
         );
       })}
     </div>
+  );
+}
+
+/** The direction of a change, drawn: up, down, or level. */
+function DeltaMark({ delta }: { delta: number }) {
+  const d = delta > 0 ? "M5 1.5 9 7.5H1Z" : delta < 0 ? "M5 8.5 1 2.5h8Z" : "M1.5 5h7";
+  return (
+    <svg className="mf-readout__mark" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true">
+      <path d={d} fill={delta === 0 ? "none" : "currentColor"} stroke={delta === 0 ? "currentColor" : "none"} strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/**
+ * A figure that counts from the value on screen to a new one when it changes,
+ * so the reader sees the direction of the change. Screen readers get the final
+ * value only.
+ */
+export function Figure({ value, className }: { value: string; className?: string }) {
+  const ref = useCountTo(value);
+  return (
+    <span className={className}>
+      <span ref={ref} aria-hidden="true">
+        {value}
+      </span>
+      <span className="mf-sr">{value}</span>
+    </span>
   );
 }
 
@@ -156,6 +182,78 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
+export interface SegmentOption<T extends string> {
+  value: T;
+  label: ReactNode;
+  /** Extra content before the label: a line-style swatch, an icon. */
+  lead?: ReactNode;
+}
+
+/**
+ * One choice of several, as a segmented row. The chosen option sits on a
+ * raised segment that slides to the new choice, so the eye follows what
+ * changed. The segment is measured from the chosen button, so it fits any
+ * label and any wrapping layout (the range picker becomes a grid on a phone).
+ */
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  className,
+  optionClassName,
+}: {
+  value: T;
+  options: SegmentOption<T>[];
+  onChange: (v: T) => void;
+  label: string;
+  className?: string;
+  optionClassName?: string;
+}) {
+  const group = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLSpanElement>(null);
+
+  const place = useCallback(() => {
+    const host = group.current;
+    const t = thumb.current;
+    const on = host?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!host || !t || !on) return;
+    t.style.setProperty("--x", `${on.offsetLeft}px`);
+    t.style.setProperty("--w", `${on.offsetWidth}px`);
+    t.style.top = `${on.offsetTop}px`;
+    t.style.height = `${on.offsetHeight}px`;
+    t.style.bottom = "auto";
+    if (t.dataset.ready !== "true") requestAnimationFrame(() => (t.dataset.ready = "true"));
+  }, []);
+
+  useLayoutEffect(place, [value, place]);
+  useEffect(() => {
+    const host = group.current;
+    if (!host || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(place);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [place]);
+
+  return (
+    <div ref={group} className={`mf-seg${className ? ` ${className}` : ""}`} role="group" aria-label={label}>
+      <span ref={thumb} className="mf-seg__thumb" data-ready="false" aria-hidden="true" />
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          className={`mf-seg__opt${optionClassName ? ` ${optionClassName}` : ""}`}
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+        >
+          {o.lead}
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The audience selector: people, AI crawlers, or both together. Each option
  * carries the line style its series is drawn with, so the choice does not rest
@@ -174,20 +272,18 @@ export function AudienceSwitch({
     { v: "all", label: "All", pen: "both" },
   ];
   return (
-    <div className="mf-audience" role="group" aria-label="Audience">
-      {opts.map((o) => (
-        <button
-          key={o.v}
-          type="button"
-          className="mf-audience__key"
-          aria-pressed={value === o.v}
-          onClick={() => onChange(o.v)}
-        >
-          <span className="mf-audience__pen" data-pen={o.pen} aria-hidden="true" />
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="Audience"
+      className="mf-audience"
+      optionClassName="mf-audience__key"
+      value={value}
+      onChange={onChange}
+      options={opts.map((o) => ({
+        value: o.v,
+        label: o.label,
+        lead: <span className="mf-audience__pen" data-pen={o.pen} aria-hidden="true" />,
+      }))}
+    />
   );
 }
 
@@ -210,19 +306,14 @@ export function RangePicker({
 }) {
   return (
     <div className="mf-caliper">
-      <div className="mf-caliper__jaws" role="group" aria-label="Date range">
-        {RANGES.map((r) => (
-          <button
-            key={r.v}
-            type="button"
-            className="mf-caliper__stop"
-            aria-pressed={value === r.v}
-            onClick={() => onChange(r.v)}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Date range"
+        className="mf-caliper__jaws"
+        optionClassName="mf-caliper__stop"
+        value={value}
+        onChange={onChange}
+        options={RANGES.map((r) => ({ value: r.v, label: r.label }))}
+      />
     </div>
   );
 }
@@ -259,11 +350,22 @@ export function Sheet<T>({
   onRowClick?: (row: T) => void;
   loading?: boolean;
 }) {
+  // A key that repeats (two identical events in one second) gets a counter, so
+  // React keys stay unique and a row that stays keeps its key across updates.
+  const seen = new Map<string, number>();
+  const keys = rows.map((row, i) => {
+    const k = getKey(row, i);
+    const c = seen.get(k) ?? 0;
+    seen.set(k, c + 1);
+    return c ? `${k}#${c}` : k;
+  });
+  const body = useReorder<HTMLTableSectionElement>(keys.join("\u0000"));
+
   if (loading) return <SheetSkeleton columns={columns.length} />;
   if (!rows.length) return <>{empty ?? <Empty />}</>;
 
   return (
-    <div className="mf-sheet-wrap">
+    <div className="mf-sheet-wrap mf-arrive">
       <table className="mf-sheet">
         <thead>
           <tr>
@@ -279,10 +381,11 @@ export function Sheet<T>({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={body}>
           {rows.map((row, i) => (
             <tr
-              key={getKey(row, i)}
+              key={keys[i]}
+              data-flip-key={keys[i]}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               className={onRowClick ? "is-clickable" : undefined}
               tabIndex={onRowClick ? 0 : undefined}
@@ -356,7 +459,7 @@ export function Empty({
     <div className="mf-empty">
       {/* A flat, empty chart: the plain picture of no data. */}
       <svg className="mf-empty__paper" viewBox="0 0 120 48" aria-hidden="true">
-        <rect x="0.5" y="0.5" width="119" height="47" rx="7.5" fill="var(--mf-ground-2)" stroke="var(--mf-rule)" />
+        <rect x="0" y="0" width="120" height="48" rx="8" fill="var(--mf-ground-3)" />
         <path d="M14 14h92M14 24h92" stroke="var(--mf-rule-minor)" strokeWidth="1" />
         <path d="M14 34h92" stroke="var(--mf-rule-major)" strokeWidth="1" />
         <path d="M14 33.5h92" stroke="var(--mf-ink-3)" strokeWidth="1.5" strokeDasharray="3 4" strokeLinecap="round" />
@@ -445,7 +548,7 @@ export function VerifiedMark({ state }: { state: "verified" | "unverified" | "fa
         : "No published ranges to check against";
   return (
     <span className="mf-verified" data-state={state} title={label}>
-      {state === "verified" ? <IconCheck size={12} /> : state === "failed" ? <IconClose size={12} /> : "—"}
+      {state === "verified" ? <IconCheck size={12} /> : state === "failed" ? <IconClose size={12} /> : "–"}
       <span className="mf-sr">{label}</span>
     </span>
   );
@@ -482,10 +585,23 @@ export function CopyField({ value, label }: { value: string; label: string }) {
   );
 }
 
-export function LivePulse({ label }: { label: string }) {
+/**
+ * A live dot. Pass `tick` (anything that changes when new data arrives, such
+ * as the time of the last update) and the dot rings once per arrival.
+ */
+export function LivePulse({ label, tick }: { label: string; tick?: unknown }) {
+  const [phase, setPhase] = useState<"a" | "b" | undefined>(undefined);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    setPhase((p) => (p === "a" ? "b" : "a"));
+  }, [tick]);
   return (
     <span className="mf-pulse">
-      <span className="mf-pulse__dot" aria-hidden="true" />
+      <span className="mf-pulse__dot" data-tick={phase} aria-hidden="true" />
       {label}
     </span>
   );

@@ -39,7 +39,6 @@
   padding: 1px 4px;
   font-size: 0.9em;
   background: var(--mf-well-2);
-  border: 1px solid var(--mf-rule);
   border-radius: 4px;
 }
 .mf-plain__pre {
@@ -51,14 +50,13 @@
   font-size: var(--mf-t-xs);
   line-height: 1.55;
   background: var(--mf-well-2);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
   white-space: pre;
 }
 
 /* ── the queries behind it ───────────────────────────────────────────────── */
 
-.mf-trail { border-top: 1px solid var(--mf-rule); min-width: 0; }
+.mf-trail { min-width: 0; }
 
 .mf-trail__summary {
   display: inline-flex;
@@ -70,7 +68,6 @@
 
 .mf-trail__none {
   padding-top: var(--mf-3);
-  border-top: 1px solid var(--mf-rule);
   font-size: var(--mf-t-xs);
   color: var(--mf-ink-3);
 }
@@ -92,7 +89,6 @@
   min-width: 0;
   padding: var(--mf-4);
   background: var(--mf-ground-2);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
 }
 
@@ -159,7 +155,6 @@
   font-variant-numeric: tabular-nums lining-nums;
   color: var(--mf-ink);
   background: var(--mf-well-2);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
   white-space: pre;
   tab-size: 2;

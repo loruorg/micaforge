@@ -293,7 +293,7 @@ function ThemeRow({
 function SessionLine({ s, timezone, base }: { s: SessionAnswer; timezone: string | undefined; base: string }) {
   const id = encodeURIComponent(s.session_id);
   const when = dayAt(s.started, timezone);
-  const what = [deviceLabel(s.device_type), s.browser, countryName(s.country)].filter((v) => v && v !== "—");
+  const what = [deviceLabel(s.device_type), s.browser, countryName(s.country)].filter((v) => v && v !== "–");
 
   return (
     <li className="mf-sq-session">

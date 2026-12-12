@@ -142,7 +142,7 @@ export function FlagStats({
       head: "Exposures per evaluation",
       numeric: true,
       render: (t) => (
-        <span className="mf-data">{t.evaluations > 0 ? pct(t.exposures / t.evaluations) : "—"}</span>
+        <span className="mf-data">{t.evaluations > 0 ? pct(t.exposures / t.evaluations) : "–"}</span>
       ),
     },
   ];

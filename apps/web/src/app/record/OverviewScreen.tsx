@@ -18,7 +18,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { publicOrigin, api } from "../../lib/api";
 import type { AgentOverview, ApiMeta, Filter, GapSummary, Overview, Series } from "../../lib/api";
@@ -95,7 +95,7 @@ interface MetricDef {
 }
 
 const oneDp = (v: number | null | undefined) =>
-  v == null || !Number.isFinite(v) ? "—" : v.toFixed(1);
+  v == null || !Number.isFinite(v) ? "–" : v.toFixed(1);
 
 const METRICS: MetricDef[] = [
   { key: "visitors", label: "Visitors", fmt: num, write: compact },
@@ -120,6 +120,9 @@ function AiTrafficPanel({ q, base }: { q: RecordQuery; base: string }) {
 
   const agents = useQuery({
     queryKey: statsKey("agents/overview", q.siteId, q.range, "agent", q.filtersJson),
+    // A new range or filter keeps the old figures on screen until the new
+    // ones land, so they count, morph and reorder from the old state.
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api.get<AgentOverview>("/api/agents/overview", baseEnvelope(machineQ)).then((r) => r.data),
     enabled: q.siteId != null,
@@ -128,6 +131,9 @@ function AiTrafficPanel({ q, base }: { q: RecordQuery; base: string }) {
 
   const gap = useQuery({
     queryKey: statsKey("citation-gap/summary", q.siteId, q.range, "agent", q.filtersJson),
+    // A new range or filter keeps the old figures on screen until the new
+    // ones land, so they count, morph and reorder from the old state.
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api
         .get<GapSummary>("/api/citation-gap/summary", baseEnvelope(machineQ))
@@ -144,26 +150,26 @@ function AiTrafficPanel({ q, base }: { q: RecordQuery; base: string }) {
   /* Read from the two counts, exactly as the Citation Gap report reads it, so
      the same site over the same interval cannot print two different ratios on
      two screens. The formatting rule itself lives in app/display.ts. */
-  const gapReading = waiting || g == null ? "—" : gapRatio(g.agent_fetches, g.answer_arrivals);
+  const gapReading = waiting || g == null ? "–" : gapRatio(g.agent_fetches, g.answer_arrivals);
   const verified = a == null ? null : asFraction(a.verified_pct);
 
   const channels: Channel[] = [
     {
       key: "fetches",
       label: "Crawler fetches",
-      value: waiting ? "—" : num(a?.fetches),
+      value: waiting ? "–" : num(a?.fetches),
       delta: a ? asFraction(a.delta_pct) : null,
     },
     {
       key: "agents",
       label: "AI crawlers seen",
-      value: waiting ? "—" : num(a?.unique_agents),
+      value: waiting ? "–" : num(a?.unique_agents),
       note: verified == null ? undefined : `${pct(verified)} verified`,
     },
     {
       key: "arrivals",
       label: "Visits from AI answers",
-      value: waiting ? "—" : num(g?.answer_arrivals),
+      value: waiting ? "–" : num(g?.answer_arrivals),
       note: "people sent by an AI answer",
     },
     {
@@ -335,6 +341,9 @@ export function OverviewScreen() {
 
   const overview = useQuery({
     queryKey: statsKey("overview", siteId, range, audience, filtersJson),
+    // A new range or filter keeps the old figures on screen until the new
+    // ones land, so they count, morph and reorder from the old state.
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api.get<Overview>("/api/stats/overview", baseEnvelope(q, { compare: "previous" })),
     enabled: siteId != null,
@@ -343,6 +352,9 @@ export function OverviewScreen() {
 
   const series = useQuery({
     queryKey: statsKey("timeseries", siteId, range, audience, filtersJson, metric.key, ghost),
+    // A new range or filter keeps the old figures on screen until the new
+    // ones land, so they count, morph and reorder from the old state.
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api
         .get<Series>(
@@ -488,7 +500,7 @@ export function OverviewScreen() {
   const readout: Channel[] = METRICS.map((m) => ({
     key: m.key,
     label: m.label,
-    value: ov ? m.fmt(ov[m.key]) : "—",
+    value: ov ? m.fmt(ov[m.key]) : "–",
     delta: ov && before ? delta(ov[m.key], before[m.key]) : null,
     inverse: m.inverse,
     active: m.key === metric.key,

@@ -113,7 +113,7 @@ export function dayTime(date: string): number {
 
 /** A `YYYY-MM-DD` day in words: "8 Oct 2026". */
 export function dayWords(date: string | null | undefined): string {
-  if (!date) return "—";
+  if (!date) return "–";
   return new Date(dayTime(date)).toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
@@ -123,7 +123,7 @@ export function dayWords(date: string | null | undefined): string {
 
 /** An average position, to one decimal. */
 export function positionText(p: number | null | undefined): string {
-  if (p == null || !Number.isFinite(p) || p <= 0) return "—";
+  if (p == null || !Number.isFinite(p) || p <= 0) return "–";
   return p.toFixed(1);
 }
 

@@ -46,16 +46,15 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@babel/parser": "^7.29.8"
+    "@babel/parser": "^8.1.6"
   },
   "devDependencies": {
-    "@types/node": "^24.13.3",
-    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
-    "typescript": "^6.0.3",
-    "vitest": "^3.2.4"
+    "@types/node": "^26.6.12",
+    "tsrs": "7.1.0-rc.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^22.18.0 || >=24.11.0"
   },
   "publishConfig": {
     "access": "public"

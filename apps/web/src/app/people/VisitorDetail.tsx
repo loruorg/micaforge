@@ -354,7 +354,7 @@ export function VisitorDetail() {
       head: "First page",
       render: (r) => (
         <span className="mf-data" title={r.entry_path}>
-          {r.entry_path || "—"}
+          {r.entry_path || "–"}
         </span>
       ),
     },
@@ -655,7 +655,7 @@ export function VisitorDetail() {
 }
 
 function showTrait(v: unknown): string {
-  if (v == null) return "—";
+  if (v == null) return "–";
   if (typeof v === "string") return v;
   if (typeof v === "number" || typeof v === "boolean") return String(v);
   try {

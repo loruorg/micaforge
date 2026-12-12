@@ -121,7 +121,7 @@ export function GoalsScreen() {
             {
               key: "rate",
               label: "Conversion rate",
-              value: totals ? pct(totals.conversion_rate, 1) : "—",
+              value: totals ? pct(totals.conversion_rate, 1) : "–",
               note: totals ? `of ${num(totals.sessions)} sessions` : undefined,
             },
             {
@@ -134,7 +134,7 @@ export function GoalsScreen() {
               label: "Active goals",
               /* Once the list has come back, none is 0. An em dash here means
                  the list has not been read, and only that. */
-              value: goals.isSuccess ? num(rows.length) : "—",
+              value: goals.isSuccess ? num(rows.length) : "–",
             },
           ]}
         />
@@ -321,7 +321,7 @@ function TrendTrace({ values, label }: { values: number[]; label: string }) {
   if (values.length < 2) {
     return (
       <span className="mfb-field__hint" aria-label={`${label}: too short to draw`}>
-        —
+        –
       </span>
     );
   }
@@ -385,7 +385,7 @@ function describe(goal: Goal, full = false): string {
   }
 
   if (goal.kind === "revenue") {
-    const base = `${kind} ${c.event_name || "(unset)"} in ${c.currency || "—"}`;
+    const base = `${kind} ${c.event_name || "(unset)"} in ${c.currency || "–"}`;
     return c.min_value != null ? `${base}, at least ${c.min_value}` : base;
   }
 
@@ -398,7 +398,7 @@ function describe(goal: Goal, full = false): string {
 
 /** A money figure, or an em dash where there is genuinely no amount. */
 function money(v: number | null | undefined, currency: string | null | undefined): string {
-  if (v == null || !Number.isFinite(v)) return "—";
+  if (v == null || !Number.isFinite(v)) return "–";
   /* The API can send a negative zero (or a tiny negative remainder) for a
      period with no revenue, which rounds to a printed "-0". Zero has no sign. */
   const amount = Object.is(Math.round(v), -0) ? 0 : v;

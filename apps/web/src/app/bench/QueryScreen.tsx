@@ -1085,17 +1085,17 @@ export function QueryScreen() {
                 <dl className="mf-bn-meta">
                   <div>
                     <dt>Rows</dt>
-                    <dd className="mf-data">{q.data?.meta?.rows != null ? num(q.data.meta.rows) : "—"}</dd>
+                    <dd className="mf-data">{q.data?.meta?.rows != null ? num(q.data.meta.rows) : "–"}</dd>
                   </div>
                   <div>
                     <dt>Took</dt>
                     <dd className="mf-data">
-                      {q.data?.meta?.took_ms != null ? `${num(q.data.meta.took_ms)} ms` : "—"}
+                      {q.data?.meta?.took_ms != null ? `${num(q.data.meta.took_ms)} ms` : "–"}
                     </dd>
                   </div>
                   <div>
                     <dt>Sampled</dt>
-                    <dd className="mf-data">{q.data?.meta ? (q.data.meta.sampled ? "yes" : "no") : "—"}</dd>
+                    <dd className="mf-data">{q.data?.meta ? (q.data.meta.sampled ? "yes" : "no") : "–"}</dd>
                   </div>
                 </dl>
               </>
@@ -1300,7 +1300,7 @@ function ResultView({ ran, data, builder }: { ran: RanRequest; data: unknown; bu
     },
   ];
 
-  return <Sheet rows={rows} columns={cols} getKey={(r, i) => `${r.key}-${i}`} />;
+  return <Sheet rows={rows} columns={cols} getKey={(r) => String(r.key)} />;
 }
 
 function ExportKey({

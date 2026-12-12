@@ -23,7 +23,7 @@ warning The property key "email" names personal data or a secret.  src/account/P
 0 errors, 2 warnings
 ```
 
-It reads the code; it never runs it. Node 20+, one dependency (`@babel/parser`, the
+It reads the code; it never runs it. Node 22.18+ or 24.11+, one dependency (`@babel/parser`, the
 parser behind Babel, for JavaScript, TypeScript and JSX with error recovery). MIT.
 
 ---
