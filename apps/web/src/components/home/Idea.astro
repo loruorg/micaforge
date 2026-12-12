@@ -1,0 +1,52 @@
+---
+/**
+ * The hero picture: one page, and the two kinds of reader it has. AI crawlers
+ * read it often; AI answers send a person back now and then. The counts under
+ * it, and the ratio between them, are the Citation Gap.
+ *
+ * Complete and still in the markup. lib/home-motion.ts sends a mark from a
+ * reader to the page for each read and each visit, and ticks the counts; it
+ * does nothing under reduced motion.
+ */
+import { IDEA } from "../../lib/home-demo";
+
+const nf = new Intl.NumberFormat("en-US");
+const gap = Math.round(IDEA.reads / IDEA.sentBack);
+---
+
+<figure class="idea" aria-label="Demo: one page read by AI crawlers, and the people AI answers send to it" data-idea>
+  <div class="idea__stage">
+    <ul class="idea__lane idea__lane--ai" aria-label="AI crawlers">
+      {IDEA.crawlers.map((name) => <li data-reader="ai">{name}</li>)}
+    </ul>
+
+    <div class="idea__page" aria-hidden="true">
+      <span class="idea__url">{IDEA.page}</span>
+      <span class="idea__line idea__line--title"></span>
+      <span class="idea__line" style="--w:92%"></span>
+      <span class="idea__line" style="--w:78%"></span>
+      <span class="idea__line" style="--w:86%"></span>
+      <span class="idea__line" style="--w:54%"></span>
+    </div>
+
+    <ul class="idea__lane idea__lane--people" aria-label="People sent by AI answers">
+      {IDEA.answers.map((name) => <li data-reader="people">From {name}</li>)}
+    </ul>
+  </div>
+
+  <dl class="idea__tally">
+    <div data-tone="ai">
+      <dt>Read by AI</dt>
+      <dd data-idea-count="reads">{nf.format(IDEA.reads)}</dd>
+    </div>
+    <div data-tone="people">
+      <dt>Sent back</dt>
+      <dd data-idea-count="back">{nf.format(IDEA.sentBack)}</dd>
+    </div>
+    <div>
+      <dt>Citation gap</dt>
+      <dd data-idea-count="gap">{gap} : 1</dd>
+    </div>
+  </dl>
+  <figcaption class="idea__note">Demo data</figcaption>
+</figure>
