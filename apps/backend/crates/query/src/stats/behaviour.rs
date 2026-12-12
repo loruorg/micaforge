@@ -1,13 +1,13 @@
 //! What people did: custom events, goals, funnels, journeys and retention.
 
 use clickhouse::Row;
-use micaforge_core::{Error, Granularity, QueryEnvelope, Result, Table};
+use micaforge_core::{Audience, Dimension, Error, Granularity, QueryEnvelope, Result, Table};
 use micaforge_store::Ch;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::exec::{fetch_all, fetch_optional, round2, share};
-use crate::sql::{bucket_of, millis, scope_predicate, Param};
+use crate::sql::{audience_records, bucket_of, millis, scope_predicate, Param};
 use crate::stats::{FunnelStepDef, GoalDef};
 
 /// Most steps a funnel may have.
@@ -18,6 +18,16 @@ const MAX_FUNNEL_STEPS: usize = 12;
 
 /// Longest funnel window, in hours. One year.
 const MAX_FUNNEL_WINDOW_HOURS: u32 = 24 * 365;
+
+/// Most matching events per visitor and step that the timing walk reads.
+///
+/// The step counts come from `windowFunnel` and are exact; only the median
+/// time between steps reads these arrays, and a visitor with more than a
+/// thousand hits on one step is a script, not a reader.
+const MAX_STEP_HITS: u32 = 1_000;
+
+/// Most rows a funnel breakdown returns.
+const MAX_FUNNEL_BREAKDOWN_ROWS: u32 = 100;
 
 /// Deepest journey. Beyond ten hops a Sankey is a hairball.
 const MAX_JOURNEY_DEPTH: u32 = 10;
@@ -283,6 +293,15 @@ pub struct FunnelStep {
     /// How many were lost between the previous step and this one. Zero on the
     /// first step, which nobody can drop out of before reaching.
     pub drop_off: u64,
+    /// Median seconds from the previous step to this one, over the visitors
+    /// who reached it. `None` on the first step and when nobody reached it.
+    ///
+    /// Timed on each visitor's earliest chain: their first step-one event,
+    /// then the first matching event at or after the step before, inside the
+    /// window. `windowFunnel` may find a later chain for a visitor this walk
+    /// misses; such a visitor is counted in `visitors` and left out of the
+    /// median.
+    pub median_s_from_previous: Option<f64>,
 }
 
 /// A funnel result.
@@ -297,31 +316,123 @@ pub struct Funnel {
 }
 
 #[derive(Debug, Row, Deserialize)]
-struct FunnelLevelRow {
-    level: u8,
-    visitors: u64,
+struct FunnelAggRow {
+    reached: Vec<u64>,
+    medians: Vec<f64>,
 }
 
-/// The funnel query text.
+/// The event rows a funnel reads: one per event in scope, with the time as
+/// unsigned epoch milliseconds in `t` and each step's condition evaluated once,
+/// as a `UInt8` column `c<i>`.
 ///
 /// `windowFunnel` refuses `DateTime64` (ClickHouse code 43), so the timestamp
-/// goes in as unsigned epoch milliseconds and the window in milliseconds too.
-/// `toDateTime` would also be accepted, but it drops the milliseconds, and two
-/// steps inside one second would then count in either order.
-fn funnel_sql(window_ms: u64, conditions: &[String], scope: &str) -> String {
+/// goes in as milliseconds and the window in milliseconds too. `toDateTime`
+/// would also be accepted, but it drops the milliseconds, and two steps inside
+/// one second would then count in either order.
+///
+/// Evaluating the conditions once here, rather than in each aggregate that
+/// needs them, binds each step's parameters once. `extra` adds columns after
+/// the conditions.
+fn funnel_events(conditions: &[String], extra: &str, scope: &str) -> String {
+    let columns: Vec<String> = conditions
+        .iter()
+        .enumerate()
+        .map(|(i, c)| format!("toUInt8({c}) AS c{i}"))
+        .collect();
     format!(
-        "SELECT level, toUInt64(count()) AS visitors
-FROM (
-  SELECT visitor_id,
-         windowFunnel({window_ms})(toUInt64(toUnixTimestamp64Milli(timestamp)), {conditions}) AS level
-  FROM events
-  WHERE {scope}
-  GROUP BY visitor_id
-)
-GROUP BY level
-ORDER BY level ASC",
-        conditions = conditions.join(", "),
+        "SELECT visitor_id, toUInt64(toUnixTimestamp64Milli(timestamp)) AS t, {}{extra}
+    FROM events
+    WHERE {scope}",
+        columns.join(", ")
     )
+}
+
+/// The `windowFunnel` call over [`funnel_events`] columns.
+fn window_funnel(window_ms: u64, steps: usize) -> String {
+    let flags: Vec<String> = (0..steps).map(|i| format!("c{i}")).collect();
+    format!("windowFunnel({window_ms})(t, {})", flags.join(", "))
+}
+
+/// The funnel query text: how far each visitor got, and the time each step
+/// took on their earliest chain.
+///
+/// Per visitor: the deepest step `windowFunnel` reached, the earliest step-one
+/// time, and the sorted times of every later step's events. The middle level
+/// walks the chain (`t<k>` is the first step-`k` time at or after `t<k-1>`,
+/// inside the window from `t0`, or zero). The outer level counts visitors at
+/// each depth and takes the median of each gap.
+fn funnel_sql(window_ms: u64, conditions: &[String], scope: &str) -> String {
+    let n = conditions.len();
+    let mut arrays = Vec::new();
+    for k in 1..n {
+        arrays.push(format!(
+            "arraySort(groupArrayIf({MAX_STEP_HITS})(t, c{k} = 1)) AS s{k}"
+        ));
+    }
+    let mut chain = vec!["s0 AS t0".to_string()];
+    for k in 1..n {
+        let prev = k - 1;
+        chain.push(format!(
+            "if(t{prev} = 0, toUInt64(0), arrayFirst(x -> x >= t{prev} AND x - t0 <= {window_ms}, s{k})) AS t{k}"
+        ));
+    }
+    let reached: Vec<String> = (1..=n)
+        .map(|k| format!("toUInt64(countIf(level >= {k}))"))
+        .collect();
+    let medians: Vec<String> = (1..n)
+        .map(|k| {
+            format!(
+                "toFloat64(quantileIf(0.5)(toFloat64(t{k}) - toFloat64(t{p}), level >= {l} AND t{k} > 0))",
+                p = k - 1,
+                l = k + 1
+            )
+        })
+        .collect();
+    format!(
+        "SELECT [{reached}] AS reached, [{medians}] AS medians
+FROM (
+  SELECT level, {chain}
+  FROM (
+    SELECT visitor_id,
+           {funnel} AS level,
+           minIf(t, c0 = 1) AS s0,
+           {arrays}
+    FROM ({events})
+    GROUP BY visitor_id
+  )
+)",
+        reached = reached.join(", "),
+        medians = medians.join(", "),
+        chain = chain.join(",\n         "),
+        funnel = window_funnel(window_ms, n),
+        arrays = arrays.join(",\n           "),
+        events = funnel_events(conditions, "", scope),
+    )
+}
+
+/// The steps' predicates and their parameters, in order, after the shared
+/// checks on how many steps there are.
+fn step_predicates(steps: &[FunnelStepDef]) -> Result<(Vec<String>, Vec<Param>)> {
+    if steps.len() < 2 {
+        return Err(Error::validation(
+            "steps",
+            "a funnel needs at least two steps",
+        ));
+    }
+    if steps.len() > MAX_FUNNEL_STEPS {
+        return Err(Error::validation(
+            "steps",
+            format!("a funnel takes at most {MAX_FUNNEL_STEPS} steps"),
+        ));
+    }
+    let mut conditions = Vec::with_capacity(steps.len());
+    let mut params: Vec<Param> = Vec::new();
+    for step in steps {
+        let (sql, step_params) = step.predicate()?;
+        conditions.push(sql);
+        params.extend(step_params);
+    }
+    Ok((conditions, params))
 }
 
 /// `GET /api/stats/funnel/:id`.
@@ -338,55 +449,34 @@ pub async fn funnel(
     steps: &[FunnelStepDef],
     window_hours: u32,
 ) -> Result<Funnel> {
-    if steps.len() < 2 {
-        return Err(Error::validation(
-            "steps",
-            "a funnel needs at least two steps",
-        ));
-    }
-    if steps.len() > MAX_FUNNEL_STEPS {
-        return Err(Error::validation(
-            "steps",
-            format!("a funnel takes at most {MAX_FUNNEL_STEPS} steps"),
-        ));
-    }
-
+    let (conditions, mut params) = step_predicates(steps)?;
     let window_ms = u64::from(window_hours.clamp(1, MAX_FUNNEL_WINDOW_HOURS)) * 3_600_000;
-
-    let mut conditions = Vec::with_capacity(steps.len());
-    let mut params: Vec<Param> = Vec::new();
-    for step in steps {
-        let (sql, step_params) = step.predicate()?;
-        conditions.push(sql);
-        params.extend(step_params);
-    }
 
     let (scope, scope_params) = scope_predicate(env, Table::Events)?;
     params.extend(scope_params);
 
     let sql = funnel_sql(window_ms, &conditions, &scope);
+    let agg = fetch_optional::<FunnelAggRow>(ch, "funnel", &sql, &params)
+        .await?
+        .unwrap_or(FunnelAggRow {
+            reached: Vec::new(),
+            medians: Vec::new(),
+        });
 
-    let levels = fetch_all::<FunnelLevelRow>(ch, "funnel", &sql, &params).await?;
-
-    // `windowFunnel` reports the deepest step reached, so a visitor counted at
-    // level 3 also reached levels 1 and 2. The cumulative sum is what turns
-    // that into "how many got this far".
-    let mut reached = vec![0u64; steps.len() + 1];
-    for row in levels {
-        let level = usize::from(row.level);
-        if level < reached.len() {
-            reached[level] = row.visitors;
-        }
-    }
-    for i in (1..reached.len() - 1).rev() {
-        reached[i] += reached[i + 1];
-    }
-
-    let total_entered = reached.get(1).copied().unwrap_or(0);
+    let total_entered = agg.reached.first().copied().unwrap_or(0);
     let mut out = Vec::with_capacity(steps.len());
     let mut previous = total_entered;
     for (i, step) in steps.iter().enumerate() {
-        let visitors = reached.get(i + 1).copied().unwrap_or(0);
+        let visitors = agg.reached.get(i).copied().unwrap_or(0);
+        let median = if i == 0 || visitors == 0 {
+            None
+        } else {
+            agg.medians
+                .get(i - 1)
+                .copied()
+                .filter(|ms| ms.is_finite())
+                .map(|ms| round2(ms / 1000.0))
+        };
         out.push(FunnelStep {
             label: step.label.clone(),
             visitors,
@@ -396,6 +486,7 @@ pub async fn funnel(
             } else {
                 previous.saturating_sub(visitors)
             },
+            median_s_from_previous: median,
         });
         previous = visitors;
     }
@@ -405,6 +496,112 @@ pub async fn funnel(
         total_entered,
         steps: out,
     })
+}
+
+/// One value of the dimension a funnel is broken down by.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FunnelBreakdownRow {
+    /// The dimension's value at each visitor's first step-one event, as
+    /// stored. Empty when it was not recorded.
+    pub key: String,
+    /// Visitors with that value who reached step one.
+    pub entered: u64,
+    /// Of those, how many reached the last step.
+    pub completed: u64,
+    /// How many reached each step, in step order. The first is `entered`.
+    pub steps: Vec<u64>,
+    /// `completed` as a percentage of `entered`.
+    pub conversion_rate: f64,
+}
+
+#[derive(Debug, Row, Deserialize)]
+struct FunnelBreakdownRaw {
+    key: String,
+    steps: Vec<u64>,
+}
+
+/// The funnel query text, split by one dimension.
+fn funnel_breakdown_sql(
+    window_ms: u64,
+    conditions: &[String],
+    key_expr: &str,
+    scope: &str,
+    limit: u32,
+) -> String {
+    let reached: Vec<String> = (1..=conditions.len())
+        .map(|k| format!("toUInt64(countIf(level >= {k}))"))
+        .collect();
+    format!(
+        "SELECT key, [{reached}] AS steps
+FROM (
+  SELECT visitor_id,
+         {funnel} AS level,
+         argMinIf(bk, t, c0 = 1) AS key
+  FROM ({events})
+  GROUP BY visitor_id
+)
+WHERE level >= 1
+GROUP BY key
+ORDER BY count() DESC, key ASC
+LIMIT {limit}",
+        reached = reached.join(", "),
+        funnel = window_funnel(window_ms, conditions.len()),
+        events = funnel_events(conditions, &format!(", toString({key_expr}) AS bk"), scope),
+    )
+}
+
+/// A funnel split by one dimension: the same steps, counted per value of the
+/// dimension at each visitor's first step-one event (where they entered), the
+/// `limit` values with the most entries first.
+pub async fn funnel_breakdown(
+    ch: &Ch,
+    env: &QueryEnvelope,
+    steps: &[FunnelStepDef],
+    window_hours: u32,
+    dimension: &Dimension,
+    limit: u32,
+) -> Result<Vec<FunnelBreakdownRow>> {
+    if *dimension == Dimension::Goal || !audience_records(dimension, Audience::Human) {
+        return Err(Error::validation(
+            "breakdown",
+            format!(
+                "`{dimension}` is not recorded on the human trace a funnel reads; split by a \
+                 page, source, device, location, event or `props.<key>` dimension"
+            ),
+        ));
+    }
+    let (conditions, mut params) = step_predicates(steps)?;
+    let window_ms = u64::from(window_hours.clamp(1, MAX_FUNNEL_WINDOW_HOURS)) * 3_600_000;
+
+    // Statement order: the step conditions, then the key, both in the inner
+    // SELECT list, then the scope in its WHERE.
+    let (key_expr, key_params) = dimension.column_expr();
+    params.extend(key_params.into_iter().map(Param::Str));
+    let (scope, scope_params) = scope_predicate(env, Table::Events)?;
+    params.extend(scope_params);
+
+    let sql = funnel_breakdown_sql(
+        window_ms,
+        &conditions,
+        &key_expr,
+        &scope,
+        limit.clamp(1, MAX_FUNNEL_BREAKDOWN_ROWS),
+    );
+    let rows = fetch_all::<FunnelBreakdownRaw>(ch, "funnel_breakdown", &sql, &params).await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let entered = r.steps.first().copied().unwrap_or(0);
+            let completed = r.steps.last().copied().unwrap_or(0);
+            FunnelBreakdownRow {
+                key: r.key,
+                entered,
+                completed,
+                conversion_rate: round2(share(completed, entered) * 100.0),
+                steps: r.steps,
+            }
+        })
+        .collect())
 }
 
 // ---------------------------------------------------------------------------
@@ -679,12 +876,37 @@ mod tests {
     #[test]
     fn the_funnel_never_hands_window_funnel_a_datetime64() {
         let sql = funnel_sql(3_600_000, &["kind = 'pageview'".into(), "1".into()], "1");
-        assert!(sql.contains(
-            "windowFunnel(3600000)(toUInt64(toUnixTimestamp64Milli(timestamp)), kind = 'pageview', 1)"
-        ));
+        assert!(sql.contains("toUInt64(toUnixTimestamp64Milli(timestamp)) AS t"));
+        assert!(sql.contains("windowFunnel(3600000)(t, c0, c1)"));
         assert!(
             !sql.contains("(timestamp,"),
             "the raw DateTime64 column is refused"
         );
+    }
+
+    #[test]
+    fn each_condition_is_written_once() {
+        let conditions: Vec<String> = vec![
+            "pathname = ?".into(),
+            "event_name = ?".into(),
+            "kind = ?".into(),
+        ];
+        let sql = funnel_sql(60_000, &conditions, "site_id = ?");
+        assert_eq!(crate::sql::placeholder_count(&sql), 4);
+        assert!(sql.contains("AS t2"));
+        assert!(sql.contains("level >= 3 AND t2 > 0"));
+
+        let sql = funnel_breakdown_sql(
+            60_000,
+            &conditions,
+            "JSONExtractString(toJSONString(props), ?)",
+            "site_id = ?",
+            10,
+        );
+        assert_eq!(crate::sql::placeholder_count(&sql), 5);
+        // Conditions, then the key, then the scope: statement order.
+        let key_at = sql.find("JSONExtractString").unwrap();
+        assert!(sql.find("event_name = ?").unwrap() < key_at);
+        assert!(key_at < sql.find("site_id = ?").unwrap());
     }
 }
