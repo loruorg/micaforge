@@ -35,6 +35,10 @@ const REALTIME_TOP_N: u32 = 8;
 /// Hits on the realtime feed.
 const REALTIME_FEED_N: u32 = 25;
 
+/// Longest window the realtime side lists can be asked to cover, in minutes.
+/// Past an hour the question is no longer "now".
+const REALTIME_MAX_MINUTES: u32 = 60;
+
 // ---------------------------------------------------------------------------
 // Overview
 // ---------------------------------------------------------------------------
@@ -470,6 +474,21 @@ pub struct RecentHit {
     pub agent_id: String,
 }
 
+/// One named agent fetching in the live window.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LiveAgent {
+    /// Catalog slug: `gptbot`, `claudebot`.
+    pub agent_id: String,
+    /// The company behind it.
+    pub operator: String,
+    /// Fetches in the window.
+    pub fetches: u64,
+    /// Its latest fetch, epoch milliseconds.
+    pub last_seen: i64,
+    /// The path it fetched most in the window.
+    pub top_path: String,
+}
+
 /// The live view.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Realtime {
@@ -477,6 +496,12 @@ pub struct Realtime {
     pub visitors_now: u64,
     /// Distinct named agents in the last five minutes.
     pub agents_now: u64,
+    /// Minutes the side lists and the two window totals cover.
+    pub window_minutes: u32,
+    /// Distinct visitors in the window.
+    pub visitors_in_window: u64,
+    /// Named-agent fetches in the window.
+    pub agent_fetches_in_window: u64,
     /// `(bucket start in epoch ms, visitors, agent fetches)` per minute over
     /// the last half hour, ascending, with empty minutes omitted.
     pub per_minute: Vec<(i64, u64, u64)>,
@@ -484,6 +509,11 @@ pub struct Realtime {
     pub top_pages: Vec<LiveRow>,
     /// Busiest sources right now.
     pub top_sources: Vec<LiveRow>,
+    /// Countries with the most visitors right now (ISO-3166 alpha-2, empty
+    /// when unknown).
+    pub top_countries: Vec<LiveRow>,
+    /// The named agents fetching most right now.
+    pub top_agents: Vec<LiveAgent>,
     /// The most recent hits, newest first.
     pub recent: Vec<RecentHit>,
 }
@@ -507,6 +537,15 @@ struct LiveKeyRow {
 }
 
 #[derive(Debug, Row, Deserialize)]
+struct LiveAgentRow {
+    agent_id: String,
+    operator: String,
+    fetches: u64,
+    last_seen: i64,
+    top_path: String,
+}
+
+#[derive(Debug, Row, Deserialize)]
 struct RecentRow {
     t: i64,
     kind: String,
@@ -525,10 +564,22 @@ struct RecentRow {
 ///
 /// Deliberately not filtered by the envelope's range: "realtime" is its own
 /// window, and honouring a `range=30d` here would answer a different question
-/// from the one the panel asks. The site and the filters still apply.
+/// from the one the panel asks. Only the site applies.
 pub async fn realtime(ch: &Ch, env: &QueryEnvelope) -> Result<Realtime> {
+    realtime_over(ch, env, REALTIME_WINDOW_MINUTES as u32).await
+}
+
+/// The live view with its side lists over the last `minutes` (1 to 60).
+///
+/// `visitors_now` and `agents_now` keep their five minutes and `per_minute`
+/// its half hour whatever `minutes` says: "now" and the sparkline answer fixed
+/// questions. The lists, the countries, the agents and the two window totals
+/// answer "who has been here in the last `minutes`".
+pub async fn realtime_over(ch: &Ch, env: &QueryEnvelope, minutes: u32) -> Result<Realtime> {
+    let minutes = minutes.clamp(1, REALTIME_MAX_MINUTES);
     let now = Utc::now();
-    let live_from = fmt_ts(now - Duration::minutes(REALTIME_WINDOW_MINUTES));
+    let now_from = fmt_ts(now - Duration::minutes(REALTIME_WINDOW_MINUTES));
+    let live_from = fmt_ts(now - Duration::minutes(i64::from(minutes)));
     let trend_from = fmt_ts(now - Duration::minutes(REALTIME_TREND_MINUTES));
 
     let site = Param::U16(env.site);
@@ -538,7 +589,7 @@ pub async fn realtime(ch: &Ch, env: &QueryEnvelope) -> Result<Realtime> {
         "realtime_visitors",
         "SELECT uniq(visitor_id) AS v FROM events \
          WHERE site_id = ? AND timestamp >= toDateTime64(?, 3, 'UTC')",
-        &[site.clone(), Param::Str(live_from.clone())],
+        &[site.clone(), Param::Str(now_from.clone())],
     )
     .await?
     .map(|r| r.v)
@@ -548,6 +599,28 @@ pub async fn realtime(ch: &Ch, env: &QueryEnvelope) -> Result<Realtime> {
         ch,
         "realtime_agents",
         "SELECT uniq(agent_id) AS v FROM agent_events \
+         WHERE site_id = ? AND timestamp >= toDateTime64(?, 3, 'UTC')",
+        &[site.clone(), Param::Str(now_from)],
+    )
+    .await?
+    .map(|r| r.v)
+    .unwrap_or(0);
+
+    let visitors_in_window = fetch_optional::<ScalarRow>(
+        ch,
+        "realtime_window_visitors",
+        "SELECT uniq(visitor_id) AS v FROM events \
+         WHERE site_id = ? AND timestamp >= toDateTime64(?, 3, 'UTC')",
+        &[site.clone(), Param::Str(live_from.clone())],
+    )
+    .await?
+    .map(|r| r.v)
+    .unwrap_or(0);
+
+    let agent_fetches_in_window = fetch_optional::<ScalarRow>(
+        ch,
+        "realtime_window_fetches",
+        "SELECT toUInt64(count()) AS v FROM agent_events \
          WHERE site_id = ? AND timestamp >= toDateTime64(?, 3, 'UTC')",
         &[site.clone(), Param::Str(live_from.clone())],
     )
@@ -624,6 +697,49 @@ GROUP BY key ORDER BY visitors DESC, key ASC LIMIT {REALTIME_TOP_N}"
     })
     .collect();
 
+    let top_countries = fetch_all::<LiveKeyRow>(
+        ch,
+        "realtime_countries",
+        &format!(
+            "SELECT trimBoth(toString(country)) AS key, uniq(visitor_id) AS visitors
+FROM events
+WHERE site_id = ? AND timestamp >= toDateTime64(?, 3, 'UTC')
+GROUP BY key ORDER BY visitors DESC, key ASC LIMIT {REALTIME_TOP_N}"
+        ),
+        &[site.clone(), Param::Str(live_from.clone())],
+    )
+    .await?
+    .into_iter()
+    .map(|r| LiveRow {
+        key: r.key,
+        visitors: r.visitors,
+    })
+    .collect();
+
+    let top_agents = fetch_all::<LiveAgentRow>(
+        ch,
+        "realtime_top_agents",
+        &format!(
+            "SELECT agent_id, toString(any(operator)) AS operator, toUInt64(count()) AS fetches,
+       toUnixTimestamp64Milli(max(timestamp)) AS last_seen,
+       toString(topK(1)(pathname)[1]) AS top_path
+FROM agent_events
+WHERE site_id = ? AND timestamp >= toDateTime64(?, 3, 'UTC')
+GROUP BY agent_id ORDER BY fetches DESC, agent_id ASC LIMIT {REALTIME_TOP_N}"
+        ),
+        &[site.clone(), Param::Str(live_from.clone())],
+    )
+    .await?
+    .into_iter()
+    .map(|r| LiveAgent {
+        agent_id: r.agent_id,
+        operator: r.operator,
+        fetches: r.fetches,
+        last_seen: r.last_seen,
+        top_path: r.top_path,
+    })
+    .collect();
+
     let hit_ts = millis("timestamp");
     let recent_sql = format!(
         "SELECT t, hit_kind, path, ref_host, cc, city_name, brw, osn, dev, is_agent, agent
@@ -674,9 +790,14 @@ LIMIT {REALTIME_FEED_N}"
     Ok(Realtime {
         visitors_now,
         agents_now,
+        window_minutes: minutes,
+        visitors_in_window,
+        agent_fetches_in_window,
         per_minute,
         top_pages,
         top_sources,
+        top_countries,
+        top_agents,
         recent,
     })
 }
