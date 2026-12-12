@@ -40,7 +40,6 @@
 .mf-entry__wordmark {
   font-size: var(--mf-t-lg);
   font-weight: 600;
-  letter-spacing: -0.025em;
 }
 
 .mf-entry__card {
@@ -48,7 +47,6 @@
   max-width: var(--mf-entry-card);
   padding: var(--mf-8);
   background: var(--mf-ground-2);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-lg);
   box-shadow: var(--mf-shadow-md);
 }
@@ -99,7 +97,6 @@
   font-size: var(--mf-t-lg);
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.025em;
   color: var(--mf-ink-strong);
   margin: 0;
 }
@@ -402,7 +399,6 @@
   grid-template-columns: var(--mf-8) minmax(0, 1fr);
   gap: var(--mf-2) var(--mf-4);
   padding: var(--mf-5);
-  border-top: 1px solid var(--mf-rule);
 }
 
 .mf-step__n {
@@ -468,7 +464,6 @@
   flex-wrap: wrap;
   gap: var(--mf-3) var(--mf-5);
   padding: var(--mf-4) var(--mf-5);
-  border-top: 1px solid var(--mf-rule);
 }
 
 .mf-onb__foot-note {
@@ -502,7 +497,6 @@
   min-height: var(--mf-header-h);
   padding: var(--mf-3) var(--mf-6);
   background: var(--mf-ground);
-  border-bottom: 1px solid var(--mf-rule);
   flex-wrap: wrap;
 }
 
@@ -550,7 +544,6 @@
 .mf-share__record { padding: 0 var(--mf-5) var(--mf-5); }
 
 .mf-share__foot {
-  border-top: 1px solid var(--mf-rule);
   padding: var(--mf-5) var(--mf-6);
 }
 
@@ -620,5 +613,5 @@
   color: var(--mf-ink-3);
 }
 .mf-oauth__or::before,
-.mf-oauth__or::after { content: ""; flex: 1; border-top: 1px solid var(--mf-rule); }
+.mf-oauth__or::after { content: ""; flex: 1; }
 .mf-oauth .mf-btn { width: 100%; min-height: 40px; justify-content: center; font-size: var(--mf-t-base); }

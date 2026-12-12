@@ -119,7 +119,7 @@ function when(iso: string): string {
 
 /** A stored value, written for a person. Objects stay JSON, in the data face. */
 function shown(v: unknown): string {
-  if (v === undefined || v === null) return "—";
+  if (v === undefined || v === null) return "–";
   if (typeof v === "string") return v === "" ? "(empty)" : v;
   if (typeof v === "number" || typeof v === "boolean") return String(v);
   return JSON.stringify(v);
@@ -549,11 +549,11 @@ export function AuditLogSettings() {
                           </span>,
                           <span key="what">{labels.get(e.action) ?? <span className="mf-data">{e.action}</span>}</span>,
                           <span key="target" className="mf-ws-audit__target">
-                            {e.target.label || e.target.id || "—"}
+                            {e.target.label || e.target.id || "–"}
                             <span className="mf-ws-audit__kind">{e.target.type}</span>
                           </span>,
                           <span key="site" className="mf-data">
-                            {site ?? "—"}
+                            {site ?? "–"}
                           </span>,
                         ]}
                       />

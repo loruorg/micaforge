@@ -321,7 +321,6 @@
 .mf-sq-past__link[aria-current="true"] {
   background: var(--mf-ground-3);
   color: var(--mf-ink-strong);
-  box-shadow: inset 2px 0 0 var(--mf-ink-strong);
 }
 .mf-sq-past__link[aria-current="true"] .mf-sq-past__q { font-weight: 600; }
 .mf-sq-past__q {

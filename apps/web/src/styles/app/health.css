@@ -34,7 +34,6 @@
   font-size: var(--mf-t-sm);
   color: var(--mf-ink-2);
   background: var(--mf-ground-2);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-md);
   max-width: var(--mf-measure);
 }
@@ -70,14 +69,12 @@
   display: flex;
   justify-content: center;
   padding: var(--mf-4) var(--mf-5) var(--mf-5);
-  border-top: 1px solid var(--mf-rule);
 }
 
 /* A link inside a table: a hairline underline, and the link colour on hover. */
 .mf-hs-link {
   color: var(--mf-ink);
   text-decoration: none;
-  border-bottom: 1px solid var(--mf-rule-strong);
   transition: color var(--mf-dur-1) linear, border-color var(--mf-dur-1) linear;
 }
 .mf-hs-link:hover { color: var(--mf-blue-ink); border-bottom-color: var(--mf-blue-ink); }
@@ -109,7 +106,6 @@
   max-width: 100%;
   padding: 2px;
   background: var(--mf-ground-3);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
 }
 .mf-hs-bank__key {
@@ -145,7 +141,6 @@
   align-items: center;
   gap: var(--mf-2);
   padding: var(--mf-3) var(--mf-5);
-  border-top: 1px solid var(--mf-rule);
 }
 .mf-hs-strip__label {
   font-size: var(--mf-t-xs);
@@ -191,16 +186,13 @@
 .mf-vitals { list-style: none; margin: 0; padding: 0; }
 
 .mf-vital {
-  border-top: 1px solid var(--mf-rule);
   padding-bottom: var(--mf-3);
 }
 .mf-vital:first-child { border-top-color: transparent; }
 
 /* The metric the breakdown below reports on: a dark bar on the left edge,
    the same mark the selected readout cell carries on its foot. */
-.mf-vital[data-current="true"] {
-  box-shadow: inset 2px 0 0 var(--mf-ink-strong);
-}
+.mf-vital[data-current="true"] { background: var(--mf-ground-3); }
 
 .mf-vital__head {
   display: flex;
@@ -246,7 +238,6 @@ button.mf-vital__head:hover .mf-vital__name { color: var(--mf-ink-2); }
   font-size: var(--mf-t-lg);
   font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.02em;
   color: var(--mf-ink);
   font-variant-numeric: tabular-nums lining-nums;
 }
@@ -367,14 +358,12 @@ button.mf-vital__head:hover .mf-vital__name { color: var(--mf-ink-2); }
   max-width: calc(100% - 2 * var(--mf-5));
   overflow-x: auto;
   background: var(--mf-well-2);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
 }
 .mf-frame {
   display: flex;
   gap: var(--mf-3);
   padding: var(--mf-2) 0;
-  border-top: 1px solid var(--mf-rule);
   font-family: var(--mf-font-data);
   font-size: var(--mf-t-sm);
   white-space: nowrap;
@@ -400,7 +389,6 @@ button.mf-vital__head:hover .mf-vital__name { color: var(--mf-ink-2); }
   display: grid;
   grid-template-rows: auto 1fr;
   min-width: 0;
-  border-left: 1px solid var(--mf-rule);
   padding-bottom: var(--mf-2);
 }
 .mf-hsplit__col:first-child { border-left: 0; }
@@ -427,7 +415,7 @@ button.mf-vital__head:hover .mf-vital__name { color: var(--mf-ink-2); }
 
 @media (max-width: 900px) {
   .mf-hsplit { grid-template-columns: minmax(0, 1fr); }
-  .mf-hsplit__col { border-left: 0; border-top: 1px solid var(--mf-rule); }
+  .mf-hsplit__col { border-left: 0; }
   .mf-hsplit__col:first-child { border-top: 0; }
 }
 

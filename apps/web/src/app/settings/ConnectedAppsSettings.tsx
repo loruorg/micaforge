@@ -55,7 +55,7 @@ export function ConnectedAppsSettings() {
         </span>
       ),
     },
-    { key: "org", head: "Organisation", width: "16%", render: (g) => <span>{g.org?.name ?? "—"}</span> },
+    { key: "org", head: "Organisation", width: "16%", render: (g) => <span>{g.org?.name ?? "–"}</span> },
     {
       key: "scopes",
       head: "Can do",

@@ -43,7 +43,6 @@
   min-width: 0;
   padding: var(--mf-4);
   background: var(--mf-ground);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
 }
 .mf-cx-code__value {
@@ -110,13 +109,11 @@
 .mf-cx-consent__facts {
   margin: 0;
   display: grid;
-  border-top: 1px solid var(--mf-rule);
 }
 .mf-cx-consent__facts > div {
   display: grid;
   gap: 2px;
   padding: var(--mf-3) 0;
-  border-bottom: 1px solid var(--mf-rule);
   min-width: 0;
 }
 .mf-cx-consent__facts dt { font-size: var(--mf-t-xs); color: var(--mf-ink-3); }
@@ -124,7 +121,6 @@
 .mf-cx-consent__uri {
   padding: var(--mf-2) var(--mf-3);
   background: var(--mf-well-2);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
   font-size: var(--mf-t-xs);
   word-break: break-all;

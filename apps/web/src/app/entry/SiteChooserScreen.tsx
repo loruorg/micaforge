@@ -125,7 +125,7 @@ function MiniRecord({ humans, agents, label }: { humans: number[]; agents: numbe
 type GapTone = "ratio" | "quiet" | "warn";
 
 function gapReading(g: GapSummary | undefined): { text: string; title: string; tone: GapTone } {
-  if (!g) return { text: "—", title: "No gap reading came back", tone: "quiet" };
+  if (!g) return { text: "–", title: "No gap reading came back", tone: "quiet" };
   const taken = g.agent_fetches ?? 0;
   const back = g.answer_arrivals ?? 0;
   const title = `${num(taken)} agent fetches and ${num(back)} arrivals from answer engines, last 30 days`;
@@ -256,7 +256,7 @@ export function SiteChooserScreen() {
         r.realtimePending ? (
           <span className="mf-wait" style={{ width: "60%" }} aria-hidden="true" />
         ) : (
-          <span className="mf-data">{r.realtime ? num(r.realtime.visitors_now) : "—"}</span>
+          <span className="mf-data">{r.realtime ? num(r.realtime.visitors_now) : "–"}</span>
         ),
     },
     {
@@ -268,7 +268,7 @@ export function SiteChooserScreen() {
         r.realtimePending ? (
           <span className="mf-wait" style={{ width: "60%" }} aria-hidden="true" />
         ) : (
-          <span className="mf-data">{r.realtime ? num(r.realtime.agents_now) : "—"}</span>
+          <span className="mf-data">{r.realtime ? num(r.realtime.agents_now) : "–"}</span>
         ),
     },
     {
@@ -334,19 +334,19 @@ export function SiteChooserScreen() {
             {
               key: "sites",
               label: "Sites",
-              value: listed ? num(sites.length) : "—",
+              value: listed ? num(sites.length) : "–",
               note: listed ? `${num(reporting)} reporting` : "no reading",
             },
             {
               key: "reading",
               label: "Reading now",
-              value: anyLive || knownZero ? num(liveHumans) : "—",
+              value: anyLive || knownZero ? num(liveHumans) : "–",
               note: "people in a browser",
             },
             {
               key: "fetching",
               label: "Fetching now",
-              value: anyLive || knownZero ? num(liveAgents) : "—",
+              value: anyLive || knownZero ? num(liveAgents) : "–",
               note: "named AI agents",
             },
           ]}

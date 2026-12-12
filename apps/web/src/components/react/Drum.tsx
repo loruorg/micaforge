@@ -20,11 +20,15 @@
  *     than hidden. See `solveScale`.
  *
  * Content is never gated on animation: the full chart is in the DOM on first
- * paint. The only live motion is the tick at the newest sample, which draws
- * once and holds, and it is disabled under `prefers-reduced-motion`.
+ * paint. Motion explains change: the first record draws in left to right, a
+ * new range or filter MORPHS each line from the old shape to the new one, and a
+ * live chart slides one sample left under a newest-sample tick that holds. All
+ * of it is off under `prefers-reduced-motion`.
  */
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { animate } from "motion";
+import { EASE_IN_OUT, MORPH_S, reducedMotion } from "./motion";
 
 export type PenStyle = "written" | "stepped";
 
@@ -305,6 +309,23 @@ function steppedPath(pts: [number, number][]): string {
     d += `L${mid},${pts[i - 1][1]}L${mid},${pts[i][1]}L${pts[i][0]},${pts[i][1]}`;
   }
   return d;
+}
+
+/** The y of a polyline at `x`, read off the straight segment around it. */
+function yAt(pts: [number, number][], x: number): number {
+  if (x <= pts[0][0]) return pts[0][1];
+  const last = pts[pts.length - 1];
+  if (x >= last[0]) return last[1];
+  let lo = 0;
+  let hi = pts.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (pts[mid][0] <= x) lo = mid;
+    else hi = mid;
+  }
+  const [x0, y0] = pts[lo];
+  const [x1, y1] = pts[hi];
+  return x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
 }
 
 /** Linear-interpolated quantile of an ascending series. */
@@ -626,8 +647,10 @@ export function Drum({
     adv: number | undefined;
     view: string;
     key: number;
-    kind: "write" | "advance" | null;
+    kind: "write" | "advance" | "morph" | null;
   }>({ sig: null, adv: advance, view: pending, key: 0, kind: null });
+  /** The points each line shows right now, mid-morph included. */
+  const shown = useRef(new Map<string, [number, number][]>());
   {
     const e = epoch.current;
     if (e.sig === null) {
@@ -637,7 +660,11 @@ export function Drum({
     } else if (advance !== e.adv) {
       epoch.current = { sig: signature, adv: advance, view: pending, key: e.key + 1, kind: "advance" };
     } else if (signature !== e.sig) {
-      epoch.current = { sig: signature, adv: advance, view: pending, key: e.key + 1, kind: write ? "write" : null };
+      // A record already on the paper changes shape into the new one; an
+      // empty paper is written in fresh.
+      const drawn = [...shown.current.values()].some((pts) => pts.length > 1);
+      const kind = !write ? null : drawn ? "morph" : "write";
+      epoch.current = { sig: signature, adv: advance, view: pending, key: e.key + 1, kind };
     }
   }
   const motion = epoch.current;
@@ -863,6 +890,88 @@ export function Drum({
     return !c.ghost && peak != null && peak > (scales[i]?.ceil ?? Number.POSITIVE_INFINITY);
   });
 
+  /** Each line's points and paths, computed once per data, size or scale. */
+  const series = useMemo(
+    () =>
+      bands.map(({ channel, base, span, dir, ceil }) => {
+        const pts: [number, number][] = [];
+        const stops: [number, number][] = [];
+        for (let i = 0; i < n; i++) {
+          const v = channel.values[i];
+          if (v == null) continue;
+          const held = Math.min(v, ceil);
+          const py = base + dir * (held / ceil) * span;
+          pts.push([x(i), py]);
+          if (v > ceil) stops.push([x(i), py]);
+        }
+        const pathOf = (p: [number, number][]) => (channel.pen === "stepped" ? steppedPath(p) : writtenPath(p));
+        const areaOf = (p: [number, number][], line: string) =>
+          `${line} L${p[p.length - 1][0]},${base} L${p[0][0]},${base} Z`;
+        const line = pts.length ? pathOf(pts) : "";
+        return { channel, base, dir, pts, stops, line, area: pts.length ? areaOf(pts, line) : "", pathOf, areaOf };
+      }),
+    [bands, n, x],
+  );
+
+  /* The morph. React renders the new paths; before the frame is painted the
+     lines are put back where they were and carried to the new shape. The old
+     line is read at each new sample's x, so a 7-day record turns into a
+     30-day one point by point. A second change mid-morph starts from the
+     shape on screen. */
+  const plotRef = useRef<SVGGElement>(null);
+  const morphRun = useRef<{ stop(): void } | null>(null);
+  const morphedKey = useRef(motion.key);
+  useLayoutEffect(() => {
+    const host = plotRef.current;
+    const isNewMorph = motion.kind === "morph" && morphedKey.current !== motion.key;
+    morphedKey.current = motion.key;
+    if (!isNewMorph || !host || reducedMotion()) {
+      if (!morphRun.current) shown.current = new Map(series.map((sr) => [sr.channel.id, sr.pts]));
+      return;
+    }
+    morphRun.current?.stop();
+    const before = shown.current;
+    const jobs = series
+      .filter((sr) => sr.pts.length > 1 && (before.get(sr.channel.id)?.length ?? 0) > 1)
+      .map((sr) => {
+        const old = before.get(sr.channel.id) as [number, number][];
+        const id = CSS.escape(sr.channel.id);
+        return {
+          sr,
+          from: sr.pts.map(([px]) => yAt(old, px)),
+          line: host.querySelector<SVGPathElement>(`[data-line="${id}"]`),
+          area: host.querySelector<SVGPathElement>(`[data-area="${id}"]`),
+        };
+      });
+    const next = new Map(series.map((sr) => [sr.channel.id, sr.pts]));
+    const frame = (t: number) => {
+      for (const j of jobs) {
+        const pts = j.sr.pts.map(([px, py], k): [number, number] => [px, j.from[k] + (py - j.from[k]) * t]);
+        const line = j.sr.pathOf(pts);
+        j.line?.setAttribute("d", line);
+        j.area?.setAttribute("d", j.sr.areaOf(pts, line));
+        next.set(j.sr.channel.id, pts);
+      }
+      shown.current = next;
+    };
+    frame(0);
+    const run = animate(0, 1, {
+      duration: MORPH_S,
+      ease: EASE_IN_OUT,
+      onUpdate: frame,
+      onComplete: () => {
+        for (const j of jobs) {
+          j.line?.setAttribute("d", j.sr.line);
+          j.area?.setAttribute("d", j.sr.area);
+        }
+        shown.current = new Map(series.map((sr) => [sr.channel.id, sr.pts]));
+        morphRun.current = null;
+      },
+    });
+    morphRun.current = run;
+  }, [series, motion.key, motion.kind]);
+  useEffect(() => () => morphRun.current?.stop(), []);
+
   return (
     <div ref={wrapRef} className={`mf-drum${className ? ` ${className}` : ""}`}>
       <svg
@@ -1012,7 +1121,8 @@ export function Drum({
                 ) : null,
               )}
             <g
-              key={motion.key}
+              key={motion.kind === "morph" ? "morph" : motion.key}
+              ref={plotRef}
               className={motionClass}
               data-pen={pending === "pending" ? "pending" : undefined}
               style={
@@ -1046,29 +1156,17 @@ export function Drum({
             )}
 
             {/* ── the series ─────────────────────────────────────────── */}
-            {bands.map(({ channel, base, span, dir, ceil }) => {
-              const pts: [number, number][] = [];
-              const stops: [number, number][] = [];
-              for (let i = 0; i < n; i++) {
-                const v = channel.values[i];
-                if (v == null) continue;
-                const held = Math.min(v, ceil);
-                const py = base + dir * (held / ceil) * span;
-                pts.push([x(i), py]);
-                if (v > ceil) stops.push([x(i), py]);
-              }
+            {series.map(({ channel, dir, pts, stops, line, area }) => {
               if (!pts.length) return null;
-              const line =
-                channel.pen === "stepped" ? steppedPath(pts) : writtenPath(pts);
-              const area = `${line} L${pts[pts.length - 1][0]},${base} L${pts[0][0]},${base} Z`;
               const last = pts[pts.length - 1];
               return (
                 <g key={channel.id}>
                   {!channel.ghost && mode !== "mirrored" && (
-                    <path d={area} fill={`url(#fill-${uid}-${channel.id})`} stroke="none" />
+                    <path data-area={channel.id} d={area} fill={`url(#fill-${uid}-${channel.id})`} stroke="none" />
                   )}
                   {/* the line itself */}
                   <path
+                    data-line={channel.id}
                     d={line}
                     fill="none"
                     stroke={channel.color}
@@ -1347,7 +1445,7 @@ export function Drum({
                 )}
                 {c.label}{" "}
                 <span className="mf-drum__chan-val mf-data">
-                  {read ? write(raw as number) : "—"}
+                  {read ? write(raw as number) : "–"}
                 </span>
                 {!read && <span className="mf-sr">no value in this interval</span>}
               </span>

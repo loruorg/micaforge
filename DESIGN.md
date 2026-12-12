@@ -2,16 +2,19 @@
 name: Micaforge
 description: Open-source, cookie-free web analytics that shows the traffic AI sends you and the AI crawlers that read your site
 colors:
-  page: "#fafafa"
+  page: "#f3f3f5"
   panel: "#ffffff"
-  raised: "#f4f4f5"
-  well-2: "#f6f6f7"
-  rule: "#e8e8eb"
+  raised: "#f3f3f5"
+  well-2: "#f3f3f5"
+  band: "#f7f7f8"
+  rule: "#e4e4e7"
   rule-strong: "#d4d4d8"
   ink-strong: "#09090b"
   ink: "#18181b"
   ink-2: "#52525b"
-  ink-3: "#71717a"
+  ink-3: "#6b6b74"
+  on-ink: "#ffffff"
+  ink-hover: "#27272a"
   ai-orange: "#f25a1d"
   ai-orange-ink: "#c2410c"
   ai-orange-lo: "#fff1ea"
@@ -26,22 +29,22 @@ colors:
 typography:
   display:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "clamp(2.6rem, 6.6vw, 4.75rem)"
-    fontWeight: 650
-    lineHeight: 1
-    letterSpacing: "-0.04em"
+    fontSize: "clamp(2.5rem, 5.4vw, 4.25rem)"
+    fontWeight: 600
+    lineHeight: 1.04
+    letterSpacing: "0"
   headline:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "clamp(1.875rem, 3.4vw, 2.75rem)"
-    fontWeight: 650
-    lineHeight: 1.08
-    letterSpacing: "-0.035em"
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: "0"
   title:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.375rem"
     fontWeight: 600
-    lineHeight: 1.2
-    letterSpacing: "-0.02em"
+    lineHeight: 1.25
+    letterSpacing: "0"
   body:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.9375rem"
@@ -57,6 +60,7 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 500
 rounded:
+  mark: "4px"
   sm: "6px"
   md: "10px"
   lg: "16px"
@@ -83,38 +87,35 @@ components:
   button-primary-hover:
     backgroundColor: "#27272a"
     textColor: "{colors.panel}"
-  button-ghost:
-    backgroundColor: "{colors.panel}"
+  button-secondary:
+    backgroundColor: "{colors.raised}"
     textColor: "{colors.ink-strong}"
     rounded: "{rounded.sm}"
     padding: "0 1.25rem"
     height: "44px"
-  button-ghost-hover:
-    backgroundColor: "{colors.raised}"
+  button-secondary-hover:
+    backgroundColor: "{colors.rule}"
   panel:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     padding: "1.25rem"
   feature-frame:
-    backgroundColor: "{colors.panel}"
+    backgroundColor: "{colors.page}"
     rounded: "{rounded.lg}"
-    padding: "20px"
+    padding: "24px"
   input:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.sm}"
     padding: "0.5rem 0.75rem"
     height: "40px"
-  badge-ai:
-    backgroundColor: "{colors.panel}"
+  label-ai:
     textColor: "{colors.ai-orange-ink}"
-    rounded: "4px"
-    padding: "0 5px"
   segment-selected:
-    backgroundColor: "{colors.ink-strong}"
-    textColor: "{colors.panel}"
-    rounded: "{rounded.sm}"
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink-strong}"
+    rounded: "4px"
 ---
 
 # Design System: Micaforge
@@ -123,18 +124,18 @@ components:
 
 **Creative North Star: "The Morning Report"**
 
-Micaforge is the analytics a small SaaS or developer-tool team opens with their first coffee and after every ship. The design is the category standard done carefully: a light page, white panels, near-black type and controls, and charts that are read in a second. It sits beside Plausible, PostHog and Vercel in craft, and it refuses two things: the report wall of GA4, and decoration that needs explaining. Nothing in the interface is a metaphor. A button says what it does, a chart says what it measures, a label is the word a person would use.
+Micaforge is the analytics a small SaaS or developer-tool team opens with their first coffee and after every ship. The design is the category standard done carefully and calmly: a light grey page, white surfaces with no drawn edges, near-black type and controls, and charts that are read in a second. It sits beside Plausible, PostHog and Vercel in craft, and it refuses two things: the report wall of GA4, and decoration that needs explaining. Nothing in the interface is a metaphor. A button says what it does, a chart says what it measures, a label is the word a person would use.
 
 There is one theme. There is no dark mode and no theme switch: the product is read at a desk in daylight, and one well-tuned light palette is easier to keep right than two. The one idea the eye should learn is a colour pair. **Blue is people. Orange is AI.** It holds on the homepage, in every chart, in table share bars, in badges, in the brand mark and in the emails.
 
-Motion is a few useful moments, not a layer: a chart draws in when it first appears, the hero figures tick the last stretch to their value, a live feed shows visits arriving, and the three homepage feature visuals build once when scrolled to. Everything is complete without motion, and nothing moves under reduced motion.
+Motion explains a change and nothing else: a figure counts to its new value, a chart morphs from the old range to the new one, a row slides to its new rank, a selection slides to the new choice, a live dot rings when data arrives, a popover grows from its button, a side sheet slides in from its edge. The homepage hero shows the idea: AI crawlers read one page often, AI answers send a person back now and then, and the counts give the Citation Gap. Everything is complete without motion, and nothing moves under reduced motion.
 
 **Key Characteristics:**
-- Light only: #fafafa page in the app, white page with #fafafa bands on the site, white panels
-- Near-black primary buttons; orange is never a button colour
-- Blue for people and orange for AI, everywhere, and never as the only cue (line style differs too)
-- Geist for words, Geist Mono for code, paths and identifiers, tabular figures in tables
-- Hairline edges and soft offset shadows; no glow, no gradient decoration
+- Light only: #f3f3f5 page in the app and docs, white page with #f7f7f8 bands on the site, white surfaces
+- Surfaces separate by tone and space: no borders on containers, no divider lines, no pills
+- Near-black primary buttons, grey filled secondary buttons; orange is never a button colour
+- Blue for people and orange for AI, everywhere, and never as the only cue (line style or mark shape differs too)
+- Geist for words, Geist Mono for code, paths and identifiers, tabular figures in tables; no negative tracking, no italics
 - Plain words: "AI crawlers", "AI answers", "Dashboard", "Realtime"
 
 ## Colors
@@ -152,11 +153,12 @@ Zinc neutrals with one accent pair that carries meaning.
 - **Success** (#067647): verified identity, rises, "Cited".
 
 ### Neutral
-- **Page** (#fafafa): the app background and the site's bands and footer.
-- **Panel** (#ffffff): panels, cards, inputs, the marketing page.
-- **Raised** (#f4f4f5): hover rows, active navigation, icon tiles, segmented-control tracks.
-- **Rule** (#e8e8eb) and **Rule Strong** (#d4d4d8): hairlines and control borders.
-- **Ink Strong** (#09090b): headings, figures, primary buttons. **Ink** (#18181b): body. **Ink 2** (#52525b): secondary text. **Ink 3** (#71717a, 4.8:1): the dimmest text allowed.
+- **Page** (#f3f3f5): the app and docs background, and the surface of pictures on the white marketing page.
+- **Panel** (#ffffff): panels, the marketing page, inputs, raised segments.
+- **Raised** (#f3f3f5): hover rows, segmented-control tracks, secondary buttons, a tone inside a panel.
+- **Band** (#f7f7f8): tinted bands on the marketing page.
+- **Rule** (#e4e4e7) and **Rule Strong** (#d4d4d8): chart grid and input outlines only. Never a container edge or a divider.
+- **Ink Strong** (#09090b): headings, figures, primary buttons. **Ink** (#18181b): body. **Ink 2** (#52525b): secondary text. **Ink 3** (#6b6b74, 5.0:1 on white): the dimmest text allowed. **On Ink** (#fff) is text on an ink fill.
 - **Band Dark** (#09090b): the one dark band on the homepage (open source), with white and #a1a1aa text.
 
 ### Named Rules
@@ -172,11 +174,13 @@ Zinc neutrals with one accent pair that carries meaning.
 **Character:** One modern grotesk at several weights does all the talking; the mono face appears only for things that are literally code or data.
 
 ### Hierarchy
-- **Display** (650, clamp 2.6rem to 4.75rem, line-height 1, -0.04em): the homepage h1 only.
-- **Headline** (650, clamp 1.875rem to 2.75rem, 1.08, -0.035em): section headings on the site.
-- **Title** (600, 1.375rem, 1.2, -0.02em): feature titles, panel titles in the app (the app uses 1.375rem for panel titles and 1.625 to 2.25rem 600 for metric figures, -0.03em).
+- **Display** (600, clamp 2.5rem to 4.25rem, 1.04): the homepage h1 only.
+- **Headline** (600, clamp 1.875rem to 2.75rem, 1.1): section headings on the site.
+- **Title** (600, 1.375rem, 1.25): feature titles and panel titles; metric figures 1.625 to 2.25rem 600.
 - **Body** (400, 15px UI / 17px marketing, 1.6): measure 54 to 62ch for marketing copy.
-- **Label** (500, 12px; table headers 12px ink-3; small uppercase 11px with 0.04em only for genuine column or scale labels).
+- **Label** (500, 12px, sentence case; table headers 12px ink-3). No uppercase tracked labels.
+
+Letter-spacing is 0 everywhere except the spaced digits of a sign-in code.
 
 ### Named Rules
 **The No Eyebrow Rule.** Nothing sits above a heading as a kicker. The heading carries itself.
@@ -185,19 +189,19 @@ Zinc neutrals with one accent pair that carries meaning.
 
 ## Layout
 
-The site uses a 1180px max wrap with clamp(16px, 4vw, 32px) side padding. Sections breathe at clamp(4rem, 9vw, 7.5rem) vertically; feature rows are two columns (5fr text / 7fr visual, flipped to 7fr / 5fr when the visual leads) that stack under 960px. The header is sticky at 64px with a translucent white background and a burger drawer under 960px.
+The site uses a 1180px max wrap with clamp(16px, 4vw, 32px) side padding. Sections breathe at clamp(4rem, 9vw, 7.5rem) vertically; feature rows are two columns (5fr text / 7fr visual, flipped to 7fr / 5fr when the visual leads) that stack under 960px. The header is sticky at 64px with a translucent white background, no bottom edge, and a drawer under 960px. The homepage hero is two columns (text, then the one-page picture) that stack under 960px.
 
-The app is a 232px left navigation grouped by question (Overview, AI traffic, Audience, Behavior, Health, Workspace) and a sticky 56px top bar with the site, who is online (people and AI crawlers), filters and export. The navigation becomes a drawer under 1080px. Wide tables scroll inside their own container; the page never scrolls sideways at 390px.
+The app is a 232px left navigation on the page tone, grouped by question (Overview, AI traffic, Audience, Behavior, Health, Workspace), with the current screen on a white raised item, and a sticky 56px top bar on the page tone with the site, who is online (people and AI crawlers), filters and export. The navigation becomes a drawer under 1080px. Wide tables scroll inside their own container; the page never scrolls sideways at 390px.
 
 Spacing is a 4px scale (tokens --mf-1 to --mf-32), with more space above a heading than below it.
 
 ## Elevation & Depth
 
-Surfaces separate by a hairline and a soft, offset shadow. Panels use the extra-small shadow; homepage feature frames and the hero preview lift a little more; menus and the mobile drawer use the large shadow.
+Surfaces separate by tone and a soft, offset shadow, never by a drawn edge. Panels use the extra-small shadow; the homepage dashboard preview lifts more; menus, popovers, side sheets and the mobile drawer use the large shadow.
 
 ### Shadow Vocabulary
-- **xs** (`0 1px 2px rgba(16,24,40,.05)`): panels, buttons, inputs.
-- **md** (`0 1px 2px rgba(16,24,40,.04), 0 4px 12px rgba(16,24,40,.06)`): homepage feature frames, the sign-in card.
+- **xs** (`0 1px 2px rgba(16,24,40,.04)`): panels, raised segments, top bar buttons.
+- **md** (`0 1px 2px rgba(16,24,40,.04), 0 4px 12px rgba(16,24,40,.06)`): the page in the hero picture, the sign-in card.
 - **lg** (`0 2px 4px rgba(16,24,40,.04), 0 12px 32px rgba(16,24,40,.10)`): dropdown menus, the navigation drawer.
 - **hero** (`0 1px 2px rgba(16,24,40,.04), 0 24px 64px -12px rgba(16,24,40,.14)`): the homepage dashboard preview only.
 
@@ -206,19 +210,23 @@ Surfaces separate by a hairline and a soft, offset shadow. Panels use the extra-
 
 ## Shapes
 
-6px on controls, 10px on panels, 16px on homepage feature frames and the sign-in card, 14px on the hero preview, and full pills only for small status badges ("Demo data", verdict chips). The brand mark is a 24-unit tile with 6.5 corners: a white traffic line ending in the orange dot.
+4px on raised segments and small marks, 6px on controls, 10px on panels, 16px on homepage pictures, the dashboard preview and the sign-in card. No pills: "Demo data" and verdicts are plain small text with a drawn mark. The brand mark is a 24-unit tile with 6.5 corners: a white traffic line ending in the orange dot.
 
 ## Components
 
-- **Buttons.** Primary is near-black with white text (44px on the site, 32 to 40px in the app); ghost is white with a strong hairline. Hover changes fill only. In the sign-in card the one action runs full width.
-- **Segmented controls** (audience switch, date range). A raised track; the selected segment is white with an xs shadow (audience) or near-black (range).
-- **Metric strip.** One strip divided by hairlines, label above, figure, delta below in success or danger with a sign. The selected metric gets a 2px ink underline.
-- **Tables.** Tabular figures in Geist, 12px ink-3 headers, hairline rows, share drawn as a soft bar behind the row (blue by default, orange in AI tables).
-- **Charts.** Grid lines #f1f1f3 / #e4e4e7, 11px ink-3 axis labels, people blue smooth, AI orange stepped; stacked areas use the blue steps with orange on top.
-- **Inputs.** White, strong hairline, 40px, focus ring = blue border plus a 3px blue wash.
-- **Badges.** "AI" badge: orange-ink text on white with a #fed7c3 border. "Demo data": pill with ink-3 text and a hairline. Verdicts: pill on the danger or success wash.
-- **States.** Every panel has loading (soft skeleton bars), empty (a sentence naming what would fill it) and error (the problem and the recovery) states.
+- **Buttons.** Filled, never outlined. Primary is near-black with white text; secondary is the raised grey; quiet is text only. Hover changes fill only; a press scales to 0.97.
+- **Segmented controls** (audience switch, date range, pivots). A raised-grey track; the chosen option sits on a white segment with an xs shadow that slides to the new choice. On a phone the date range becomes a 3 by 2 grid.
+- **Metric strip.** Figures spaced in one row with no rules; label above, figure, delta below with a drawn up/down mark and a sign. The selected metric sits on the raised tone. A changed figure counts to its new value.
+- **Tables.** No rules between rows. 12px ink-3 headers, tabular figures, the row's share as a soft bar behind it (blue, or orange in AI tables), the raised tone on hover. Rows slide to a new rank when the data changes.
+- **Charts.** Grid lines #f1f1f3 / #e4e4e7, 11px ink-3 axis labels, people blue smooth, AI orange stepped. A new range morphs the old line into the new one; a live chart slides one sample left. AI operators all draw in the one AI orange, each in its own labelled band.
+- **Inputs.** White, rule-strong outline, 40px, focus ring = blue border plus a 3px blue wash. The only outlined things in the product.
+- **Labels.** "AI" is the word in orange ink, no box. "Demo data" is ink-3 small text. Verdicts are coloured text with a drawn mark.
+- **States.** Every panel has loading (soft placeholder bars that breathe slowly, then the content fades in), empty (a sentence naming what would fill it) and error (the problem and the recovery) states.
 - **Emails.** Light card on #f4f4f5 with a dark-mode enhancement, the tile-and-dot mark drawn in table cells, near-black button, the code in a large mono panel; no images, no tracking pixel.
+
+## Motion
+
+Motion shows a change, a cause, an order or a live state. Ease-out `cubic-bezier(0.23, 1, 0.32, 1)` for arrivals, ease-in-out `cubic-bezier(0.77, 0, 0.175, 1)` for things that move on screen, `cubic-bezier(0.32, 0.72, 0, 1)` for sheets. 120ms for press and colour, 200ms for a control or popover, 280ms for a sheet or a reorder, about 320 to 420ms for a figure or a chart morph. Only transform and opacity, except the chart's own path. Every animation starts from what is on screen, so a second change mid-way never jumps. Under reduced motion all of it is off and the new state shows at once. The `motion` package drives figures and chart morphs; CSS and the Web Animations API do the rest.
 
 ## Do's and Don'ts
 
@@ -226,13 +234,16 @@ Surfaces separate by a hairline and a soft, offset shadow. Panels use the extra-
 - Label every illustrative figure "Demo data"; never invent a customer, metric or logo
 - Use the colour pair for meaning and pair it with a second cue
 - Write the plain word: AI crawlers, AI answers, visitors, crawls, Dashboard
-- Keep motion to a first-appearance moment, complete without it, off under reduced motion
+- Animate only to show a change, keep it short and interruptible, complete without it, off under reduced motion
 - Give every empty state the sentence that says what would fill it
 
 **Don't**
 - No theme switch, no dark mode
+- No borders on containers, no divider lines, no pills or tags as decoration
+- No italics, no negative letter-spacing, no uppercase tracked labels, no em dashes in UI text
+- No section numbers and no code-styled breadcrumbs
 - No orange buttons, links or generic accents
 - No eyebrow above a heading, no gradient text, no glow
 - No metaphors in the interface (no "pens", "record", "drum", "station")
-- No grid of identical cards as a page's structure; the feature list is one hairline grid
+- No grid of identical cards as a page's structure
 - Never name a real company as violating robots.txt in demo material

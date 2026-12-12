@@ -14,7 +14,7 @@
  * words in ./words.ts so a state is named the same here as where it is posted.
  *
  * THE ACCENT is the page owner's colour, and it is used for exactly two
- * things: the rule across the top and the links. A state is always a word and
+ * things: the brand bar across the top and the links. A state is always a word and
  * a shape, in the product's own tones, so an owner whose brand is red does not
  * make every monitor look down. When the accent is too light to read as link
  * text on white, links fall back to the ink colour and keep their underline.

@@ -16,7 +16,6 @@
   margin-top: var(--mf-4);
   padding: var(--mf-4);
   background: var(--mf-ground);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
   min-width: 0;
 }
@@ -89,7 +88,7 @@
 
 /* ── the list ────────────────────────────────────────────────────────────── */
 
-.mf-ann-list { margin-top: var(--mf-4); border-top: 1px solid var(--mf-rule); min-width: 0; }
+.mf-ann-list { margin-top: var(--mf-4); min-width: 0; }
 p.mf-ann-list { padding-top: var(--mf-3); }
 .mf-ann-list--waiting { padding-top: var(--mf-3); }
 
@@ -100,7 +99,6 @@ p.mf-ann-list { padding-top: var(--mf-3); }
   align-items: flex-start;
   gap: var(--mf-3);
   padding: var(--mf-3) 0;
-  border-top: 1px solid var(--mf-rule);
   min-width: 0;
 }
 .mf-ann-row:first-child { border-top: 0; }

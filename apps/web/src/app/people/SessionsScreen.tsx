@@ -171,25 +171,25 @@ export const clockAt = (t: number | string | null | undefined, tz?: string): str
   const ms = toMs(t);
   return Number.isFinite(ms)
     ? fmt("clock", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }, tz).format(ms)
-    : "—";
+    : "–";
 };
 
 export const stampAt = (t: number | string | null | undefined, tz?: string): string => {
   const ms = toMs(t);
   return Number.isFinite(ms)
     ? fmt("stamp", { year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }, tz).format(ms)
-    : "—";
+    : "–";
 };
 
 export const dayAt = (t: number | string | null | undefined, tz?: string): string => {
   const ms = toMs(t);
-  return Number.isFinite(ms) ? fmt("day", { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }, tz).format(ms) : "—";
+  return Number.isFinite(ms) ? fmt("day", { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }, tz).format(ms) : "–";
 };
 
 let regionNames: Intl.DisplayNames | null | undefined;
 export function countryName(cc: string | undefined): string {
   const code = (cc ?? "").trim().toUpperCase();
-  if (code.length !== 2) return "—";
+  if (code.length !== 2) return "–";
   if (regionNames === undefined) {
     try {
       regionNames = new Intl.DisplayNames(undefined, { type: "region" });
@@ -212,7 +212,7 @@ const DEVICES: Record<string, string> = {
   wearable: "Wearable",
   console: "Console",
 };
-export const deviceLabel = (d: string | undefined): string => (d ? (DEVICES[d] ?? d) : "—");
+export const deviceLabel = (d: string | undefined): string => (d ? (DEVICES[d] ?? d) : "–");
 
 export const isAgentSession = (s: Pick<SessionRow, "is_agent" | "agent_id">): boolean =>
   s.is_agent === true || s.is_agent === 1 || (!!s.agent_id && s.agent_id.length > 0);
@@ -413,7 +413,7 @@ export function SessionsScreen() {
       key: "device",
       head: "Device",
       width: "12ch",
-      render: (r) => <span>{isAgentSession(r) ? "—" : deviceLabel(r.device_type)}</span>,
+      render: (r) => <span>{isAgentSession(r) ? "–" : deviceLabel(r.device_type)}</span>,
     },
     {
       key: "hand",

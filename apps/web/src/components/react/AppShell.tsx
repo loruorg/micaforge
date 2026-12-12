@@ -38,6 +38,7 @@ import {
   IconAsk,
   IconInsight,
 } from "./icons";
+import { Figure } from "./ui";
 import {
   IconLink,
   IconMcp,
@@ -230,12 +231,12 @@ export function AppShell({
           <div className="mf-live" aria-live="polite">
             <span className="mf-live__pair">
               <span className="mf-live__pen" data-pen="written" aria-hidden="true" />
-              <span className="mf-live__n mf-data">{liveHumans}</span>
+              <Figure value={String(liveHumans)} className="mf-live__n mf-data" />
               <span className="mf-live__unit">people online</span>
             </span>
             <span className="mf-live__pair">
               <span className="mf-live__pen" data-pen="stepped" aria-hidden="true" />
-              <span className="mf-live__n mf-data">{liveAgents}</span>
+              <Figure value={String(liveAgents)} className="mf-live__n mf-data" />
               <span className="mf-live__unit">AI crawlers</span>
             </span>
           </div>

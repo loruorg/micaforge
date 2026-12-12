@@ -1,12 +1,9 @@
 ---
 /**
- * The sheet register.
+ * The page index.
  *
- * A filed sheet carries its own index. On a wide screen these documents were
- * running a 68ch measure hard against the left margin with most of the right of
- * the viewport left blank for whole screens at a time, so the register is what
- * that margin is now for: the sections of this sheet, numbered, in the order
- * they are written, with the one currently under the reading line marked.
+ * On a wide screen the right margin holds the page's own index: its sections,
+ * in the order they are written, with the one being read marked.
  *
  * It is real navigation, not furniture. Every entry is a plain anchor to a
  * heading that exists in the document, so it works with JavaScript switched off
@@ -32,25 +29,22 @@ const { sections } = Astro.props;
 {
   sections.length > 1 && (
     <nav class="mf-reg" aria-labelledby="mf-reg-title">
-      <p class="mf-reg__title" id="mf-reg-title">On this sheet</p>
-      <ol class="mf-reg__list">
-        {sections.map((s, i) => (
+      <p class="mf-reg__title" id="mf-reg-title">On this page</p>
+      <ul class="mf-reg__list">
+        {sections.map((s) => (
           <li>
             <a class="mf-reg__link" href={`#${s.id}`}>
-              <span class="mf-reg__n mf-data" aria-hidden="true">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <span class="mf-reg__text">{s.label}</span>
+              {s.label}
             </a>
           </li>
         ))}
-      </ol>
+      </ul>
     </nav>
   )
 }
 
 <script>
-  // The pen follows the reader. Everything it touches is already on the page and
+  // The mark follows the reader. Everything it touches is already on the page and
   // legible; all this does is say which section is under the reading line.
   const reg = document.querySelector(".mf-reg");
   if (reg) {

@@ -343,7 +343,7 @@ const KINDS: Record<string, string> = {
 const kindLabel = (k: string): string => KINDS[k] ?? k;
 
 function formatProp(v: unknown): string {
-  if (v == null) return "—";
+  if (v == null) return "–";
   if (typeof v === "string") return v;
   if (typeof v === "number" || typeof v === "boolean") return String(v);
   try {
@@ -412,10 +412,10 @@ function ArrivalFacts({ session }: { session?: SessionRow }) {
         </Fact>
       ) : null}
       <Fact label="Entry">
-        <span className="mf-data">{session.entry_path ?? "—"}</span>
+        <span className="mf-data">{session.entry_path ?? "–"}</span>
       </Fact>
       <Fact label="Exit">
-        <span className="mf-data">{session.exit_path ?? "—"}</span>
+        <span className="mf-data">{session.exit_path ?? "–"}</span>
       </Fact>
       <Fact label="Country">{countryName(session.country)}</Fact>
       {place ? <Fact label="Place">{place}</Fact> : null}
@@ -463,11 +463,11 @@ function ClientFacts({ session, machine }: { session?: SessionRow; machine: bool
       </Fact>
       <Fact label="Device">{deviceLabel(session.device_type)}</Fact>
       <Fact label="Browser">
-        {session.browser ?? "—"}
+        {session.browser ?? "–"}
         {session.browser_version ? <span className="mf-p-dim"> {session.browser_version}</span> : null}
       </Fact>
       <Fact label="System">
-        {session.os ?? "—"}
+        {session.os ?? "–"}
         {session.os_version ? <span className="mf-p-dim"> {session.os_version}</span> : null}
       </Fact>
       {screen ? (

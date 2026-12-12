@@ -154,7 +154,7 @@ export function FunnelEditor({
     },
   });
 
-  const submit = (e: React.FormEvent) => {
+  const submit = (e: React.SubmitEvent) => {
     e.preventDefault();
     setFormError(null);
 

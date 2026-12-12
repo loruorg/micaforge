@@ -7,3 +7,8 @@ packages:
 # blanket-approving every dependency's install script.
 allowBuilds:
   esbuild: true
+
+# svgo 4.1 (through astro) still asks for css-what 7, which has three open
+# advisories. 8.1 fixes them; its only break is that it is ESM-only.
+overrides:
+  "css-what@<8.1.0": "^8.1.0"

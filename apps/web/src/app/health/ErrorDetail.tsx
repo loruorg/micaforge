@@ -132,7 +132,7 @@ function RankedColumn({
     <div className="mf-hsplit__col">
       <h3 className="mf-hsplit__head">{head}</h3>
       {list.length ? (
-        <Sheet rows={list} columns={columns} getKey={(row, i) => `${row.value}-${i}`} />
+        <Sheet rows={list} columns={columns} getKey={(row) => String(row.value)} />
       ) : (
         <p className="mf-hs-none">Not reported for this error.</p>
       )}
@@ -244,7 +244,7 @@ export function ErrorDetail(props: { fingerprint?: string }) {
       head: "Session",
       render: (row) => (
         <Link className="mf-data mf-hs-link" to={`/app/${site}/sessions/${row.session_id}`}>
-          {row.session_id ? row.session_id.slice(0, 12) : "—"}
+          {row.session_id ? row.session_id.slice(0, 12) : "–"}
         </Link>
       ),
     },
@@ -263,9 +263,9 @@ export function ErrorDetail(props: { fingerprint?: string }) {
         </span>
       ),
     },
-    { key: "browser", head: "Browser", render: (row) => row.browser || "—" },
-    { key: "os", head: "System", render: (row) => row.os || "—" },
-    { key: "country", head: "Country", render: (row) => row.country || "—" },
+    { key: "browser", head: "Browser", render: (row) => row.browser || "–" },
+    { key: "os", head: "System", render: (row) => row.os || "–" },
+    { key: "country", head: "Country", render: (row) => row.country || "–" },
   ];
 
   const copyStack = async () => {
@@ -465,7 +465,7 @@ export function ErrorDetail(props: { fingerprint?: string }) {
             <Sheet
               rows={detail.sessions ?? []}
               columns={sessionColumns}
-              getKey={(row, i) => `${row.session_id}-${i}`}
+              getKey={(row) => String(row.session_id)}
               empty={
                 <Empty
                   title="No sessions returned"

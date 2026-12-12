@@ -227,17 +227,17 @@ export function localZone(): string {
 
 /** A day, as a person writes it: "8 Oct 2026". */
 export function day(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "–";
   const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return "—";
+  if (!Number.isFinite(t)) return "–";
   return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** A moment, to the minute: "8 Oct 2026, 14:05". */
 export function moment(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "–";
   const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return "—";
+  if (!Number.isFinite(t)) return "–";
   return new Date(t).toLocaleString(undefined, {
     day: "numeric",
     month: "short",
@@ -425,7 +425,7 @@ export function minorDigits(currency: string): number {
 
 /** An amount in minor units, written in its own currency. */
 export function money(minor: number, currency: string): string {
-  if (!Number.isFinite(minor)) return "—";
+  if (!Number.isFinite(minor)) return "–";
   const d = minorDigits(currency);
   const major = minor / 10 ** d;
   try {
@@ -437,7 +437,7 @@ export function money(minor: number, currency: string): string {
 
 /** The same, abbreviated, for a chart axis where width is scarce. */
 export function moneyCompact(minor: number, currency: string): string {
-  if (!Number.isFinite(minor)) return "—";
+  if (!Number.isFinite(minor)) return "–";
   const major = minor / 10 ** minorDigits(currency);
   try {
     return new Intl.NumberFormat(undefined, {

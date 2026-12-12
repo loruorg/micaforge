@@ -11,7 +11,7 @@
  */
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 
 import {
@@ -70,18 +70,18 @@ export function n(row: AudienceRow, key: string): number | null {
 
 /** A count, or an honest dash. */
 export const count = (v: number | null | undefined): string =>
-  v == null ? "—" : num(v);
+  v == null ? "–" : num(v);
 
 /** A rate the API reports as a fraction of one. */
 export const ratio = (v: number | null | undefined): string =>
-  v == null ? "—" : pct(v);
+  v == null ? "–" : pct(v);
 
 /** A rate the API reports in whole percent, as `scroll_pct` is stored. */
 export const percentOf100 = (v: number | null | undefined): string =>
-  v == null ? "—" : pct(v / 100);
+  v == null ? "–" : pct(v / 100);
 
 export const secs = (v: number | null | undefined): string =>
-  v == null ? "—" : duration(v);
+  v == null ? "–" : duration(v);
 
 /** Turns whatever came back into a sentence an operator can act on. */
 export function errorDetail(err: unknown): string {
@@ -142,6 +142,9 @@ export function useAudienceQuery<T>(
   const { site, range, audience, filters } = env;
   return useQuery({
     queryKey: ["stats", endpoint, site, range, audience, JSON.stringify(filters ?? [])],
+    // A new range or filter keeps the old figures on screen until the new
+    // ones land, so they count, morph and reorder from the old state.
+    placeholderData: keepPreviousData,
     enabled: ready,
     staleTime: 30_000,
     queryFn: async () => {
@@ -344,6 +347,9 @@ export function PagesScreen() {
       env.audience,
       JSON.stringify(env.filters ?? []),
     ],
+    // A new range or filter keeps the old figures on screen until the new
+    // ones land, so they count, morph and reorder from the old state.
+    placeholderData: keepPreviousData,
     enabled: ready,
     staleTime: 30_000,
     queryFn: async () => (await api.get<Overview>("/api/stats/overview", overviewEnv)).data,
@@ -368,7 +374,7 @@ export function PagesScreen() {
       {
         key: "vps",
         label: "Views per visit",
-        value: o?.views_per_session == null ? "—" : o.views_per_session.toFixed(2),
+        value: o?.views_per_session == null ? "–" : o.views_per_session.toFixed(2),
         delta: o ? delta(o.views_per_session, before?.views_per_session) : null,
       },
       {
@@ -528,7 +534,7 @@ export function PagesScreen() {
             rows={rows}
             columns={columns}
             loading={rowsQ.isLoading}
-            getKey={(r, i) => `${r.key}-${i}`}
+            getKey={(r) => String(r.key)}
             onRowClick={clip}
             empty={
               <Empty

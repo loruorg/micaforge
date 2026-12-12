@@ -99,7 +99,7 @@ export function ErrorTrace({ values, label }: { values?: number[] | null; label:
   if (pts.length < 2) {
     return (
       <span className="mf-trend-none" title={`${label}: no trend for this period`}>
-        —
+        –
       </span>
     );
   }

@@ -1,9 +1,10 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { generateTypes, scan } from "../src/index.js";
@@ -24,6 +25,9 @@ export type Props = Record<string, PropValue | undefined>;
 export declare function track(name: string, props?: Props): void;
 `;
 
+/** The compiler the package builds with: tsrs, the TypeScript 7 compiler. */
+const TSRS = join(dirname(createRequire(import.meta.url).resolve("tsrs/package.json")), "bin/tsrs");
+
 /** Type-check `files` (relative path to text) and return the diagnostics as text. */
 function typecheck(files: Record<string, string>): string[] {
   const dir = mkdtempSync(join(tmpdir(), "micaforge-types-"));
@@ -32,26 +36,26 @@ function typecheck(files: Record<string, string>): string[] {
   writeFileSync(join(dir, "node_modules/@micaforge/sdk/package.json"), '{"name":"@micaforge/sdk","types":"index.d.ts"}');
   writeFileSync(join(dir, "node_modules/@micaforge/sdk/index.d.ts"), SDK_TYPES);
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
-  const program = ts.createProgram(
-    Object.keys(files).map((name) => join(dir, name)),
-    {
+  const config = {
+    compilerOptions: {
       strict: true,
       noEmit: true,
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      target: "ES2022",
+      module: "ESNext",
+      moduleResolution: "Bundler",
       skipLibCheck: true,
       // The ES library only, and no ambient @types: a third of the time, the same answer.
-      lib: ["lib.es2022.d.ts"],
+      lib: ["ES2022"],
       types: [],
     },
-  );
-  return ts
-    .getPreEmitDiagnostics(program)
-    .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+    files: Object.keys(files),
+  };
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(config));
+  const run = spawnSync(process.execPath, [TSRS, "-p", dir, "--pretty", "false"], { encoding: "utf8" });
+  if (run.error) throw run.error;
+  return `${run.stdout}${run.stderr}`.split("\n").filter((line) => line.trim() !== "");
 }
 
-// Compiling with the TypeScript API takes seconds, not milliseconds.
 describe("--types", { timeout: 30_000 }, async () => {
   const report = await scan({ root: fileURLToPath(new URL("./fixtures/react-app", import.meta.url)) });
   const generated = generateTypes(report.events);

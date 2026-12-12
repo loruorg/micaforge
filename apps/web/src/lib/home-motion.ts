@@ -1,7 +1,7 @@
 /**
- * The homepage's motion: the preview's chart drawing in, its figures counting
- * up, its live feed ticking, and the three feature visuals building when they
- * scroll into view.
+ * The homepage's motion: the hero's readers reaching the page and the counts
+ * ticking, the preview's chart drawing in, its figures counting up, its live
+ * feed ticking, and the feature visuals building when they scroll into view.
  *
  * Everything is complete in the markup first. Nothing here runs under reduced
  * motion, and an element is only held in its starting pose (`data-armed`) when
@@ -65,11 +65,131 @@ function eventNode(e: LiveEvent): HTMLLIElement {
   return li;
 }
 
-function startFeed(feed: HTMLElement, events: LiveEvent[]) {
-  const counter = document.querySelector<HTMLElement>("[data-live-count]");
-  let next = feed.children.length % events.length;
+/**
+ * Runs `step` on a jittered timer while `el` is on screen and the tab is
+ * shown, and stops otherwise, so nothing ticks where no one can see it.
+ */
+function whileVisible(el: Element, every: () => number, step: () => void) {
   let visible = false;
   let timer = 0;
+  const schedule = () => {
+    timer = window.setTimeout(() => {
+      timer = 0;
+      step();
+      sync();
+    }, every());
+  };
+  const sync = () => {
+    const run = visible && document.visibilityState === "visible";
+    if (run && !timer) schedule();
+    if (!run && timer) {
+      window.clearTimeout(timer);
+      timer = 0;
+    }
+  };
+  new IntersectionObserver((entries) => {
+    visible = entries.some((e) => e.isIntersecting);
+    sync();
+  }).observe(el);
+  document.addEventListener("visibilitychange", sync);
+}
+
+const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
+
+/**
+ * The hero. Each tick, one reader sends a mark to the page: an AI crawler
+ * often, a person sent by an AI answer now and then. When a mark lands, its
+ * count goes up and the ratio between the two counts, the Citation Gap, is
+ * worked out again.
+ */
+function startIdea(root: HTMLElement) {
+  const stage = root.querySelector<HTMLElement>(".idea__stage");
+  const page = root.querySelector<HTMLElement>(".idea__page");
+  const ai = Array.from(root.querySelectorAll<HTMLElement>('[data-reader="ai"]'));
+  const people = Array.from(root.querySelectorAll<HTMLElement>('[data-reader="people"]'));
+  const reads = root.querySelector<HTMLElement>('[data-idea-count="reads"]');
+  const back = root.querySelector<HTMLElement>('[data-idea-count="back"]');
+  const gap = root.querySelector<HTMLElement>('[data-idea-count="gap"]');
+  if (!stage || !page || !ai.length || !people.length || !reads || !back || !gap) return;
+
+  let nReads = Number(reads.textContent?.replace(/,/g, "")) || 0;
+  let nBack = Number(back.textContent?.replace(/,/g, "")) || 1;
+  let aiAt = 0;
+  let peopleAt = 0;
+  let tick = 0;
+
+  const bump = (el: HTMLElement) => {
+    el.classList.add("is-bumped");
+    window.setTimeout(() => el.classList.remove("is-bumped"), 420);
+  };
+
+  /** Where the mark leaves the reader's label and where it meets the page. */
+  const path = (from: HTMLElement) => {
+    const s = stage.getBoundingClientRect();
+    const f = from.getBoundingClientRect();
+    const p = page.getBoundingClientRect();
+    const fy = f.top + f.height / 2 - s.top;
+    const fx = f.left + f.width / 2 - s.left;
+    const jitter = (span: number) => (Math.random() - 0.5) * span;
+    if (f.right <= p.left) return { x0: f.right - s.left + 6, y0: fy, x1: p.left - s.left + 2, y1: p.top - s.top + p.height / 2 + jitter(p.height * 0.6) };
+    if (f.left >= p.right) return { x0: f.left - s.left - 6, y0: fy, x1: p.right - s.left - 2, y1: p.top - s.top + p.height / 2 + jitter(p.height * 0.6) };
+    if (f.bottom <= p.top) return { x0: fx, y0: f.bottom - s.top + 4, x1: p.left - s.left + p.width / 2 + jitter(p.width * 0.7), y1: p.top - s.top + 2 };
+    return { x0: fx, y0: f.top - s.top - 4, x1: p.left - s.left + p.width / 2 + jitter(p.width * 0.7), y1: p.bottom - s.top - 2 };
+  };
+
+  const send = (from: HTMLElement, kind: "ai" | "people", land: () => void) => {
+    from.classList.add("is-on");
+    window.setTimeout(() => from.classList.remove("is-on"), 700);
+    const { x0, y0, x1, y1 } = path(from);
+    const dot = document.createElement("span");
+    dot.className = "idea__dot";
+    dot.dataset.kind = kind;
+    dot.setAttribute("aria-hidden", "true");
+    stage.append(dot);
+    const run = dot.animate(
+      [
+        { transform: `translate(${x0}px, ${y0}px) scale(0.6)`, opacity: 0 },
+        { transform: `translate(${x0 + (x1 - x0) * 0.12}px, ${y0 + (y1 - y0) * 0.12}px) scale(1)`, opacity: 1, offset: 0.15 },
+        { transform: `translate(${x1}px, ${y1}px) scale(1)`, opacity: 1, offset: 0.9 },
+        { transform: `translate(${x1}px, ${y1}px) scale(0.6)`, opacity: 0 },
+      ],
+      { duration: kind === "ai" ? 820 : 1000, easing: EASE_IN_OUT },
+    );
+    run.onfinish = () => {
+      dot.remove();
+      land();
+    };
+  };
+
+  const step = () => {
+    tick++;
+    // About one person for every seven reads: the gap is the point.
+    if (tick % 7 === 3) {
+      const from = people[peopleAt++ % people.length];
+      send(from, "people", () => {
+        nBack++;
+        back.textContent = nf.format(nBack);
+        gap.textContent = `${Math.round(nReads / nBack)} : 1`;
+        bump(back);
+      });
+      return;
+    }
+    const from = ai[aiAt++ % ai.length];
+    send(from, "ai", () => {
+      nReads++;
+      reads.textContent = nf.format(nReads);
+      gap.textContent = `${Math.round(nReads / nBack)} : 1`;
+      bump(reads);
+    });
+  };
+
+  whileVisible(root, () => 520 + Math.random() * 380, step);
+}
+
+function startFeed(feed: HTMLElement, events: LiveEvent[]) {
+  const counter = document.querySelector<HTMLElement>("[data-live-count]");
+  const dot = feed.closest(".hp")?.querySelector<HTMLElement>(".hp__panel--live .hp__dot");
+  let next = feed.children.length % events.length;
 
   const step = () => {
     const e = events[next];
@@ -81,26 +201,17 @@ function startFeed(feed: HTMLElement, events: LiveEvent[]) {
       const drift = Math.round((Math.random() - 0.45) * 4);
       counter.textContent = String(Math.min(48, Math.max(29, now + drift)));
     }
+    if (dot) dot.dataset.tick = dot.dataset.tick === "a" ? "b" : "a";
   };
 
-  const sync = () => {
-    const run = visible && document.visibilityState === "visible";
-    if (run && !timer) timer = window.setInterval(step, FEED_MS);
-    if (!run && timer) {
-      window.clearInterval(timer);
-      timer = 0;
-    }
-  };
-
-  new IntersectionObserver((entries) => {
-    visible = entries.some((e) => e.isIntersecting);
-    sync();
-  }).observe(feed);
-  document.addEventListener("visibilitychange", sync);
+  whileVisible(feed, () => FEED_MS, step);
 }
 
 export function startHomeMotion() {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const idea = document.querySelector<HTMLElement>("[data-idea]");
+  if (idea) startIdea(idea);
 
   const preview = document.querySelector<HTMLElement>(".hp");
   document.documentElement.setAttribute("data-hm-started", "");

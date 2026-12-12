@@ -63,7 +63,6 @@
     font-family: var(--mf-font-display);
     font-weight: 600;
     line-height: var(--mf-lead-tight);
-    letter-spacing: -0.02em;
     color: var(--mf-ink-strong);
     text-wrap: balance;
     margin: 0;
@@ -110,11 +109,10 @@
 
 @layer components {
   /* ---- panel ------------------------------------------------------------
-     White on the light page, one hairline edge and a soft, offset shadow. */
+     A lighter surface on the page. No drawn edge: tone and space separate it. */
   .mf-panel {
     position: relative;
     background: var(--mf-ground-2);
-    border: 1px solid var(--mf-rule);
     border-radius: var(--mf-r-md);
     box-shadow: var(--mf-shadow-xs);
   }
@@ -123,10 +121,8 @@
      Never placed above a heading. -------------------------------------------- */
   .mf-stamp {
     font-family: var(--mf-font-ui);
-    font-size: var(--mf-t-2xs);
+    font-size: var(--mf-t-xs);
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--mf-ink-3);
   }
 }
@@ -217,16 +213,12 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--mf-2) var(--mf-5);
-    padding: var(--mf-3) 0 0;
-    margin-top: var(--mf-2);
-    border-top: 1px solid var(--mf-rule);
+    padding: var(--mf-4) 0 0;
   }
 
   .mf-drum__stamp {
     font-family: var(--mf-font-ui);
-    font-size: var(--mf-t-2xs);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: var(--mf-t-xs);
     color: var(--mf-ink-3);
   }
 
@@ -319,8 +311,7 @@
     height: 100dvh;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
-    background: var(--mf-ground-2);
-    border-right: 1px solid var(--mf-rule);
+    background: var(--mf-ground);
     overflow: hidden;
   }
 
@@ -337,7 +328,6 @@
     font-family: var(--mf-font-display);
     font-size: var(--mf-t-md);
     font-weight: 600;
-    letter-spacing: -0.005em;
   }
 
   .mf-rail__banks {
@@ -372,20 +362,20 @@
     /* Colour only: the item never moves, grows or bounces on hover. */
     transition: color var(--mf-dur-1) linear, background-color var(--mf-dur-1) linear;
   }
-  .mf-chan:hover { color: var(--mf-ink); background: var(--mf-ground-3); }
+  .mf-chan:hover { color: var(--mf-ink); background: var(--mf-ground-2); }
   .mf-chan svg { flex: none; color: var(--mf-ink-3); transition: color var(--mf-dur-1) linear; }
   .mf-chan:hover svg { color: var(--mf-ink-2); }
 
   .mf-chan.is-live {
     color: var(--mf-ink-strong);
     font-weight: 500;
-    background: var(--mf-ground-3);
+    background: var(--mf-ground-2);
+    box-shadow: var(--mf-shadow-xs);
   }
   .mf-chan.is-live svg { color: var(--mf-accent); }
 
   .mf-rail__foot {
     padding: var(--mf-3) var(--mf-4) var(--mf-4);
-    border-top: 1px solid var(--mf-rule);
   }
 
   /* ── top bar ───────────────────────────────────────────────────────────── */
@@ -400,15 +390,13 @@
     gap: var(--mf-6);
     height: var(--mf-header-h);
     padding: 0 var(--mf-6);
-    background: var(--mf-ground-2);
-    border-bottom: 1px solid var(--mf-rule);
+    background: var(--mf-ground);
   }
 
   .mf-topbar__domain {
     font-family: var(--mf-font-display);
     font-size: var(--mf-t-md);
     font-weight: 600;
-    letter-spacing: -0.01em;
     color: var(--mf-ink);
     text-decoration: none;
   }
@@ -459,14 +447,15 @@
     font-size: var(--mf-t-sm);
     color: var(--mf-ink-2);
     background: var(--mf-ground-2);
-    border: 1px solid var(--mf-rule-strong);
+    border: 0;
     border-radius: var(--mf-r-sm);
     box-shadow: var(--mf-shadow-xs);
     cursor: pointer;
     flex: none;
-    transition: color var(--mf-dur-1) linear, background-color var(--mf-dur-1) linear;
+    transition: color var(--mf-dur-1) ease, transform var(--mf-dur-1) var(--mf-ease-out);
   }
-  .mf-topbar__channels:hover { color: var(--mf-ink); background: var(--mf-ground-3); }
+  .mf-topbar__channels:hover { color: var(--mf-ink); }
+  .mf-topbar__channels:active { transform: scale(0.97); }
   .mf-topbar__channels svg { color: var(--mf-ink-3); transition: transform var(--mf-dur-2) var(--mf-ease-snap); }
 
   @media (max-width: 1080px) {
@@ -476,6 +465,7 @@
       inset: 0 auto 0 0;
       width: var(--mf-rail);
       z-index: 60;
+      background: var(--mf-ground-2);
       transform: translateX(-100%);
       transition: transform var(--mf-dur-2) var(--mf-ease-snap);
       box-shadow: var(--mf-shadow-lg);
@@ -535,23 +525,17 @@
   .mf-panel__actions { margin-left: auto; display: flex; gap: var(--mf-2); flex: none; }
 
   /* ── readout strip ──────────────────────────────────────────────────────
-     One continuous strip divided by ruling. Explicitly not a card grid: every
-     channel's label, figure and footnote sit on a shared baseline because each
-     row of the strip has a reserved height, so a long label can never shove a
-     neighbour's figure out of line. */
+     A row of figures with space between them, no drawn edges. Each channel's
+     label, figure and footnote sit on a shared baseline because each row of
+     the grid has a reserved height. When a value changes, the figure counts
+     to it (Figure in ui.tsx), so the eye sees which way it moved. */
   .mf-readout {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
-    border-top: 1px solid var(--mf-rule);
-    border-bottom: 1px solid var(--mf-rule);
+    gap: var(--mf-1);
   }
   .mf-readout__chan {
     display: grid;
-    /* The footnote track has a floor, not a fixed height. Pinning it at 18px
-       reserved the space that keeps figures on one baseline across channels,
-       but a note that wrapped to three lines then overflowed a centred flex row
-       BOTH ways and printed itself on top of the value above it. The floor
-       keeps the alignment; the ceiling is whatever the note needs. */
     grid-template-rows: 18px auto minmax(18px, auto);
     align-content: start;
     gap: var(--mf-2);
@@ -559,16 +543,19 @@
     text-align: left;
     background: none;
     border: 0;
-    border-left: 1px solid var(--mf-rule);
+    border-radius: var(--mf-r-sm);
     font: inherit;
     color: inherit;
+    transition: background-color var(--mf-dur-1) ease;
   }
-  .mf-readout__chan:first-child { border-left: 0; }
   .mf-readout--dense .mf-readout__chan { padding: var(--mf-3) var(--mf-4); }
 
   .mf-readout__chan.is-selectable { cursor: pointer; }
-  .mf-readout__chan.is-selectable:hover { background: var(--mf-ground-3); }
-  .mf-readout__chan.is-active { background: var(--mf-ground-3); box-shadow: inset 0 -2px 0 var(--mf-ink-strong); }
+  @media (hover: hover) and (pointer: fine) {
+    .mf-readout__chan.is-selectable:hover { background: var(--mf-ground-3); }
+  }
+  .mf-readout__chan.is-active { background: var(--mf-ground-3); }
+  .mf-readout__chan.is-active .mf-readout__label { color: var(--mf-ink-2); }
 
   .mf-readout__label {
     font-size: var(--mf-t-xs);
@@ -583,8 +570,7 @@
     font-size: var(--mf-t-2xl);
     font-weight: 600;
     line-height: 1;
-    letter-spacing: -0.03em;
-    color: var(--mf-ink);
+    color: var(--mf-ink-strong);
     font-variant-numeric: tabular-nums lining-nums;
   }
   .mf-readout__foot {
@@ -597,13 +583,16 @@
     line-height: 18px;
     min-width: 0;
   }
-  .mf-readout__delta { font-size: var(--mf-t-xs); display: inline-flex; gap: 3px; align-items: baseline; }
+  .mf-readout__delta { font-size: var(--mf-t-xs); display: inline-flex; gap: 4px; align-items: center; }
+  .mf-readout__mark { flex: none; }
   .mf-readout__delta[data-tone="good"] { color: var(--mf-success); }
   .mf-readout__delta[data-tone="warn"] { color: var(--mf-danger); }
   .mf-readout__delta[data-tone="flat"] { color: var(--mf-ink-3); }
   .mf-readout__note { font-size: var(--mf-t-xs); color: var(--mf-ink-3); min-width: 0; }
 
-  /* ── instrument keys ───────────────────────────────────────────────────── */
+  /* ── buttons ─────────────────────────────────────────────────────────────
+     Filled, never outlined. A press scales the button down a little, so the
+     interface answers the moment it is touched. */
   .mf-btn {
     display: inline-flex;
     align-items: center;
@@ -615,53 +604,76 @@
     line-height: 1.2;
     font-weight: 500;
     color: var(--mf-ink);
-    background: var(--mf-ground-2);
-    border: 1px solid var(--mf-rule-strong);
+    background: var(--mf-ground-3);
+    border: 0;
     border-radius: var(--mf-r-sm);
-    box-shadow: var(--mf-shadow-xs);
     cursor: pointer;
-    transition: background-color var(--mf-dur-1) linear, color var(--mf-dur-1) linear,
-      border-color var(--mf-dur-1) linear;
+    transition: background-color var(--mf-dur-1) ease, color var(--mf-dur-1) ease,
+      transform var(--mf-dur-1) var(--mf-ease-out);
   }
-  .mf-btn--sm { padding: 4px var(--mf-3); font-size: var(--mf-t-xs); }
-  .mf-btn:hover { background: var(--mf-ground-3); }
-  .mf-btn:active { box-shadow: var(--mf-inset); }
+  .mf-btn--sm { padding: 5px var(--mf-3); font-size: var(--mf-t-xs); }
+  .mf-btn:hover { background: var(--mf-rule); }
+  .mf-btn:active:not([disabled]) { transform: scale(0.97); }
   .mf-btn[disabled] { opacity: 0.42; cursor: not-allowed; }
   .mf-btn__icon { display: inline-flex; color: var(--mf-ink-3); }
   .mf-btn:hover .mf-btn__icon { color: var(--mf-ink-2); }
 
   .mf-btn--primary {
     background: var(--mf-ink-strong);
-    border-color: var(--mf-ink-strong);
-    color: #ffffff;
-    box-shadow: var(--mf-shadow-xs);
+    color: var(--mf-on-ink);
   }
-  .mf-btn--primary:hover { background: #27272a; border-color: #27272a; }
-  .mf-btn--primary .mf-btn__icon { color: currentColor; }
+  .mf-btn--primary:hover { background: var(--mf-ink-hover); }
+  .mf-btn--primary .mf-btn__icon,
+  .mf-btn--primary:hover .mf-btn__icon { color: currentColor; }
 
   .mf-btn--quiet {
     background: none;
-    border-color: transparent;
-    box-shadow: none;
     color: var(--mf-ink-2);
     padding-left: var(--mf-2);
     padding-right: var(--mf-2);
   }
-  .mf-btn--quiet:hover { background: var(--mf-ground-3); color: var(--mf-ink); border-color: transparent; }
+  .mf-btn--quiet:hover { background: var(--mf-ground-3); color: var(--mf-ink); }
 
-  .mf-btn--danger { color: var(--mf-danger); border-color: var(--mf-danger-wash); }
-  .mf-btn--danger:hover { background: var(--mf-danger-wash); border-color: var(--mf-danger); }
+  .mf-btn--danger { color: var(--mf-danger); background: var(--mf-danger-wash); }
+  .mf-btn--danger:hover { background: var(--mf-danger-wash); color: var(--mf-danger-deep); }
 
-  /* ── audience switch: the product's key control ───────────────────────── */
-  .mf-audience {
+  /* ── segmented controls: the audience switch and the date range ─────────
+     A track in the inset tone; the chosen option is a raised segment that
+     slides to the new choice (Segmented in ui.tsx moves it), so the eye
+     follows what changed. */
+  .mf-seg {
+    position: relative;
     display: inline-flex;
     background: var(--mf-ground-3);
-    border: 1px solid var(--mf-rule);
     border-radius: var(--mf-r-sm);
     padding: 2px;
     gap: 2px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    isolation: isolate;
   }
-  .mf-audience__key {
+  .mf-seg::-webkit-scrollbar { display: none; }
+  .mf-seg__thumb {
+    position: absolute;
+    z-index: -1;
+    top: 2px;
+    bottom: 2px;
+    left: 0;
+    width: var(--w, 0px);
+    transform: translateX(var(--x, 0px));
+    background: var(--mf-ground-2);
+    border-radius: 4px;
+    box-shadow: var(--mf-shadow-xs);
+    pointer-events: none;
+  }
+  .mf-seg__thumb[data-ready="false"] { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mf-seg__thumb[data-ready="true"] {
+      transition: transform var(--mf-dur-2) var(--mf-ease-out), width var(--mf-dur-2) var(--mf-ease-out);
+    }
+  }
+  .mf-seg__opt {
     display: inline-flex;
     align-items: center;
     gap: var(--mf-2);
@@ -673,10 +685,13 @@
     border: 0;
     border-radius: 4px;
     cursor: pointer;
-    transition: color var(--mf-dur-1) linear, background-color var(--mf-dur-1) linear;
+    white-space: nowrap;
+    transition: color var(--mf-dur-1) ease;
   }
-  .mf-audience__key:hover { color: var(--mf-ink); }
-  .mf-audience__key[aria-pressed="true"] { background: var(--mf-ground-2); color: var(--mf-ink-strong); box-shadow: var(--mf-shadow-xs); }
+  .mf-seg__opt:hover { color: var(--mf-ink); }
+  .mf-seg__opt[aria-pressed="true"] { color: var(--mf-ink-strong); font-weight: 500; }
+
+  .mf-caliper { display: inline-flex; align-items: center; max-width: 100%; }
 
   .mf-audience__pen {
     display: inline-block;
@@ -698,47 +713,13 @@
     border-bottom: 2px solid var(--mf-people);
   }
 
-  /* ── the caliper ───────────────────────────────────────────────────────── */
-  .mf-caliper {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--mf-2);
-    color: var(--mf-ink-3);
-  }
-  .mf-caliper__jaws {
-    display: inline-flex;
-    border: 1px solid var(--mf-rule);
-    border-radius: var(--mf-r-sm);
-    overflow: hidden;
-    /* On a narrow bench the jaws scroll rather than run off the sheet: an
-       interval you cannot reach is worse than one you have to slide to. */
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .mf-caliper__jaws::-webkit-scrollbar { display: none; }
-  .mf-caliper__stop {
-    padding: 5px var(--mf-3);
-    font: inherit;
-    font-size: var(--mf-t-xs);
-    color: var(--mf-ink-2);
-    background: var(--mf-ground-2);
-    border: 0;
-    border-left: 1px solid var(--mf-rule);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: color var(--mf-dur-1) linear, background-color var(--mf-dur-1) linear;
-  }
-  .mf-caliper__stop:first-child { border-left: 0; }
-  .mf-caliper__stop:hover { color: var(--mf-ink); background: var(--mf-ground-3); }
-  .mf-caliper__stop[aria-pressed="true"] { background: var(--mf-ink-strong); color: #ffffff; }
-
-  /* ── tabulation sheet ──────────────────────────────────────────────────── */
-  /* Positioned so it is the containing block of any absolutely placed child
-     (a screen-reader label in a header cell): without it, that child escapes
-     the scroll clip and widens the whole page on a phone. */
+  /* ── table ───────────────────────────────────────────────────────────────
+     No rules between rows: rows are spaced, and a hovered row takes the inset
+     tone. Positioned so it is the containing block of any absolutely placed
+     child (a screen-reader label in a header cell): without it, that child
+     escapes the scroll clip and widens the whole page on a phone. */
   .mf-sheet-wrap { position: relative; width: 100%; overflow-x: auto; }
-  .mf-sheet { width: 100%; border-collapse: collapse; font-size: var(--mf-t-sm); }
+  .mf-sheet { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--mf-t-sm); }
 
   .mf-sheet th {
     text-align: left;
@@ -746,39 +727,38 @@
     font-weight: 500;
     font-size: var(--mf-t-xs);
     color: var(--mf-ink-3);
-    padding: var(--mf-2) var(--mf-4);
-    border-bottom: 1px solid var(--mf-rule-strong);
+    padding: var(--mf-2) var(--mf-4) var(--mf-3);
     white-space: nowrap;
   }
   .mf-sheet th.is-num, .mf-sheet td.is-num { text-align: right; }
 
   .mf-sheet td {
     position: relative;
-    padding: var(--mf-3) var(--mf-4);
-    border-bottom: 1px solid var(--mf-rule);
+    padding: 9px var(--mf-4);
     color: var(--mf-ink-2);
     vertical-align: middle;
   }
   .mf-sheet td:first-child { color: var(--mf-ink); }
-  .mf-sheet tbody tr:last-child td { border-bottom: 0; }
   .mf-sheet tbody tr.is-clickable { cursor: pointer; }
   .mf-sheet tbody tr.is-clickable:hover td { background: var(--mf-ground-3); }
+  .mf-sheet tbody tr.is-clickable:hover td:first-child { border-radius: var(--mf-r-sm) 0 0 var(--mf-r-sm); }
+  .mf-sheet tbody tr.is-clickable:hover td:last-child { border-radius: 0 var(--mf-r-sm) var(--mf-r-sm) 0; }
 
   /* A row's share as a light bar behind the label, not a separate progress
      bar beside the row. People blue by default; a screen that lists AI
-     crawlers sets the AI fill on its own scope. */
+     crawlers sets the AI fill on its own scope. It grows from the left when it
+     first appears and runs on or back when the share changes. */
   .mf-sheet__ink {
     position: absolute;
-    inset: 1px auto 1px 0;
+    inset: 3px auto 3px 0;
     background: var(--mf-people-fill);
     pointer-events: none;
-    border-radius: 0 1px 1px 0;
+    border-radius: 4px;
+    transform-origin: left center;
   }
-  /* The share bar grows from the left, once, and when the share changes it
-     runs on or back from where it stood. A width change, never a scale. */
   @media (prefers-reduced-motion: no-preference) {
     .mf-sheet__ink {
-      animation: mf-pen-write var(--mf-dur-3) var(--mf-ease-out) both;
+      animation: mf-pen-write var(--mf-dur-4) var(--mf-ease-out) both;
       transition: width var(--mf-dur-3) var(--mf-ease-out);
     }
   }
@@ -787,12 +767,26 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
-  .mf-sheet--waiting td { border-bottom-color: var(--mf-rule); }
+  /* Placeholder shapes while data loads. They breathe slowly so a wait reads
+     as a wait, and the content that replaces them fades in over them. */
   .mf-wait {
     display: block;
     height: 9px;
     background: var(--mf-ground-3);
-    border-radius: 1px;
+    border-radius: 4px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mf-wait { animation: mf-wait 1.6s ease-in-out infinite; }
+  }
+  @keyframes mf-wait {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+  /* Content that replaces a placeholder arrives with a short crossfade. */
+  .mf-arrive { animation: mf-arrive var(--mf-dur-2) var(--mf-ease-out) both; }
+  @keyframes mf-arrive {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   /* ── states ────────────────────────────────────────────────────────────── */
@@ -854,7 +848,6 @@
     font-size: var(--mf-t-sm);
     padding: 7px var(--mf-3);
     background: var(--mf-well-2);
-    border: 1px solid var(--mf-rule);
     border-radius: var(--mf-r-sm);
     color: var(--mf-ink);
     overflow-x: auto;
@@ -868,7 +861,8 @@
     font-size: var(--mf-t-xs);
     color: var(--mf-ink-3);
   }
-  /* A small live dot. It pulses softly only when motion is allowed. */
+  /* A small live dot. It rings once each time new data arrives, so the
+     ring means "something just came in", not decoration. */
   .mf-pulse__dot {
     position: relative;
     flex: none;
@@ -877,15 +871,21 @@
     border-radius: 50%;
     background: var(--mf-success);
   }
+  .mf-pulse__dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--mf-success);
+    opacity: 0;
+  }
   @media (prefers-reduced-motion: no-preference) {
-    .mf-pulse__dot::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      background: var(--mf-success);
-      animation: mf-pulse-ring 2s var(--mf-ease-out) infinite;
-    }
+    .mf-pulse__dot[data-tick="a"]::after { animation: mf-pulse-ring 900ms var(--mf-ease-out); }
+    .mf-pulse__dot[data-tick="b"]::after { animation: mf-pulse-ring-b 900ms var(--mf-ease-out); }
+  }
+  @keyframes mf-pulse-ring-b {
+    from { transform: scale(1); opacity: 0.45; }
+    to   { transform: scale(2.6); opacity: 0; }
   }
   @keyframes mf-pulse-ring {
     from { transform: scale(1); opacity: 0.45; }
@@ -914,18 +914,13 @@
 
   .mf-demo-notice {
     font-family: var(--mf-font-ui);
-    font-size: var(--mf-t-2xs);
+    font-size: var(--mf-t-xs);
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--mf-ink-3);
   }
 
   @media (max-width: 700px) {
     .mf-readout { grid-template-columns: repeat(2, 1fr); }
-    .mf-readout__chan:nth-child(-n + 2) { border-top: 0; }
-    .mf-readout__chan:nth-child(2n + 1) { border-left: 0; }
-    .mf-readout__chan:nth-child(n + 3) { border-top: 1px solid var(--mf-rule); }
     .mf-readout__value { font-size: var(--mf-t-xl); }
     .mf-panel__head { flex-direction: column; padding: var(--mf-4); }
     .mf-panel__actions { margin-left: 0; flex-wrap: wrap; }
@@ -938,6 +933,5 @@
   .mf-drum__gain-note {
     font-size: var(--mf-t-2xs);
     color: var(--mf-ink-3);
-    letter-spacing: 0.03em;
   }
 }

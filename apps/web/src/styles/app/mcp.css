@@ -56,13 +56,9 @@
 }
 .mf-mcp-tag {
   flex: none;
-  padding: 0 var(--mf-2);
   font-size: var(--mf-t-xs);
   line-height: 1.6;
-  color: var(--mf-ink-2);
-  background: var(--mf-ground-3);
-  border: 1px solid var(--mf-rule);
-  border-radius: 999px;
+  color: var(--mf-ink-3);
 }
 
 .mf-mcp-status {

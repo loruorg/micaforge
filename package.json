@@ -3,7 +3,7 @@
   "description": "Micaforge — open-source, cookieless analytics that treats machine readers as a first-class audience",
   "license": "AGPL-3.0-only",
   "private": true,
-  "packageManager": "pnpm@11.20.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "turbo run dev --filter=@micaforge/web",
     "build": "turbo run build",
@@ -21,9 +21,9 @@
     "stack:down": "docker compose down"
   },
   "devDependencies": {
-    "turbo": "^2.5.0"
+    "turbo": "^2.11.14"
   },
   "engines": {
-    "node": ">=22"
+    "node": "^22.23.4 || ^24.15.0 || >=26"
   }
 }

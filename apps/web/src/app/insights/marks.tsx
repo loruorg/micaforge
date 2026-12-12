@@ -140,7 +140,7 @@ export const isAiMetric = (metric: string): boolean =>
  * an hour to nothing.
  */
 export function figure(metric: string, v: number | null | undefined): string {
-  if (v == null || !Number.isFinite(v)) return "—";
+  if (v == null || !Number.isFinite(v)) return "–";
   if (metric === "bounce_rate") return pct(asFraction(v));
   if (Number.isInteger(v) || Math.abs(v) >= 100) return num(v);
   return v.toFixed(1);
@@ -188,7 +188,7 @@ export function Change({
   const tone = flat ? "flat" : good ? "good" : "warn";
   return (
     <span className="mf-ins-change mf-data" data-tone={tone}>
-      <span aria-hidden="true">{flat ? "—" : up ? "▲" : "▼"}</span>
+      <span aria-hidden="true">{flat ? "–" : up ? "▲" : "▼"}</span>
       {changeText(changePct)}
       <span className="mf-sr">{flat ? ", no change" : up ? ", a rise" : ", a fall"}</span>
     </span>

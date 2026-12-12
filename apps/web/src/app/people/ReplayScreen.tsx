@@ -136,7 +136,7 @@ export function ReplayScreen() {
       head: "On disk",
       numeric: true,
       width: "10ch",
-      render: (r) => <span className="mf-data">{r.bytes != null ? fmtBytes(r.bytes) : "—"}</span>,
+      render: (r) => <span className="mf-data">{r.bytes != null ? fmtBytes(r.bytes) : "–"}</span>,
     },
     {
       key: "hand",

@@ -195,7 +195,7 @@ export function OrgSettings() {
       key: "since",
       head: "Joined",
       width: "16%",
-      render: (m) => <span className="mf-data">{m.created_at ? ago(m.created_at) : "—"}</span>,
+      render: (m) => <span className="mf-data">{m.created_at ? ago(m.created_at) : "–"}</span>,
     },
     {
       key: "act",

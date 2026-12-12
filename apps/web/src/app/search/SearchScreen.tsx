@@ -276,7 +276,7 @@ function Queries({ env }: { env: Envelope }) {
           rows={data}
           columns={columns}
           loading={rows.isPending}
-          getKey={(r, i) => `${r.key}-${i}`}
+          getKey={(r) => String(r.key)}
           empty={
             <Empty
               title={q ? "No search term matches" : "No search terms in this range"}
@@ -298,7 +298,7 @@ function Pages({ env }: { env: Envelope }) {
     placeholderData: keepPreviousData,
   });
   const data = rows.data ?? [];
-  const ours = (n: number | null) => <span className="mf-data">{n == null ? "—" : num(n)}</span>;
+  const ours = (n: number | null) => <span className="mf-data">{n == null ? "–" : num(n)}</span>;
   const columns: Column<SearchPageRow>[] = [
     {
       key: "page",
@@ -327,7 +327,7 @@ function Pages({ env }: { env: Envelope }) {
           rows={data}
           columns={columns}
           loading={rows.isPending}
-          getKey={(r, i) => `${r.key}-${i}`}
+          getKey={(r) => String(r.key)}
           empty={<Empty title="No pages in this range" body="Google reported no page of the site for these days." />}
         />
       )}
@@ -366,7 +366,7 @@ function Split({ env, which }: { env: Envelope; which: "countries" | "devices" }
           rows={data}
           columns={columns}
           loading={rows.isPending}
-          getKey={(r, i) => `${r.key}-${i}`}
+          getKey={(r) => String(r.key)}
           empty={<Empty title="Nothing in this range" body="Google reported no search for these days." />}
         />
       )}

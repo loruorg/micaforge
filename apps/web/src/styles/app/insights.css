@@ -35,7 +35,6 @@
   align-items: center;
   gap: var(--mf-3) var(--mf-5);
   padding-bottom: var(--mf-4);
-  border-bottom: 1px solid var(--mf-rule);
   min-width: 0;
 }
 .mf-ins-bar__title {
@@ -136,21 +135,16 @@
 .mf-ins-change[data-tone="warn"] { color: var(--mf-danger); }
 .mf-ins-change[data-tone="flat"] { color: var(--mf-ink-3); }
 
-/* Text an AI model wrote, or a metric that counts AI: orange-ink text on white
-   with a light orange edge. The only orange on these screens. */
+/* The AI label: the word "AI" in orange ink, no box around it. The only
+   orange on these screens. */
 .mf-ins-ai {
   display: inline-flex;
   align-items: center;
-  padding: 0 5px;
   font-family: var(--mf-font-ui);
-  font-size: var(--mf-t-2xs);
+  font-size: var(--mf-t-xs);
   font-weight: 600;
   line-height: 16px;
-  letter-spacing: 0.02em;
   color: var(--mf-accent-ink);
-  background: var(--mf-ground-2);
-  border: 1px solid color-mix(in oklab, var(--mf-accent) 26%, var(--mf-ground-2));
-  border-radius: 4px;
   vertical-align: middle;
 }
 .mf-ins-titled { display: inline-flex; align-items: center; gap: var(--mf-2); }
@@ -213,7 +207,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--mf-rule);
 }
 .mf-ins-event {
   display: grid;
@@ -221,7 +214,6 @@
   align-items: baseline;
   gap: var(--mf-2) var(--mf-4);
   padding: var(--mf-3) 0;
-  border-bottom: 1px solid var(--mf-rule);
 }
 .mf-ins-event:last-child { border-bottom: 0; }
 .mf-ins-event__kind {

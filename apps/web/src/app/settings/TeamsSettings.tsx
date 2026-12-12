@@ -130,7 +130,7 @@ export function TeamsSettings() {
       head: "People",
       numeric: true,
       width: "14%",
-      render: (t) => <span className="mf-data">{t.member_count ?? "—"}</span>,
+      render: (t) => <span className="mf-data">{t.member_count ?? "–"}</span>,
     },
     {
       key: "act",

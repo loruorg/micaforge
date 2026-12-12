@@ -217,7 +217,7 @@ const sections = [
           <dt>The dashboard is genuinely simpler</dt>
           <dd>
             One page, no menus, no training. Simplicity is their product decision rather than a
-            gap in it. Micaforge is a denser instrument, and density costs something.
+            gap in it. Micaforge is a denser tool, and density costs something.
           </dd>
           <dt>Their bot filtering is better than ours at being a filter</dt>
           <dd>
@@ -296,12 +296,10 @@ const sections = [
                 rows.map((r) => (
                   <tr>
                     <th scope="row">{r.q}</th>
-                    {r.cells.map((c, k) => (
+                    {r.cells.map((c) => (
                       <td>
                         <span class="mf-cmp__mark" data-state={c.s}>
-                          {/* The tick is written, column by column, the first time
-                              the table is seen; the words beside it never move. */}
-                          <span class="mf-cmp__tick" data-pen-write={k}>
+                          <span class="mf-cmp__tick">
                             {c.s === "yes" && <IconCheck size={14} />}
                             {c.s === "partial" && <IconPartial size={14} />}
                             {c.s === "no" && <IconClose size={14} />}

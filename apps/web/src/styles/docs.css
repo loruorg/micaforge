@@ -28,7 +28,6 @@
   background: rgba(255, 255, 255, 0.86);
   -webkit-backdrop-filter: saturate(1.6) blur(12px);
           backdrop-filter: saturate(1.6) blur(12px);
-  border-bottom: 1px solid var(--mf-rule);
 }
 
 .doc-bar__inner {
@@ -47,16 +46,13 @@
   gap: var(--mf-3);
   color: var(--mf-ink);
   text-decoration: none;
-  transition: color var(--mf-dur-1) linear;
 }
 .doc-bar__brand svg { flex: none; }
 .doc-bar__wordmark {
   font-family: var(--mf-font-display);
   font-size: var(--mf-t-md);
   font-weight: 600;
-  letter-spacing: -0.005em;
 }
-.doc-bar__brand:hover { color: var(--mf-accent); }
 
 .doc-bar__nav {
   display: flex;
@@ -98,33 +94,6 @@
   transition: color var(--mf-dur-1) linear, background-color var(--mf-dur-1) linear;
 }
 .doc-bar__out:hover { color: var(--mf-ink-strong); background: var(--mf-ground-3); }
-
-/* Reading progress along the bar's lower edge. A position readout only: it
-   carries no content, and where scroll-linked animation is not supported it
-   rests at zero. */
-.doc-bar__pen {
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  height: 2px;
-  width: 100%;
-  background: var(--mf-accent);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-  pointer-events: none;
-}
-
-@supports (animation-timeline: scroll()) {
-  .doc-bar__pen {
-    animation: doc-pen-advance linear both;
-    animation-timeline: scroll(root block);
-  }
-}
-
-@keyframes doc-pen-advance {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
 
 /* ── the body grid ───────────────────────────────────────────────────────── */
 
@@ -178,7 +147,6 @@
   font-size: var(--mf-t-sm);
   color: var(--mf-ink);
   background: var(--mf-ground-2);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
   cursor: pointer;
   list-style: none;
@@ -188,16 +156,14 @@
 
 .doc-bank + .doc-bank { margin-top: var(--mf-6); }
 
-/* A genuine grouping label for a bank of channels, the same treatment the
-   instrument's own channel banks carry. It is used here and nowhere else. */
+/* The section a group of pages belongs to: the same label the app's own
+   navigation groups carry. */
 .doc-bank__label {
-  font-family: var(--mf-font-data);
-  font-size: var(--mf-t-2xs);
+  font-family: var(--mf-font-ui);
+  font-size: var(--mf-t-xs);
   font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--mf-ink-3);
-  margin: 0 0 var(--mf-2);
+  margin: 0 0 var(--mf-1);
   padding-left: var(--mf-3);
 }
 
@@ -216,29 +182,20 @@
 }
 .doc-bank__link:hover { color: var(--mf-ink); background: var(--mf-ground-2); }
 
-/* The page currently under the pen. */
+/* The page being read: raised onto the panel tone, as in the app's own
+   navigation. */
 .doc-bank__link[aria-current="page"] {
-  color: var(--mf-ink);
-  background: var(--mf-ground-3);
-}
-.doc-bank__link[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  left: -5px;
-  top: 50%;
-  width: 3px;
-  height: 15px;
-  transform: translateY(-50%);
-  background: var(--mf-accent);
-  border-radius: 1px;
+  color: var(--mf-ink-strong);
+  font-weight: 500;
+  background: var(--mf-ground-2);
+  box-shadow: var(--mf-shadow-xs);
 }
 
 /* ── the sheet ───────────────────────────────────────────────────────────── */
 
 .doc-sheet {
   min-width: 0;
-  /* A short page still reads as a sheet on the bench rather than a scrap of
-     paper with a foot of bare ground under it. */
+  /* A short page still fills the window rather than ending in a strip. */
   min-height: calc(100dvh - var(--mf-header-h) - var(--mf-24));
   padding: var(--mf-10) var(--mf-10) var(--mf-8);
   padding-left: var(--doc-gutter);
@@ -250,7 +207,6 @@
   font-size: var(--mf-t-2xl);
   font-weight: 600;
   line-height: 1.04;
-  letter-spacing: -0.02em;
   color: var(--mf-ink);
   margin: 0;
 }
@@ -265,9 +221,8 @@
 
 .doc-sheet__stamp {
   margin-top: var(--mf-4);
-  font-family: var(--mf-font-data);
-  font-size: var(--mf-t-2xs);
-  letter-spacing: 0.04em;
+  font-size: var(--mf-t-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--mf-ink-3);
 }
 
@@ -318,13 +273,14 @@
 .doc-prose strong { color: var(--mf-ink); font-weight: 600; }
 
 .doc-prose a {
-  color: var(--mf-accent);
-  text-decoration: none;
-  border-bottom: 1px solid var(--mf-rule-strong);
-  padding-bottom: 1px;
-  transition: color var(--mf-dur-1) linear, border-color var(--mf-dur-1) linear;
+  color: var(--mf-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--mf-rule-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color var(--mf-dur-1) linear, text-decoration-color var(--mf-dur-1) linear;
 }
-.doc-prose a:hover { color: var(--mf-accent-hi); border-color: var(--mf-accent); }
+.doc-prose a:hover { color: var(--mf-ink-strong); text-decoration-color: var(--mf-ink-3); }
 
 .doc-prose ul,
 .doc-prose ol { margin-left: 0; padding-left: var(--mf-5); }
@@ -338,9 +294,10 @@
   content: "";
   position: absolute;
   left: 0;
-  top: 0.62em;
-  width: 4px;
-  height: 4px;
+  top: 0.6em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
   background: var(--mf-ink-3);
 }
 
@@ -362,44 +319,35 @@
 }
 
 .doc-prose a code { color: inherit; }
+/* In a table a code value wraps only when it must, never mid-word to save a
+   column a few pixels. */
+.doc-prose td code { overflow-wrap: break-word; }
 
-/* An operator's note in the margin of the record, brought inline. The short
-   rounded leader is the mark a chart annotation is drawn with. */
+/* A note set apart from the text: a quiet inset tone, no rule beside it. */
 .doc-prose blockquote,
 .doc-prose .doc-annot {
   margin-top: var(--mf-6);
-  padding-top: var(--mf-4);
+  padding: var(--mf-4) var(--mf-5);
   font-size: var(--mf-t-sm);
   line-height: 1.62;
   color: var(--mf-ink-2);
+  background: var(--mf-well-2);
   border: 0;
-}
-
-.doc-prose blockquote { position: relative; }
-.doc-prose blockquote::before,
-.doc-prose .doc-annot::before {
-  content: "";
-  display: block;
-  width: 34px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--mf-ink-3);
-  margin-bottom: var(--mf-3);
+  border-radius: var(--mf-r-md);
 }
 
 .doc-prose .doc-annot { display: block; }
-.doc-prose .doc-annot > * + * { margin-top: var(--mf-3); }
+.doc-prose :is(blockquote, .doc-annot) > * + * { margin-top: var(--mf-3); }
 
-/* Not built yet. The words carry it; the colour only agrees with them. */
-.doc-prose .doc-annot[data-tone="gap"]::before { background: var(--mf-danger); }
+/* Not built yet. The words carry it; the tone only agrees with them. */
+.doc-prose .doc-annot[data-tone="gap"] { background: var(--mf-danger-wash); }
 .doc-prose .doc-annot[data-tone="gap"] strong { color: var(--mf-danger); }
 
-.doc-prose .doc-annot[data-tone="keep"]::before { background: var(--mf-success); }
+.doc-prose .doc-annot[data-tone="keep"] { background: var(--mf-success-wash); }
 
 .doc-prose hr {
   margin-top: var(--mf-10);
   border: 0;
-  border-top: 1px solid var(--mf-rule);
 }
 
 .doc-prose img { max-width: 100%; height: auto; }
@@ -419,27 +367,22 @@
   font-size: var(--mf-t-xs);
   color: var(--mf-ink-3);
   padding: var(--mf-2) var(--mf-4) var(--mf-2) 0;
-  border-bottom: 1px solid var(--mf-rule-strong);
   white-space: nowrap;
 }
 .doc-prose tbody td {
   padding: var(--mf-3) var(--mf-4) var(--mf-3) 0;
-  border-bottom: 1px solid var(--mf-rule);
   color: var(--mf-ink-2);
   vertical-align: top;
   font-family: var(--mf-font-ui);
 }
-.doc-prose tbody tr:last-child td { border-bottom: 0; }
 .doc-prose tbody td:first-child { color: var(--mf-ink); white-space: nowrap; }
 
 /* ── code samples ────────────────────────────────────────────────────────── */
 
 .mf-code {
   margin: var(--mf-6) 0 0;
-  background: var(--mf-well);
-  border: 1px solid var(--mf-rule);
+  background: var(--mf-well-2);
   border-radius: var(--mf-r-md);
-  box-shadow: var(--mf-inset);
   overflow: hidden;
 }
 
@@ -448,15 +391,13 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--mf-4);
-  padding: var(--mf-2) var(--mf-2) var(--mf-2) var(--mf-4);
-  border-bottom: 1px solid var(--mf-rule);
+  padding: var(--mf-2) var(--mf-2) 0 var(--mf-4);
 }
 
 /* The sample's own language, in the face the sample is set in. */
 .mf-code__lang {
   font-family: var(--mf-font-data);
-  font-size: var(--mf-t-2xs);
-  letter-spacing: 0.04em;
+  font-size: var(--mf-t-xs);
   color: var(--mf-ink-3);
 }
 
@@ -467,16 +408,17 @@
   padding: 4px var(--mf-3);
   font: inherit;
   font-size: var(--mf-t-xs);
-  color: var(--mf-ink-3);
+  color: var(--mf-ink-2);
   background: none;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--mf-r-sm);
   cursor: pointer;
-  /* Colour and fill only. The key does not rise off the panel. */
+  /* Hover changes the fill; a press scales the key down a little. */
   transition: color var(--mf-dur-1) linear, background-color var(--mf-dur-1) linear,
-    border-color var(--mf-dur-1) linear;
+    transform var(--mf-dur-1) var(--mf-ease-out);
 }
-.mf-code__copy:hover { color: var(--mf-ink); background: var(--mf-ground-3); border-color: var(--mf-rule); }
+.mf-code__copy:hover { color: var(--mf-ink); background: var(--mf-ground-2); }
+.mf-code__copy:active { transform: scale(0.97); }
 .mf-code__copy[data-state="done"] { color: var(--mf-success); }
 .mf-code__copy[data-state="failed"] { color: var(--mf-danger); }
 
@@ -489,7 +431,7 @@
 
 .mf-code__pre {
   margin: 0;
-  padding: var(--mf-4);
+  padding: var(--mf-2) var(--mf-4) var(--mf-4);
   overflow-x: auto;
   font-family: var(--mf-font-data);
   font-size: var(--mf-t-sm);
@@ -512,51 +454,29 @@
 
 .doc-rail__title {
   font-size: var(--mf-t-xs);
+  font-weight: 500;
   color: var(--mf-ink-3);
-  margin: 0 0 var(--mf-3);
+  margin: 0 0 var(--mf-2);
 }
 
 .doc-rail__list { list-style: none; margin: 0; padding: 0; }
 
 .doc-rail__link {
-  display: flex;
-  align-items: baseline;
-  gap: var(--mf-3);
-  padding: 4px 0;
-  font-size: var(--mf-t-xs);
-  line-height: 1.45;
+  display: block;
+  padding: 5px 0;
+  font-size: var(--mf-t-sm);
+  line-height: 1.4;
   color: var(--mf-ink-3);
   text-decoration: none;
+  overflow-wrap: anywhere;
   transition: color var(--mf-dur-1) linear;
 }
 .doc-rail__link:hover { color: var(--mf-ink); }
+/* A subsection is indented under its section. */
+.doc-rail__item[data-depth="3"] .doc-rail__link { padding-left: var(--mf-3); }
 
-/* The depth scale. A graduation on a real instrument separates a major from a
-   minor by more than a couple of pixels, and at 16 against 8 these two read as
-   one length drawn twice. A section's tick is now three times its subsection's
-   and a step heavier in tone, so the depth is legible at a glance and from the
-   left edge of the mark, where the eye picks the scale up. Both ticks end on
-   the same line, so the titles stay aligned whatever the depth. */
-.doc-rail__tick {
-  flex: none;
-  width: 24px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--mf-rule-strong);
-  transform: translateY(-3px);
-  transition: background-color var(--mf-dur-1) linear;
-}
-.doc-rail__item[data-depth="3"] .doc-rail__tick {
-  width: 8px;
-  margin-left: 16px;
-  background: var(--mf-rule);
-}
-.doc-rail__link:hover .doc-rail__tick { background: var(--mf-ink-3); }
-
-.doc-rail__link[aria-current="true"] { color: var(--mf-ink); }
-.doc-rail__link[aria-current="true"] .doc-rail__tick { background: var(--mf-accent); }
-
-.doc-rail__text { overflow-wrap: anywhere; }
+/* The section being read. */
+.doc-rail__link[aria-current="true"] { color: var(--mf-ink-strong); }
 
 /* ── the sheet's foot: when it was checked, and what is next ─────────────── */
 
@@ -564,13 +484,11 @@
   max-width: var(--mf-measure);
   margin-top: var(--mf-12);
   padding-top: var(--mf-5);
-  border-top: 1px solid var(--mf-rule);
 }
 
 .doc-sheet__checked {
-  font-family: var(--mf-font-data);
-  font-size: var(--mf-t-2xs);
-  letter-spacing: 0.04em;
+  font-size: var(--mf-t-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--mf-ink-3);
 }
 
@@ -582,8 +500,7 @@
   gap: var(--mf-4);
 }
 
-.doc-prose a.doc-turn__link { color: inherit; border-bottom: 1px solid var(--mf-rule); padding-bottom: 0; }
-.doc-prose a.doc-turn__link:hover { border-color: var(--mf-rule-strong); }
+.doc-prose a.doc-turn__link { color: inherit; text-decoration: none; }
 
 .doc-turn__link {
   display: grid;
@@ -591,12 +508,11 @@
   gap: var(--mf-1);
   padding: var(--mf-4);
   text-decoration: none;
-  background: var(--mf-ground);
-  border: 1px solid var(--mf-rule);
-  border-radius: var(--mf-r-sm);
-  transition: border-color var(--mf-dur-1) linear, background-color var(--mf-dur-1) linear;
+  background: var(--mf-ground-3);
+  border-radius: var(--mf-r-md);
+  transition: background-color var(--mf-dur-1) linear;
 }
-.doc-turn__link:hover { background: var(--mf-ground-3); border-color: var(--mf-rule-strong); }
+.doc-turn__link:hover { background: var(--mf-rule); }
 .doc-turn__link--next { text-align: right; }
 .doc-turn__dir { font-size: var(--mf-t-xs); color: var(--mf-ink-3); line-height: 18px; }
 .doc-turn__title {
@@ -616,7 +532,6 @@
   font-size: var(--mf-t-3xl);
   font-weight: 600;
   line-height: 0.98;
-  letter-spacing: -0.024em;
   color: var(--mf-ink);
   margin: 0;
 }
@@ -644,16 +559,13 @@
   grid-template-columns: minmax(0, 264px) minmax(0, 1fr);
   gap: var(--mf-6) var(--mf-10);
   padding: var(--mf-8) 0;
-  border-top: 1px solid var(--mf-rule);
 }
-.doc-register__row:last-child { border-bottom: 1px solid var(--mf-rule); }
 
 .doc-register__name {
   font-family: var(--mf-font-display);
   font-size: var(--mf-t-xl);
   font-weight: 600;
   line-height: 1.1;
-  letter-spacing: -0.014em;
   color: var(--mf-ink);
   margin: 0;
 }
@@ -678,17 +590,21 @@
   display: block;
   padding: var(--mf-2) 0;
   font-size: var(--mf-t-base);
-  color: var(--mf-ink-2);
+  font-weight: 500;
+  color: var(--mf-ink);
   text-decoration: none;
-  border-bottom: 1px solid transparent;
-  transition: color var(--mf-dur-1) linear, border-color var(--mf-dur-1) linear;
+  transition: color var(--mf-dur-1) linear;
 }
-.doc-register__link:hover { color: var(--mf-ink); border-color: var(--mf-rule-strong); }
+.doc-register__link:hover { color: var(--mf-ink-strong); }
 .doc-register__link span {
   display: block;
+  margin-top: 2px;
   font-size: var(--mf-t-xs);
+  font-weight: 400;
   color: var(--mf-ink-3);
+  transition: color var(--mf-dur-1) linear;
 }
+.doc-register__link:hover span { color: var(--mf-ink-2); }
 
 /* ── the log, and the argument ───────────────────────────────────────────── */
 
@@ -699,9 +615,7 @@
   grid-template-columns: minmax(0, 152px) minmax(0, 1fr);
   gap: var(--mf-4) var(--mf-8);
   padding: var(--mf-8) 0;
-  border-top: 1px solid var(--mf-rule);
 }
-.doc-log__entry:last-child { border-bottom: 1px solid var(--mf-rule); }
 
 .doc-log__stamp { display: flex; flex-direction: column; gap: var(--mf-1); }
 .doc-log__version {
@@ -712,11 +626,10 @@
 }
 .doc-log__date {
   font-family: var(--mf-font-data);
-  font-size: var(--mf-t-2xs);
-  letter-spacing: 0.04em;
+  font-size: var(--mf-t-xs);
   color: var(--mf-ink-3);
 }
-.doc-log__state { font-size: var(--mf-t-xs); color: var(--mf-accent); }
+.doc-log__state { font-size: var(--mf-t-xs); color: var(--mf-ink-2); }
 
 .doc-log__body { min-width: 0; max-width: var(--mf-measure); }
 /* Inside a log entry the section ticks would sit in the stamp column, and the
@@ -733,28 +646,32 @@
   margin: 0 0 var(--mf-4);
 }
 
-.doc-posts { list-style: none; margin: var(--mf-10) 0 0; padding: 0; }
-
-.doc-posts__item { border-top: 1px solid var(--mf-rule); }
-.doc-posts__item:last-child { border-bottom: 1px solid var(--mf-rule); }
+/* Each entry lights by tone under the pointer; the tone reaches past the text
+   on both sides so it reads as a surface, not a highlight. */
+.doc-posts {
+  list-style: none;
+  margin: var(--mf-10) calc(-1 * var(--mf-5)) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mf-1);
+}
 
 .doc-posts__link {
   display: grid;
   grid-template-columns: minmax(0, 132px) minmax(0, 1fr);
   gap: var(--mf-3) var(--mf-8);
-  padding: var(--mf-7) 0;
-  padding-block: var(--mf-8);
+  padding: var(--mf-6) var(--mf-5);
   text-decoration: none;
+  border-radius: var(--mf-r-md);
   transition: background-color var(--mf-dur-1) linear;
 }
 .doc-posts__link:hover { background: var(--mf-ground-3); }
 
 .doc-posts__date {
   font-family: var(--mf-font-data);
-  font-size: var(--mf-t-2xs);
-  letter-spacing: 0.04em;
+  font-size: var(--mf-t-xs);
   color: var(--mf-ink-3);
-  line-height: 1.7;
+  line-height: 1.9;
 }
 .doc-posts__title {
   font-size: var(--mf-t-lg);
@@ -773,7 +690,6 @@
 /* ── the foot of the bench ───────────────────────────────────────────────── */
 
 .doc-foot {
-  border-top: 1px solid var(--mf-rule);
   background: var(--mf-ground);
 }
 
@@ -802,7 +718,7 @@
 }
 .doc-foot__link:hover { color: var(--mf-ink); }
 .doc-foot__link svg { color: var(--mf-ink-3); }
-.doc-foot__link:hover svg { color: var(--mf-accent); }
+.doc-foot__link:hover svg { color: var(--mf-ink-2); }
 
 /* ── narrower benches ────────────────────────────────────────────────────── */
 
@@ -846,7 +762,6 @@
   .doc-rail {
     padding: var(--mf-4) var(--mf-4) var(--mf-5);
     background: var(--mf-ground-2);
-    border: 1px solid var(--mf-rule);
     border-radius: var(--mf-r-md);
   }
 
@@ -876,12 +791,6 @@
   .mf-code__copy { padding: 5px var(--mf-2); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  /* The progress readout is motion tied to scrolling; a reader who asked for
-     less of it gets none, and loses nothing, because it carries no content. */
-  .doc-bar__pen { display: none; }
-}
-
 /* ── the task guides ─────────────────────────────────────────────────────── */
 
 .doc-register__name a { text-decoration: none; }
@@ -890,9 +799,11 @@
 /* The guide list is the post register without its date column. */
 .doc-posts__link--plain { grid-template-columns: minmax(0, 1fr); }
 
-/* The closing line of a guide sits below a hairline, apart from the related list. */
+/* The closing line of a guide stands apart from the related list on its own
+   tone. */
 .doc-prose .doc-guide-cta {
   margin-top: var(--mf-10);
-  padding-top: var(--mf-6);
-  border-top: 1px solid var(--mf-rule);
+  padding: var(--mf-4) var(--mf-5);
+  background: var(--mf-well-2);
+  border-radius: var(--mf-r-md);
 }

@@ -246,13 +246,13 @@ export function AdminScreen() {
       key: "parts",
       head: "Parts",
       numeric: true,
-      render: (r) => <span className="mf-data">{typeof r.parts === "number" ? num(r.parts) : "—"}</span>,
+      render: (r) => <span className="mf-data">{typeof r.parts === "number" ? num(r.parts) : "–"}</span>,
     },
     {
       key: "span",
       head: "Oldest row",
       numeric: true,
-      render: (r) => <span className="mf-data">{r.oldest ? ago(r.oldest) : "—"}</span>,
+      render: (r) => <span className="mf-data">{r.oldest ? ago(r.oldest) : "–"}</span>,
     },
   ];
 
@@ -293,14 +293,14 @@ export function AdminScreen() {
       head: "Organisations",
       numeric: true,
       width: "16%",
-      render: (u) => <span className="mf-data">{typeof u.organizations === "number" ? u.organizations : "—"}</span>,
+      render: (u) => <span className="mf-data">{typeof u.organizations === "number" ? u.organizations : "–"}</span>,
     },
     {
       key: "seen",
       head: "Last seen",
       numeric: true,
       width: "16%",
-      render: (u) => <span className="mf-data">{u.last_seen_at ? ago(u.last_seen_at) : "—"}</span>,
+      render: (u) => <span className="mf-data">{u.last_seen_at ? ago(u.last_seen_at) : "–"}</span>,
     },
     {
       key: "c",
@@ -335,7 +335,7 @@ export function AdminScreen() {
       head: "Events, 30 days",
       numeric: true,
       width: "18%",
-      render: (s) => <span className="mf-data">{typeof s.events_30d === "number" ? num(s.events_30d) : "—"}</span>,
+      render: (s) => <span className="mf-data">{typeof s.events_30d === "number" ? num(s.events_30d) : "–"}</span>,
     },
   ];
 
@@ -369,7 +369,7 @@ export function AdminScreen() {
                 {
                   key: "e",
                   label: "Events, 30 days",
-                  value: typeof o.events_30d === "number" ? compact(o.events_30d) : "—",
+                  value: typeof o.events_30d === "number" ? compact(o.events_30d) : "–",
                 },
               ]}
             />
@@ -413,7 +413,7 @@ export function AdminScreen() {
                   {
                     key: "o",
                     label: "Oldest waiting",
-                    value: j.oldest_pending_at ? ago(j.oldest_pending_at) : "—",
+                    value: j.oldest_pending_at ? ago(j.oldest_pending_at) : "–",
                   },
                 ]}
               />

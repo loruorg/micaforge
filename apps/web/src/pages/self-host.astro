@@ -125,7 +125,7 @@ cd micaforge
         <figure class="mf-fig">
           <div class="mf-arch">
             <div class="mf-arch__inner">
-              <svg viewBox="0 0 860 340" role="img" aria-labelledby="arch-title arch-desc">
+              <svg viewBox="0 28 860 284" role="img" aria-labelledby="arch-title arch-desc">
                 <title id="arch-title">The five containers and what talks to what</title>
                 <desc id="arch-desc">
                   Browsers and your web server's access log both reach Caddy, which passes
@@ -167,20 +167,18 @@ cd micaforge
                 <text class="mf-arch__name" x="771" y="214" text-anchor="middle">Valkey 9</text>
                 <text class="mf-arch__sub" x="771" y="232" text-anchor="middle">salts, limits, live count</text>
 
-                <!-- flows: people are written, machines are stepped and dashed.
-                     Three stages, written in order when the figure is first seen,
-                     so the path a hit takes is drawn the way it travels. -->
-                <g data-pen-write="0">
+                <!-- flows: people solid, machines dashed -->
+                <g>
                   <path class="mf-arch__flow" d="M176 75 H216 V128 H250" />
                   <path class="mf-arch__flow mf-arch__flow--machine" d="M176 209 H216 V154 H250" />
                   <path class="mf-arch__flow" d="M244 122 L250 128 L244 134" />
                   <path class="mf-arch__flow" d="M244 148 L250 154 L244 160" />
                 </g>
-                <g data-pen-write="4">
+                <g>
                   <path class="mf-arch__flow" d="M384 141 H440" />
                   <path class="mf-arch__flow" d="M434 135 L440 141 L434 147" />
                 </g>
-                <g data-pen-write="7">
+                <g>
                   <path class="mf-arch__flow" d="M628 141 H659 V65 H684" />
                   <path class="mf-arch__flow" d="M628 141 H684" />
                   <path class="mf-arch__flow" d="M628 141 H659 V217 H684" />

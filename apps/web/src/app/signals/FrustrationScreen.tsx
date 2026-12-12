@@ -90,7 +90,7 @@ function reason(err: unknown): string | undefined {
 
 /** Signals per hundred pageviews, or a dash when the page had none in range. */
 export function perHundred(signals: number, pageviews: number): string {
-  if (!pageviews) return "—";
+  if (!pageviews) return "–";
   const v = (signals / pageviews) * 100;
   return v >= 10 ? v.toFixed(0) : v.toFixed(1);
 }
@@ -312,7 +312,7 @@ export function FrustrationScreen() {
             <Sheet
               rows={data.elements}
               columns={elementColumns}
-              getKey={(row, i) => `${row.pathname}-${row.signal}-${row.selector}-${i}`}
+              getKey={(row) => `${row.pathname}-${row.signal}-${row.selector}`}
               loading={waiting}
               empty={
                 <Empty
@@ -331,7 +331,7 @@ export function FrustrationScreen() {
             <Sheet
               rows={data.forms}
               columns={formColumns}
-              getKey={(row, i) => `${row.pathname}-${row.form}-${i}`}
+              getKey={(row) => `${row.pathname}-${row.form}`}
               loading={waiting}
               empty={
                 <Empty

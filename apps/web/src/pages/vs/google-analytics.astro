@@ -66,7 +66,7 @@ const rows: { q: string; cells: [Cell, Cell] }[] = [
     q: "Fetches by AI crawlers",
     cells: [
       { s: "yes", w: "Counted, from your log", n: "Operator, purpose, verification, robots verdict, per fetch." },
-      { s: "no", w: "Structurally invisible", n: "GA4 is a JavaScript tag. A crawler does not run one, so no configuration of GA4 can see this. It is not a gap in the product; it is the wrong instrument for the measurement." },
+      { s: "no", w: "Structurally invisible", n: "GA4 is a JavaScript tag. A crawler does not run one, so no configuration of GA4 can see this. It is not a gap in the product; a tag is the wrong tool for this measurement." },
     ],
   },
   {
@@ -252,12 +252,10 @@ const sections = [
                 rows.map((r) => (
                   <tr>
                     <th scope="row">{r.q}</th>
-                    {r.cells.map((c, k) => (
+                    {r.cells.map((c) => (
                       <td>
                         <span class="mf-cmp__mark" data-state={c.s}>
-                          {/* The tick is written, column by column, the first time
-                              the table is seen; the words beside it never move. */}
-                          <span class="mf-cmp__tick" data-pen-write={k}>
+                          <span class="mf-cmp__tick">
                             {c.s === "yes" && <IconCheck size={14} />}
                             {c.s === "partial" && <IconPartial size={14} />}
                             {c.s === "no" && <IconClose size={14} />}

@@ -137,7 +137,7 @@ export function GoalEditor({
     },
   });
 
-  const submit = (e: React.FormEvent) => {
+  const submit = (e: React.SubmitEvent) => {
     e.preventDefault();
     setFormError(null);
 

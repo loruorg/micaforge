@@ -8,11 +8,11 @@
  * lib/home-motion.ts; without it, or with reduced motion, the preview is
  * complete and still.
  */
-import { CRAWLERS, LIVE, SOURCES, STATS, channelSeries, stackBands } from "../../lib/home-demo";
+import { CRAWLERS, LIVE, SOURCES, STATS, channelSeries, peopleAndAi } from "../../lib/home-demo";
 
 const W = 1000;
 const H = 220;
-const { bands, grid } = stackBands(channelSeries(), W, H);
+const { people, ai, grid } = peopleAndAi(channelSeries(), W, H);
 const nf = new Intl.NumberFormat("en-US");
 const compact = (n: number) =>
   n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n);
@@ -50,16 +50,10 @@ const dayLabels = ["Sep 8", "Sep 15", "Sep 22", "Sep 29", "Oct 6"];
 
   <div class="hp__chart">
     <div class="hp__chart-head">
-      <span class="hp__panel-title">Visitors by channel</span>
+      <span class="hp__panel-title">Visitors</span>
       <ul class="hp__legend">
-        {
-          bands.map((b) => (
-            <li data-key={b.key}>
-              <i aria-hidden="true" />
-              {b.label}
-            </li>
-          ))
-        }
+        <li data-key="people"><i aria-hidden="true"></i>All visitors</li>
+        <li data-key="ai"><i aria-hidden="true"></i>Sent by AI answers</li>
       </ul>
     </div>
     <div class="hp__plot">
@@ -67,14 +61,16 @@ const dayLabels = ["Sep 8", "Sep 15", "Sep 22", "Sep 29", "Oct 6"];
         {
           grid.map((g) => (
             <span style={`top:${((g.y / H) * 100).toFixed(2)}%`}>
-              <em>{g.label}</em>
+              <span class="hp__grid-label">{g.label}</span>
             </span>
           ))
         }
       </div>
       <svg class="hp__svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" data-draw>
-        {bands.map((b) => <path class="hp__area" data-key={b.key} d={b.area} />)}
-        {bands.map((b) => <path class="hp__line" data-key={b.key} d={b.line} />)}
+        <path class="hp__area" data-key="people" d={people.area} />
+        <path class="hp__area" data-key="ai" d={ai.area} />
+        <path class="hp__line" data-key="people" d={people.line} />
+        <path class="hp__line" data-key="ai" d={ai.line} />
       </svg>
       <div class="hp__days" aria-hidden="true">
         {dayLabels.map((d) => <span>{d}</span>)}
@@ -95,7 +91,7 @@ const dayLabels = ["Sep 8", "Sep 15", "Sep 22", "Sep 29", "Oct 6"];
               <span class="hp__row-fill" style={`--w:${((s.visitors / maxSource) * 100).toFixed(1)}%`} data-grow />
               <span class="hp__row-name">
                 {s.name}
-                {s.ai && <span class="hp__badge">AI</span>}
+                {s.ai && <span class="hp__ai">AI answer</span>}
               </span>
               <span class="hp__row-n">{nf.format(s.visitors)}</span>
             </li>

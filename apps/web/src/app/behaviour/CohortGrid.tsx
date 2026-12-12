@@ -124,7 +124,7 @@ export function CohortGrid({
                         data-bin="0"
                         title={`This cohort is not ${i} ${unit}${i === 1 ? "" : "s"} old yet.`}
                       >
-                        —<span className="mf-sr"> not yet measurable</span>
+                        –<span className="mf-sr"> not yet measurable</span>
                       </td>
                     );
                   }
@@ -155,7 +155,7 @@ export function CohortGrid({
                   const a = average[i];
                   return (
                     <td key={i} className="mfb-cell" data-bin={bin(a ?? null)}>
-                      {a == null ? "—" : pct(a, a < 0.1 ? 1 : 0)}
+                      {a == null ? "–" : pct(a, a < 0.1 ? 1 : 0)}
                     </td>
                   );
                 })}

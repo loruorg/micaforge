@@ -291,7 +291,7 @@ export function RankedList({
       <Sheet<Ranked>
         rows={rows}
         columns={columns}
-        getKey={(r, i) => `${r.value}-${i}`}
+        getKey={(r) => String(r.value)}
         empty={
           <p className="mf-gr-rank__none">
             <span className="mf-gr-rank__head">{title}</span>

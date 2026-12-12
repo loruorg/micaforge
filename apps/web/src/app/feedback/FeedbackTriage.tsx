@@ -456,7 +456,7 @@ export function FeedbackTriage() {
       head: "Site",
       width: "14%",
       render: (f) =>
-        f.site ? <span className="mf-data">{f.site.domain}</span> : <span className="mf-fb-quiet">—</span>,
+        f.site ? <span className="mf-data">{f.site.domain}</span> : <span className="mf-fb-quiet">–</span>,
     },
     {
       key: "at",

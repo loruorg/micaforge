@@ -631,7 +631,7 @@ function Activity({ siteId, linked }: { siteId: number; linked: boolean }) {
       key: "where",
       head: "Where",
       width: "16%",
-      render: (e) => <span className="mf-data">{e.environment ?? e.ref ?? "—"}</span>,
+      render: (e) => <span className="mf-data">{e.environment ?? e.ref ?? "–"}</span>,
     },
     {
       key: "chart",
@@ -718,7 +718,7 @@ function Deliveries({ siteId }: { siteId: number }) {
       width: "14%",
       render: (d) => <Status state={OUTCOME[d.outcome].state} label={OUTCOME[d.outcome].label} />,
     },
-    { key: "detail", head: "What happened", render: (d) => <span>{d.detail ?? "—"}</span> },
+    { key: "detail", head: "What happened", render: (d) => <span>{d.detail ?? "–"}</span> },
     {
       key: "when",
       head: "Received",

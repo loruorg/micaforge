@@ -209,7 +209,7 @@ function VitalStrip({
           {spec.name}
           {stat?.samples ? ` · ${num(stat.samples)} samples` : ""}
         </span>
-        <span className="mf-vital__figure mf-data">{p75 == null ? "—" : spec.format(p75)}</span>
+        <span className="mf-vital__figure mf-data">{p75 == null ? "–" : spec.format(p75)}</span>
         <span className="mf-vital__at">p75</span>
         <span className="mf-rating mf-vital__rating" data-rating={rating}>
           {RATING_WORD[rating]}
