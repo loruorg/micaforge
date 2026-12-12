@@ -605,9 +605,27 @@ async fn performance(
     Query(params): Query<StatsParams>,
 ) -> Result<Json<Value>, ApiError> {
     same_site(&access, &env)?;
-    if let Some(raw) = params.dimension.as_deref() {
-        let dimension = dimension_of(raw)?;
-        let rows = stats::performance(&st.ch, &env, &dimension).await?;
+    let dimension = params.dimension.as_deref().map(dimension_of).transpose()?;
+    let body = performance_report(&st, &env, dimension.as_ref()).await?;
+    match dimension {
+        Some(dimension) => {
+            let meta = json!({ "rows": body["rows"].as_array().map(Vec::len).unwrap_or(0),
+                               "dimension": dimension.as_str() });
+            Ok(ok_meta(body, meta))
+        }
+        None => Ok(ok(body)),
+    }
+}
+
+/// Core Web Vitals, whole-site or per value of `dimension`, for
+/// `GET /api/stats/performance` and the MCP `get_web_vitals` tool.
+pub(crate) async fn performance_report(
+    st: &AppState,
+    env: &QueryEnvelope,
+    dimension: Option<&Dimension>,
+) -> Result<Value, Error> {
+    if let Some(dimension) = dimension {
+        let rows = stats::performance(&st.ch, env, dimension).await?;
 
         let shaped: Vec<Value> = rows
             .iter()
@@ -628,27 +646,23 @@ async fn performance(
             })
             .collect();
 
-        let meta = json!({ "rows": shaped.len(), "dimension": dimension.as_str() });
-        return Ok(ok_meta(
-            json!({ "dimension": dimension.as_str(), "rows": shaped }),
-            meta,
-        ));
+        return Ok(json!({ "dimension": dimension.as_str(), "rows": shaped }));
     }
 
-    let current = vitals_summary(&st, &env).await?;
+    let current = vitals_summary(st, env).await?;
     let compare = match previous_period(&env.range, env.compare) {
         Some(prev) => {
-            let earlier = vitals_summary(&st, &envelope_over(&env, &prev)).await?;
+            let earlier = vitals_summary(st, &envelope_over(env, &prev)).await?;
             Some(json!({ "samples": earlier.0, "metrics": earlier.1 }))
         }
         None => None,
     };
 
-    Ok(ok(json!({
+    Ok(json!({
         "samples": current.0,
         "metrics": current.1,
         "compare": compare,
-    })))
+    }))
 }
 
 /// One vital's statistic, in the shape the vitals distribution reads.

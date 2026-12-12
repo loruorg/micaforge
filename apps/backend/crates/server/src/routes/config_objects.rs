@@ -356,7 +356,7 @@ fn check_funnel(body: &FunnelBody) -> Result<(String, Value, i32)> {
 }
 
 /// One funnel on the wire.
-fn funnel_json(funnel: &funnels::Funnel) -> Value {
+pub(crate) fn funnel_json(funnel: &funnels::Funnel) -> Value {
     json!({
         "id": funnel.id,
         "site_id": funnel.site_id,
@@ -475,7 +475,7 @@ fn check_segment(body: &SegmentBody) -> Result<(String, Value)> {
 }
 
 /// One segment on the wire.
-fn segment_json(segment: &segments::Segment) -> Value {
+pub(crate) fn segment_json(segment: &segments::Segment) -> Value {
     json!({
         "id": segment.id,
         "site_id": segment.site_id,

@@ -26,7 +26,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use micaforge_core::{Compare, Error, Filter, FilterGroup, FilterNode, Granularity, Metric};
+use micaforge_core::{
+    Compare, Error, Filter, FilterGroup, FilterNode, Granularity, Metric, QueryEnvelope,
+};
 use micaforge_query::stats::{self, FunnelStepDef, GoalDef};
 use micaforge_store::models::{error_states, funnels as funnel_repo, goals as goal_repo};
 
@@ -96,14 +98,26 @@ async fn goals(
     Envelope(env): Envelope,
 ) -> Result<Json<Value>, ApiError> {
     same_site(&access, &env)?;
-    let configured = goal_repo::list(&st.pg, access.site.id).await?;
+    let body = goals_report(&st, access.site.id, &env).await?;
+    let meta = json!({ "rows": body["goals"].as_array().map(Vec::len).unwrap_or(0) });
+    Ok(ok_meta(body, meta))
+}
+
+/// The goals report, for `GET /api/stats/goals` and the MCP
+/// `get_goal_conversions` tool.
+pub(crate) async fn goals_report(
+    st: &AppState,
+    site: Uuid,
+    env: &QueryEnvelope,
+) -> Result<Value, Error> {
+    let configured = goal_repo::list(&st.pg, site).await?;
     let defs: Vec<GoalDef> = configured
         .iter()
         .map(goal_def)
         .collect::<Result<Vec<_>, Error>>()?;
 
-    let rows = stats::goals(&st.ch, &env, &defs).await?;
-    let totals = stats::overview(&st.ch, &env).await?;
+    let rows = stats::goals(&st.ch, env, &defs).await?;
+    let totals = stats::overview(&st.ch, env).await?;
 
     // A trend is the same goal counted per bucket. The comparison window is
     // dropped for it: a sparkline draws one line, and asking for the ghost would
@@ -138,18 +152,14 @@ async fn goals(
     let conversions: u64 = rows.iter().map(|r| r.conversions).sum();
     let revenue: f64 = rows.iter().map(|r| r.revenue).sum();
 
-    let meta = json!({ "rows": shaped.len() });
-    Ok(ok_meta(
-        json!({
+    Ok(json!({
         "goals": shaped,
         "conversions": conversions,
         "conversion_rate": Value::Null,
         "revenue": revenue,
         "sessions": totals.sessions,
         "visitors": totals.visitors,
-        }),
-        meta,
-    ))
+    }))
 }
 
 // ---------------------------------------------------------------------------
@@ -305,22 +315,8 @@ async fn funnel(
     Query(params): Query<FunnelParams>,
 ) -> Result<Json<Value>, ApiError> {
     same_site(&access, &env)?;
-    let uuid =
-        Uuid::parse_str(id.trim()).map_err(|_| Error::validation("id", "a funnel id is a UUID"))?;
-
-    let row = funnel_repo::get(&st.pg, uuid).await?;
-    if row.site_id != access.site.id {
-        return Err(Error::not_found("funnel").into());
-    }
-
-    let specs: Vec<StepSpec> = serde_json::from_value(row.steps.clone()).map_err(|e| {
-        Error::validation("steps", format!("this funnel's steps are unreadable: {e}"))
-    })?;
-
-    let mut defs = Vec::with_capacity(specs.len());
-    for (index, spec) in specs.iter().enumerate() {
-        defs.push(step_def(&st, access.site.id, index, spec).await?);
-    }
+    let saved = saved_funnel(&st, access.site.id, &id).await?;
+    let (row, specs, defs) = (saved.row, saved.specs, saved.defs);
 
     let window_hours = u32::try_from(row.window_hours.max(1)).unwrap_or(24);
 
@@ -375,6 +371,7 @@ async fn funnel(
             "drop_off": drop_share,
             "drop_count": step.drop_off,
             "avg_seconds_from_previous": Value::Null,
+            "median_seconds_from_previous": step.median_s_from_previous,
         }));
         previous = Some(step.visitors);
     }
@@ -394,6 +391,42 @@ async fn funnel(
         "conversion_rate": conversion_rate,
         "steps": steps,
     })))
+}
+
+/// A saved funnel, ready for the engine.
+pub(crate) struct SavedFunnel {
+    /// The stored row.
+    pub(crate) row: funnel_repo::Funnel,
+    /// Its steps as configured.
+    specs: Vec<StepSpec>,
+    /// Its steps as the engine evaluates them.
+    pub(crate) defs: Vec<FunnelStepDef>,
+}
+
+/// Load a saved funnel of `site` by its id, for `GET /api/stats/funnel/:id`
+/// and the MCP `run_funnel_report` tool. Another site's funnel is not found.
+pub(crate) async fn saved_funnel(
+    st: &AppState,
+    site: Uuid,
+    id: &str,
+) -> Result<SavedFunnel, Error> {
+    let uuid = Uuid::parse_str(id.trim())
+        .map_err(|_| Error::validation("funnel", "a funnel id is a UUID; call `list_funnels`"))?;
+
+    let row = funnel_repo::get(&st.pg, uuid).await?;
+    if row.site_id != site {
+        return Err(Error::not_found("funnel"));
+    }
+
+    let specs: Vec<StepSpec> = serde_json::from_value(row.steps.clone()).map_err(|e| {
+        Error::validation("steps", format!("this funnel's steps are unreadable: {e}"))
+    })?;
+
+    let mut defs = Vec::with_capacity(specs.len());
+    for (index, spec) in specs.iter().enumerate() {
+        defs.push(step_def(st, site, index, spec).await?);
+    }
+    Ok(SavedFunnel { row, specs, defs })
 }
 
 /// `AND` a step's condition onto the envelope's own filters.
@@ -439,7 +472,18 @@ async fn journeys(
         .map(str::trim)
         .filter(|s| !s.is_empty());
 
-    let graph = stats::journeys(&st.ch, &env, depth, start).await?;
+    Ok(ok(journeys_report(&st, &env, depth, start).await?))
+}
+
+/// The journey graph, for `GET /api/stats/journeys` and the MCP
+/// `get_journeys` tool.
+pub(crate) async fn journeys_report(
+    st: &AppState,
+    env: &QueryEnvelope,
+    depth: u32,
+    start: Option<&str>,
+) -> Result<Value, Error> {
+    let graph = stats::journeys(&st.ch, env, depth, start).await?;
 
     // The diagram measures a band by `value`; the engine counts `visitors`. One
     // number, two names, and the diagram's is the one this endpoint speaks.
@@ -480,12 +524,12 @@ async fn journeys(
         .map(|n| n.visitors)
         .sum();
 
-    Ok(ok(json!({
+    Ok(json!({
         "nodes": nodes,
         "links": links,
         "depth": depth,
         "sessions": sessions,
-    })))
+    }))
 }
 
 // ---------------------------------------------------------------------------
@@ -546,10 +590,19 @@ async fn retention(
     Query(params): Query<RetentionParams>,
 ) -> Result<Json<Value>, ApiError> {
     same_site(&access, &env)?;
-    let period = env.granularity;
     let cohorts = params.cohorts.unwrap_or(DEFAULT_COHORTS);
+    Ok(ok(retention_report(&st, &env, cohorts).await?))
+}
 
-    let grid = stats::retention(&st.ch, &env, period, cohorts).await?;
+/// The cohort grid, for `GET /api/stats/retention` and the MCP
+/// `get_retention` tool.
+pub(crate) async fn retention_report(
+    st: &AppState,
+    env: &QueryEnvelope,
+    cohorts: u32,
+) -> Result<Value, Error> {
+    let period = env.granularity;
+    let grid = stats::retention(&st.ch, env, period, cohorts).await?;
     let periods = grid
         .cohorts
         .iter()
@@ -572,12 +625,12 @@ async fn retention(
         })
         .collect();
 
-    Ok(ok(json!({
+    Ok(json!({
         "unit": period.as_str(),
         "period": period.as_str(),
         "periods": periods,
         "cohorts": rows,
-    })))
+    }))
 }
 
 // ---------------------------------------------------------------------------
@@ -654,14 +707,40 @@ async fn errors(
     Query(params): Query<ErrorParams>,
 ) -> Result<Json<Value>, ApiError> {
     same_site(&access, &env)?;
-    let release = clean_release(params.release.as_deref())?;
-    let marks = error_states::for_site(&st.pg, access.site.id).await?;
+    let body = errors_report(
+        &st,
+        access.site.id,
+        &env,
+        params.release.as_deref(),
+        params.fingerprint.as_deref(),
+    )
+    .await?;
+    if params.fingerprint.is_some() {
+        return Ok(ok(body));
+    }
+    let meta = json!({ "rows": body["rows"].as_array().map(Vec::len).unwrap_or(0),
+                       "total": body["groups"] });
+    Ok(ok_meta(body, meta))
+}
 
-    if let Some(raw) = params.fingerprint.as_deref() {
+/// The error register, or one group in full when `fingerprint` is given
+/// (`null` when it did not fire in the window), for `GET /api/stats/errors`
+/// and the MCP `list_errors` tool.
+pub(crate) async fn errors_report(
+    st: &AppState,
+    site: Uuid,
+    env: &QueryEnvelope,
+    release: Option<&str>,
+    fingerprint: Option<&str>,
+) -> Result<Value, Error> {
+    let release = clean_release(release)?;
+    let marks = error_states::for_site(&st.pg, site).await?;
+
+    if let Some(raw) = fingerprint {
         let fingerprint = clean_fingerprint(raw)
             .ok_or_else(|| Error::validation("fingerprint", "is not an error fingerprint"))?;
-        let Some(detail) = stats::error_detail(&st.ch, &env, &fingerprint, release).await? else {
-            return Ok(ok(Value::Null));
+        let Some(detail) = stats::error_detail(&st.ch, env, &fingerprint, release).await? else {
+            return Ok(Value::Null);
         };
         let mut body = group_json(&detail.group, &marks);
         if let Value::Object(map) = &mut body {
@@ -675,30 +754,26 @@ async fn errors(
             map.insert("series".into(), json_body(&detail.series)?);
             map.insert("sessions".into(), json_body(&detail.sessions)?);
         }
-        return Ok(ok(body));
+        return Ok(body);
     }
 
     let narrow = stats::ErrorNarrow {
         release,
         fingerprint: None,
     };
-    let groups = stats::error_groups(&st.ch, &env, &narrow).await?;
-    let totals = stats::error_totals(&st.ch, &env, &narrow).await?;
-    let facets = stats::error_facets(&st.ch, &env, &narrow).await?;
+    let groups = stats::error_groups(&st.ch, env, &narrow).await?;
+    let totals = stats::error_totals(&st.ch, env, &narrow).await?;
+    let facets = stats::error_facets(&st.ch, env, &narrow).await?;
 
     let rows: Vec<Value> = groups.iter().map(|g| group_json(g, &marks)).collect();
-    let meta = json!({ "rows": rows.len(), "total": totals.groups });
-    Ok(ok_meta(
-        json!({
-            "rows": rows,
-            "totals": json_body(&totals)?,
-            "facets": json_body(&facets)?,
-            // Kept at the top level for callers written before `totals`.
-            "groups": totals.groups,
-            "occurrences": totals.occurrences,
-        }),
-        meta,
-    ))
+    Ok(json!({
+        "rows": rows,
+        "totals": json_body(&totals)?,
+        "facets": json_body(&facets)?,
+        // Kept at the top level for callers written before `totals`.
+        "groups": totals.groups,
+        "occurrences": totals.occurrences,
+    }))
 }
 
 /// What a person may set an error group to.
