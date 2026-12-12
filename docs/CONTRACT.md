@@ -223,6 +223,12 @@ sdk_version)`, `ORDER BY (site_id, timestamp, method)`. One row per `tools/call`
 the SDK, never the session id; `arguments` is empty unless the owner opted in, at most
 4 KB. No error message and no result is ever stored.
 
+The install's own `/api/mcp` writes the same rows, through the same cleaning, for the site
+`MICAFORGE_MCP_SELF_SITE` names (unset: none): `server_name` `micaforge`, `transport`
+`streamable-http`, `session_hash` the first 32 hex of an HMAC keyed off the secret key base,
+`error_type` the Micaforge error code (or the JSON-RPC name of the code), `arguments`
+always empty, `sdk_version` `server/<version>`.
+
 ---
 
 ## 2. Postgres schema (identity, config, everything non-event)
@@ -386,14 +392,22 @@ address gets `429` before verification.
 GET /api/stats/overview          totals + deltas: visitors, sessions, pageviews, bounce, avg_duration, views_per_session
 GET /api/stats/timeseries        bucketed series for any metric, plus the compare series
 GET /api/stats/breakdown         ?dimension=…  ranked rows with metrics + share
-GET /api/stats/realtime          last 5 min: live visitors, live agents, current pages
+GET /api/stats/report            ?dimensions=a,b (0–4) &metrics=x,y (1–10) &having=[{metric,op,value}]
+                                 &order_by=-x,a &offset= &totals=true|false &goal=<id|name>:
+                                 { dimensions, metrics, rows: [{ dimensions, metrics, previous? }],
+                                 row_count, totals, previous_totals }; a session counts under each
+                                 combination it touched; totals ignore having
+GET /api/stats/realtime          last 5 min: live visitors, live agents, current pages; plus
+                                 window_minutes, visitors_in_window, agent_fetches_in_window,
+                                 top_countries, top_agents
 GET /api/stats/pages             pages with entries, exits, scroll, time
 GET /api/stats/sources           channels → sources → campaigns, hierarchical
 GET /api/stats/locations         country/region/city + map geometry keys
 GET /api/stats/devices           browser/os/device/screen
 GET /api/stats/performance       LCP/CLS/INP/FCP/TTFB p50/p75/p95 by dimension
 GET /api/stats/goals             conversions, rate, revenue per goal
-GET /api/stats/funnel/:id        step counts, drop-off, per-step sessions
+GET /api/stats/funnel/:id        step counts, drop-off, median seconds from the previous step,
+                                 per-step sessions
 GET /api/stats/journeys          Sankey nodes+links, depth configurable
 GET /api/stats/retention         cohort grid
 GET /api/stats/events            custom event names, counts, property breakdowns
@@ -879,12 +893,38 @@ GET|POST /api/oauth/consent             GET /api/oauth/grants   DELETE /api/oaut
 
 ### 8.3 MCP
 
-Protocol revisions `2025-06-18`, `2025-03-26`, `2024-11-05`, negotiated; `initialize`
-answers with `Mcp-Session-Id`. A `401` carries `WWW-Authenticate: Bearer
-resource_metadata="…/.well-known/oauth-protected-resource/api/mcp"`. Tools added: `ask`,
-`submit_feedback`, `list_my_feedback`, `create_annotation`, `list_annotations`,
-`delete_annotation`, `create_goal` (writes need `manage:write`). Another area adds tools in
-`routes/mcp_<area>.rs` with one line in each of `extension_tools` and `call_extension`.
+Protocol revisions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`, negotiated;
+`initialize` answers with `Mcp-Session-Id` (the session keeps the client's name, version and
+the revision, 24 h) and `DELETE /api/mcp` with it ends the session. A request whose
+`MCP-Protocol-Version` header names another revision gets `400`. A `401` carries
+`WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/api/mcp"`.
+Methods: `initialize`, `ping`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`
+(`weekly_summary`, `citation_gap_audit`, `find_what_broke`, `mcp_server_health`; argument
+`site`, and `range` or `server`), `resources/list`, `resources/templates/list` (empty),
+`resources/read` (`micaforge://reference/query-language`, markdown).
+
+Every tool has `title` and `annotations` (`readOnlyHint`, `destructiveHint`,
+`idempotentHint`, `openWorldHint`; a tool that declares none is a read). A result carries
+the payload as `structuredContent` (a list as `{ items }`) and as compact JSON text; the
+tools with a fixed shape declare `outputSchema`. A failure the model can fix
+(`validation_error`, `bad_request`, `not_found`, `forbidden`, `conflict`, `rate_limited`) is
+a result with `isError: true` and a sentence that says how to fix the call; an unknown tool
+is `-32602` with `data.code` `unknown_tool`; any other failure is a JSON-RPC error.
+
+Tools added: `ask`, `submit_feedback`, `list_my_feedback`, `create_annotation`,
+`list_annotations`, `delete_annotation`, `create_goal` (writes need `manage:write`). Site-scoped
+reads (`stats:read` and `viewer`): `run_report` (§3.3 report: `dimensions`, `metrics`,
+`having`, `order_by`, `offset`, `totals`, `goal`, plus the envelope), `run_funnel_report`
+(`steps` of `{label?, path?, event?, filters?}` with `*` in a path matching any text, or a
+saved `funnel` id; `window_hours`, `breakdown`, `breakdown_limit`; human only),
+`run_realtime_report` (`minutes`, default 30, at most 60), `get_site_schema` (event names,
+prop keys with top values, flag keys, UTM values, hostnames, agents, goals with
+conversions, first and last event), `get_site_details` (settings without secrets, goals,
+funnels, segments, retention days), `list_goals`, `list_funnels`, `list_segments`,
+`get_retention`, `get_journeys`, `get_goal_conversions`, `get_web_vitals` and `list_errors`
+(the functions behind the matching §3.3 routes; `list_errors` leaves out the sessions of a
+group). Another area adds tools in `routes/mcp_<area>.rs` with one line in
+`extension_tools` and one in `call_extension` or, for a site-scoped read, in `run_tool`.
 The site-scoped reads `get_mcp_server_stats` and `list_mcp_calls` (`routes/mcp_servers.rs`)
 read `mcp_calls` (§1.11) through the same functions as `GET /api/stats/mcp/*`.
 

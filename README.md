@@ -56,7 +56,10 @@ next to Search and Social, with the same conversion reporting. The Citation Gap
 report. A policy audit that reads your own `robots.txt` and `llms.txt` and tells
 you which agents obeyed them and which did not. Content decay detection: pages
 whose human traffic fell while agent traffic held. And an MCP server, so an agent
-can query the analytics it is helping to produce.
+can query the analytics it is helping to produce: multi-dimension reports, funnels,
+realtime, the site's own data schema and ready-made analysis prompts, over HTTP with
+OAuth or a key, or over stdio through `@micaforge/mcp`. It can record its own calls in
+its MCP server analytics.
 
 **What it does not do.** No cookies, and no persistent identifier. A visitor is a
 daily-rotating salted hash, the salt is discarded after 48 hours, and no raw IP

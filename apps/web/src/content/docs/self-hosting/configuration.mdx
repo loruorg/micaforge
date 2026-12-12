@@ -3,7 +3,7 @@ title: "Configuration"
 description: "Every variable the server reads, what it defaults to, and what happens when it is unset."
 group: "self-hosting"
 order: 2
-updated: 2026-10-09
+updated: 2026-12-12
 ---
 
 `.env.example` in the repository is the complete inventory: every variable, once, with what
@@ -286,6 +286,20 @@ none.
 hostname: a scheme, a port or a path is refused at boot. Unset, short links are served only
 at `<API origin>/l/<slug>`. A host here also needs DNS that points at the server and, in the
 compose stack, its own site block in the Caddyfile; the short links page has the block.
+
+## MCP server analytics of this install
+
+```sh
+MICAFORGE_MCP_SELF_SITE=     # a site id that records the calls to this install's /api/mcp
+```
+
+`MICAFORGE_MCP_SELF_SITE` is the numeric id of a site on this install, the `site` that the
+MCP tool `list_sites` shows. Each tool call, prompt and resource read answered by the
+[MCP server](/docs/api/mcp-server) is then recorded for that site, the way
+[MCP server analytics](/docs/tracking/mcp-server-analytics) records any instrumented server:
+the client, the tool, the duration, the status and the sizes, never argument values, results
+or error messages. A value that is not a site id is refused at boot. Unset, nothing is
+recorded.
 
 ## The web app
 

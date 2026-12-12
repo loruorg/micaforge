@@ -1,9 +1,9 @@
 ---
 title: "MCP server"
-description: "Report, monitoring, revenue and Google Search tools, the AI analyst, and writes for goals, notes, feature flags and short links over JSON-RPC, with an API key or OAuth."
+description: "Multi-dimension reports, funnels, realtime, site schema, monitoring, revenue and Google Search tools, prompts, the AI analyst, and writes for goals, notes, flags and links, over HTTP or stdio."
 group: "api"
 order: 4
-updated: 2026-10-09
+updated: 2026-12-12
 ---
 
 The agents this product counts on one screen can, through this endpoint, read the count.
@@ -19,12 +19,14 @@ few tools write, and they are small: a goal, an annotation, a feedback report.
 
 ## Protocol revisions
 
-Three revisions are accepted: `2025-06-18`, `2025-03-26` and `2024-11-05`. The server answers
-`initialize` with the revision the client asked for when it is one of these, and with
-`2025-06-18` when it is not, which is the negotiation the specification describes.
+Four revisions are accepted: `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`. The
+server answers `initialize` with the revision the client asked for when it is one of these,
+and with `2025-11-25` when it is not, which is the negotiation the specification describes.
+A later request whose `MCP-Protocol-Version` header names another revision gets `400`.
 
 `initialize` also returns an `Mcp-Session-Id` header. Send it back on later requests, as MCP
 clients do: it is how a [feedback report](/docs/api/feedback) knows which client sent it.
+`DELETE /api/mcp` with the header ends the session.
 
 ## Connecting
 
@@ -69,6 +71,30 @@ A key, not a session. The caller is a program: a session cookie belongs to a bro
 agent holding one is an agent running inside somebody's dashboard tab. A key is a credential
 an operator minted deliberately, can name, can scope to one site, and can revoke without
 logging anybody out. See [authentication](/docs/api/authentication).
+
+### From a client with only stdio
+
+A client that starts local MCP servers as programs, and cannot connect to a URL, runs
+`@micaforge/mcp`. It passes each message from stdin to `/api/mcp` with your API key, keeps
+the session, and writes the answers to stdout:
+
+```json
+{
+  "mcpServers": {
+    "micaforge": {
+      "command": "npx",
+      "args": ["-y", "@micaforge/mcp"],
+      "env": {
+        "MICAFORGE_URL": "https://analytics.example.com",
+        "MICAFORGE_API_KEY": "mfg_…"
+      }
+    }
+  }
+}
+```
+
+It has no dependencies and needs Node 20 or later. An HTTP failure becomes a JSON-RPC error
+for each request in the message, so the client sees what went wrong.
 
 ### Scopes
 
@@ -180,8 +206,30 @@ too, or OAuth clients stop at discovery and only API keys work.
 
 ## The methods
 
-`initialize`, `tools/list`, `tools/call` and `ping`. Batches are accepted, and a notification
-(a member with no `id`) is answered with no response, which is what JSON-RPC requires.
+`initialize`, `ping`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`,
+`resources/list`, `resources/templates/list` and `resources/read`. Batches are accepted, and
+a notification (a member with no `id`) is answered with no response, which is what JSON-RPC
+requires.
+
+Every tool has a `title` and the four behaviour hints (`readOnlyHint`, `destructiveHint`,
+`idempotentHint`, `openWorldHint`). A result carries its JSON twice: as `structuredContent`
+and as text. The tools whose answer has a fixed shape (`run_report`, `run_funnel_report`,
+`run_realtime_report`, `get_site_schema`, `get_site_details`, `list_goals`, `list_funnels`,
+`list_segments`) declare an `outputSchema`.
+
+### Prompts
+
+| Prompt | Arguments | Plan |
+| --- | --- | --- |
+| `weekly_summary` | `site` | The last seven days against the seven before, channels, pages, goals, agents, notes and deploys, in at most 250 words. |
+| `citation_gap_audit` | `site`, `range` | The Citation Gap verdicts, the pages to fix first, crawl coverage and robots.txt problems. |
+| `find_what_broke` | `site`, `range` | What fell and since when, lined up against errors, web vitals, uptime, deploys and notes. |
+| `mcp_server_health` | `site`, `server` | Error rate, latency, failing and slow tools, and the clients affected. |
+
+### Resources
+
+`micaforge://reference/query-language` is the query language every report tool takes:
+windows, audiences, dimensions, the metrics each audience has, and the filter operators.
 
 ```sh
 curl -X POST https://analytics.example.com/api/mcp \
@@ -210,6 +258,17 @@ Start with `list_sites`: it returns the numeric `site` id every other tool needs
 | `get_policy_violations` | Fetches of a path robots.txt disallowed, per agent and path. |
 | `get_content_decay` | Pages the machines still read and people no longer do. |
 | `run_query` | The general console: a dimension and metrics, or the totals without one. |
+| `run_report` | Up to four dimensions and ten metrics at once, with `having`, `order_by`, paging, totals and the comparison. See below. |
+| `run_funnel_report` | An ordered funnel, ad hoc or saved: visitors per step, drop-off, median time between steps, an optional breakdown. |
+| `run_realtime_report` | The last 30 minutes: visitors now, a per-minute series, top pages, sources, countries, and the agents fetching now. |
+| `get_site_schema` | The event names, `props.<key>` keys with top values, flag keys, UTM values, hostnames and agents a site has, with counts, and its goals with conversions. |
+| `get_site_details` | Domain, timezone, settings, goals, funnels, segments and data retention. Never a key or a secret. |
+| `list_goals`, `list_funnels`, `list_segments` | The saved goals, funnels and segments with their definitions. |
+| `get_goal_conversions` | Conversions, rate and revenue per goal. |
+| `get_retention` | Cohorts by first visit, with the share that came back each period. |
+| `get_journeys` | The paths people take, as nodes and links. |
+| `get_web_vitals` | LCP, CLS, INP, FCP and TTFB percentiles, whole-site or per dimension value. |
+| `list_errors` | Client-side exceptions by fingerprint, or one group in full. |
 | `list_annotations` | The [annotations](/docs/dashboard/annotations) overlapping a window. |
 | `ask` | A question for the [AI analyst](/docs/dashboard/ask-ai), answered in words. |
 | `list_my_feedback` | The feedback this caller sent, newest first, with each report's status. |
@@ -229,6 +288,36 @@ The report tools take the query envelope: `site`, a window, `compare`, `tz`, `gr
   }
 }
 ```
+
+**`run_report`** takes the envelope and `dimensions` (0 to 4), `metrics` (1 to 10),
+`having` (conditions on metric values), `order_by`, `offset`, `totals` (default true) and
+`goal` (a goal id or name, for `conversions` and `conversion_rate`). Rows come back as arrays
+in the order of `dimensions` and `metrics`, each with `previous` when `compare` is set. The
+same report is `GET /api/stats/report`.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "tools/call",
+  "params": {
+    "name": "run_report",
+    "arguments": {
+      "site": 1, "range": "30d", "compare": "previous",
+      "dimensions": ["channel", "device_type"],
+      "metrics": ["visitors", "bounce_rate"],
+      "having": [{ "metric": "visitors", "op": "gte", "value": 20 }],
+      "order_by": [{ "field": "bounce_rate", "desc": true }],
+      "limit": 10
+    }
+  }
+}
+```
+
+**`run_funnel_report`** takes `steps`, each a `path` (`*` matches any text: `/blog/*`), an
+`event` name, `filters`, or a mix, or a saved funnel's id in `funnel`. `window_hours` is how
+long a visitor has from the first step to the last (default 24); `breakdown` splits the
+funnel by one dimension, read at each visitor's first step.
 
 **`ask`** takes `site` and `question`, and optionally a window and `filters`. The analyst runs
 its own tools against that site, combined with those filters, and the result is the written
@@ -356,16 +445,23 @@ the server's owner opted in, and stored arguments are never returned by a tool.
 
 ## Two things a caller should know
 
-**Errors are JSON-RPC objects, not HTTP statuses.** Once a request has parsed, every
-failure (an unknown tool, a bad range, a site this caller may not read, a write without
-`manage:write`) comes back as an `error` member with HTTP 200, and the stable `snake_case`
-code is in `error.data.code`. A client that receives a naked 4xx on a batch has to guess
-which call failed and generally just reports that the server is broken. The one exception is
+**A call the model can fix fails as a tool result.** A bad dimension or metric, a malformed
+filter, a site this caller may not read, a missing scope: the result has `isError: true` and
+a sentence that says how to fix the call, with the error code. An unknown tool is a JSON-RPC
+error (`-32602`, `data.code` `unknown_tool`), and so is a failure of the server itself, with
+HTTP 200 and the stable `snake_case` code in `error.data.code`. The one exception is
 authentication, which is a property of the transport and answers with the ordinary `401`.
 
 **Rows are capped at 1,000 per call**, lower than the HTTP ceiling. The consumer is a
 context window, and ten thousand breakdown rows is not an answer to any question an agent
 can usefully ask. For a whole table, use the CSV export.
+
+## Measuring this server
+
+Set `MICAFORGE_MCP_SELF_SITE` to a site id, and every tool call, prompt and resource read
+answered here is recorded in [MCP server analytics](/docs/tracking/mcp-server-analytics) for
+that site: the client, the tool, the duration and the status, never argument values or
+results.
 
 ## What it cannot do
 

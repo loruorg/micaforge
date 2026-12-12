@@ -3,7 +3,7 @@ title: "MCP server analytics"
 description: "Calls, clients, latency and errors of the MCP servers you run, measured inside the server, with no argument values or messages sent."
 group: "tracking"
 order: 15
-updated: 2026-10-09
+updated: 2026-12-12
 ---
 
 If you run a Model Context Protocol server, the **MCP servers** screen shows what it does:
@@ -124,6 +124,60 @@ try {
   });
 }
 ```
+
+## Any language: the HTTP intake
+
+A server in another language sends the same rows itself, in batches, to
+`POST /api/log/mcp`:
+
+```http
+POST /api/log/mcp
+Content-Type: application/json
+x-micaforge-signature: t=<unix seconds>,v1=<hex>
+```
+
+```json
+{
+  "site_id": 1,
+  "mcp_calls": [{
+    "timestamp": "2026-12-12T09:30:00.123Z",
+    "method": "tools/call",
+    "name": "search",
+    "server_name": "docs", "server_version": "1.2.0",
+    "client_name": "Claude Code", "client_version": "2.1.0",
+    "protocol_version": "2025-11-25",
+    "transport": "stdio",
+    "session_hash": "9f86d081884c7d659a2feaa0c55ad015",
+    "duration_ms": 42,
+    "status": "ok",
+    "error_type": "", "error_code": 0,
+    "arg_bytes": 120, "result_bytes": 2048,
+    "sdk_version": "my-server/1.0.0"
+  }]
+}
+```
+
+- `v1` is the hex HMAC-SHA256 of `"<t>.<body>"`, keyed with the site's ingest key, over the
+  exact bytes sent. Sign each send afresh: a `t` more than five minutes off the server's
+  clock is refused with `401`, like a wrong key, and a repeated signature with `409`.
+- `method` is `tools/call`, `resources/read` or `prompts/get`; a call with another method
+  is refused. `status` is `ok`, `error` or `tool_error`; left out, it is `error` when
+  `error_type` or `error_code` is set and `ok` otherwise.
+- `session_hash` is your own keyed digest of the session id, lower-case hex, at most 64
+  characters; anything else is dropped. Never send the session id.
+- `timestamp` is RFC 3339; one older than seven days or more than ten minutes ahead is
+  replaced by the arrival time. Sizes and durations are whole numbers.
+- `arguments` (an object) is optional and kept only up to 4 KB. Leave it out unless the
+  owner opted in. Never send results or error messages.
+- Names are cut to 200 bytes, the other text fields to 128. A batch is at most 1 MB and
+  500 calls. The answer is `202 { "data": { "accepted": n, "rejected": n } }`.
+
+## This install's own MCP server
+
+Set `MICAFORGE_MCP_SELF_SITE` to a site id on the install, and every call answered by its
+[MCP server](/docs/api/mcp-server) is recorded for that site too, as server `micaforge` on
+`streamable-http`, with the same fields and the same rules. See
+[configuration](/docs/self-hosting/configuration#mcp-server-analytics-of-this-install).
 
 ## Reading it
 
