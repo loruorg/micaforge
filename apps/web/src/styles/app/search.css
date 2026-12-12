@@ -70,14 +70,12 @@
   margin: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--mf-rule);
 }
 .mf-sc-facts__row {
   display: grid;
   grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
   gap: var(--mf-3);
   padding: var(--mf-2) 0;
-  border-bottom: 1px solid var(--mf-rule);
   font-size: var(--mf-t-sm);
 }
 .mf-sc-facts__row dt { color: var(--mf-ink-3); }

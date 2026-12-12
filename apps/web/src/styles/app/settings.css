@@ -67,7 +67,6 @@
     display: flex;
     gap: var(--mf-1);
     overflow-x: auto;
-    border-bottom: 1px solid var(--mf-rule);
     padding-bottom: var(--mf-2);
   }
   .mf-set-tab { white-space: nowrap; }
@@ -76,7 +75,6 @@
 /* ── settings rows ─────────────────────────────────────────────────────────
    A label beside its control. The label column has a fixed track, so a long
    hint in one row can never push a neighbour's control out of line. */
-.mf-set-spec { border-top: 1px solid var(--mf-rule); }
 
 .mf-set-spec__row {
   display: grid;
@@ -84,7 +82,6 @@
   gap: var(--mf-5);
   align-items: start;
   padding: var(--mf-4) var(--mf-5);
-  border-bottom: 1px solid var(--mf-rule);
 }
 .mf-set-spec__row--stack { grid-template-columns: minmax(0, 1fr); gap: var(--mf-3); }
 
@@ -111,7 +108,7 @@
 .mf-set-spec__stated { font-size: var(--mf-t-sm); color: var(--mf-ink-2); }
 
 /* ── a titled block inside a panel ─────────────────────────────────────── */
-.mf-set-block { padding: var(--mf-5); border-top: 1px solid var(--mf-rule); }
+.mf-set-block { padding: var(--mf-5); }
 .mf-set-block__title {
   font-family: var(--mf-font-display);
   font-size: var(--mf-t-md);
@@ -135,7 +132,6 @@
   gap: var(--mf-3);
   flex-wrap: wrap;
   padding: var(--mf-4) var(--mf-5);
-  border-top: 1px solid var(--mf-rule);
 }
 .mf-set-foot--tight { padding-top: var(--mf-3); padding-bottom: var(--mf-3); }
 .mf-set-foot__say { font-size: var(--mf-t-xs); color: var(--mf-ink-3); }
@@ -382,7 +378,7 @@
 .mf-set-spec__control .mf-copy__row { align-items: flex-start; }
 
 /* ── one install option ────────────────────────────────────────────────── */
-.mf-set-intake { padding: var(--mf-5); border-top: 1px solid var(--mf-rule); }
+.mf-set-intake { padding: var(--mf-5); }
 .mf-set-intake__head { display: flex; align-items: baseline; gap: var(--mf-3); flex-wrap: wrap; }
 .mf-set-intake__name {
   font-family: var(--mf-font-display);
@@ -396,7 +392,7 @@
 .mf-set-intake__body { margin-top: var(--mf-4); display: flex; flex-direction: column; gap: var(--mf-4); }
 
 /* ── one alert, written as the rule it enforces ────────────────────────── */
-.mf-set-trip { padding: var(--mf-5); border-top: 1px solid var(--mf-rule); }
+.mf-set-trip { padding: var(--mf-5); }
 .mf-set-trip__head { display: flex; align-items: center; gap: var(--mf-4); }
 .mf-set-trip__name {
   font-family: var(--mf-font-display);
@@ -465,7 +461,6 @@
   gap: var(--mf-3);
   align-items: baseline;
   padding: var(--mf-2) 0;
-  border-bottom: 1px solid var(--mf-rule);
   font-size: var(--mf-t-sm);
   color: var(--mf-ink-2);
 }
@@ -489,13 +484,12 @@
 .mf-set-reveal { display: flex; flex-direction: column; gap: var(--mf-4); }
 
 /* ── a list of people or destinations ──────────────────────────────────── */
-.mf-set-people { display: flex; flex-direction: column; border-top: 1px solid var(--mf-rule); }
+.mf-set-people { display: flex; flex-direction: column; }
 .mf-set-people__row {
   display: flex;
   align-items: center;
   gap: var(--mf-3);
   padding: var(--mf-2) 0;
-  border-bottom: 1px solid var(--mf-rule);
   font-size: var(--mf-t-sm);
 }
 .mf-set-people__who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

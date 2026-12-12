@@ -61,7 +61,6 @@
   line-height: 1.6;
   color: var(--mf-ink-2);
   background: var(--mf-ground-3);
-  border: 1px solid var(--mf-rule);
   border-radius: 999px;
 }
 

@@ -28,26 +28,18 @@
     line-height: 1.2;
     color: var(--mf-ink-2);
     background: var(--mf-ground-2);
-    border: 1px solid var(--mf-rule-strong);
+    border: 0;
     border-radius: var(--mf-r-sm);
     box-shadow: var(--mf-shadow-xs);
     text-decoration: none;
     cursor: pointer;
     transition:
-      background-color var(--mf-dur-1) linear,
-      border-color var(--mf-dur-1) linear,
-      color var(--mf-dur-1) linear;
+      color var(--mf-dur-1) ease,
+      transform var(--mf-dur-1) var(--mf-ease-out);
   }
-  .mfs-key:hover {
-    background: var(--mf-ground-3);
-    border-color: var(--mf-rule-strong);
-    color: var(--mf-ink);
-  }
-  .mfs-key[data-state="open"] {
-    background: var(--mf-ground-3);
-    border-color: var(--mf-ink-3);
-    color: var(--mf-ink);
-  }
+  .mfs-key:hover { color: var(--mf-ink-strong); }
+  .mfs-key:active:not([disabled]) { transform: scale(0.97); }
+  .mfs-key[data-state="open"] { color: var(--mf-ink-strong); }
   .mfs-key[disabled] {
     opacity: 0.42;
     cursor: not-allowed;
@@ -78,8 +70,6 @@
     font-weight: 600;
     text-align: center;
     color: var(--mf-blue-ink);
-    background: var(--mf-blue-wash);
-    border-radius: var(--mf-r-pill);
   }
 
   /* The account button carries the user's initial, so it is sized to a glyph. */
@@ -102,10 +92,23 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--mf-ground-2);
-    border: 1px solid var(--mf-rule-strong);
     border-radius: var(--mf-r-md);
     box-shadow: var(--mf-shadow-lg);
     color: var(--mf-ink);
+    /* It grows out of the button that opened it. */
+    transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, top right));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mfs-slip-panel[data-state="open"] { animation: mfs-pop-in var(--mf-dur-2) var(--mf-ease-out); }
+    .mfs-slip-panel[data-state="closed"] { animation: mfs-pop-out var(--mf-dur-1) ease-out forwards; }
+  }
+  @keyframes mfs-pop-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes mfs-pop-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(0.97); }
   }
 
   /* The date range popover carries the six-preset range control. Cut to the
@@ -127,7 +130,6 @@
   /* Each part after the first is divided from the one above by a hairline. */
   .mfs-rack__part + .mfs-rack__part {
     padding-top: var(--mf-5);
-    border-top: 1px solid var(--mf-rule);
   }
   /* A small section label. */
   .mfs-rack__head {
@@ -149,7 +151,6 @@
   /* Written out in place, for a screen that owns a whole row for the form. */
   .mfs-rack-bar {
     background: var(--mf-ground-2);
-    border: 1px solid var(--mf-rule);
     border-radius: var(--mf-r-md);
   }
 
@@ -169,7 +170,6 @@
     gap: var(--mf-3);
     padding: var(--mf-2) 0;
   }
-  .mfs-cond + .mfs-cond { border-top: 1px solid var(--mf-rule); }
   .mfs-cond__text {
     flex: 1;
     min-width: 0;
@@ -304,7 +304,6 @@
     margin: 0;
     padding: 2px;
     background: var(--mf-ground-2);
-    border: 1px solid var(--mf-rule-strong);
     border-radius: var(--mf-r-sm);
     box-shadow: var(--mf-shadow-lg);
   }
@@ -357,7 +356,6 @@
     gap: 2px;
     padding: 2px;
     background: var(--mf-ground-3);
-    border: 1px solid var(--mf-rule);
     border-radius: var(--mf-r-sm);
   }
   .mfs-bank__key {
@@ -391,7 +389,6 @@
     align-items: center;
     gap: var(--mf-2);
   }
-  .mfs-seg__row + .mfs-seg__row { border-top: 1px solid var(--mf-rule); }
   .mfs-seg__load {
     flex: 1;
     display: flex;
@@ -431,7 +428,6 @@
     font-size: var(--mf-t-2xs);
     line-height: var(--mf-lead-body);
     color: var(--mf-ink-3);
-    border-bottom: 1px solid var(--mf-rule);
     margin-bottom: var(--mf-2);
   }
   .mfs-menu__item {
@@ -518,7 +514,6 @@
     width: min(40rem, 100%);
     padding: var(--mf-6) var(--mf-6) var(--mf-8);
     background: var(--mf-ground-2);
-    border: 1px solid var(--mf-rule);
     border-radius: var(--mf-r-md);
     box-shadow: var(--mf-shadow-md);
   }
@@ -529,13 +524,13 @@
   [data-sonner-toaster] {
     --normal-bg: var(--mf-ground-2);
     --normal-text: var(--mf-ink);
-    --normal-border: var(--mf-rule);
+    --normal-border: transparent;
     --success-bg: var(--mf-ground-2);
     --success-text: var(--mf-success);
-    --success-border: var(--mf-rule);
+    --success-border: transparent;
     --error-bg: var(--mf-ground-2);
     --error-text: var(--mf-danger);
-    --error-border: var(--mf-rule);
+    --error-border: transparent;
     font-family: var(--mf-font-ui);
   }
   .mfs-slip {
@@ -553,7 +548,7 @@
   .mfs-slip__close {
     color: var(--mf-ink-3) !important;
     background: var(--mf-ground-2) !important;
-    border-color: var(--mf-rule-strong) !important;
+    border-color: transparent !important;
   }
 
   /* ── the top bar, narrower than the controls it carries ───────────────────

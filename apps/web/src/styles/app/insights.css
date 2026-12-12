@@ -35,7 +35,6 @@
   align-items: center;
   gap: var(--mf-3) var(--mf-5);
   padding-bottom: var(--mf-4);
-  border-bottom: 1px solid var(--mf-rule);
   min-width: 0;
 }
 .mf-ins-bar__title {
@@ -213,7 +212,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--mf-rule);
 }
 .mf-ins-event {
   display: grid;
@@ -221,7 +219,6 @@
   align-items: baseline;
   gap: var(--mf-2) var(--mf-4);
   padding: var(--mf-3) 0;
-  border-bottom: 1px solid var(--mf-rule);
 }
 .mf-ins-event:last-child { border-bottom: 0; }
 .mf-ins-event__kind {

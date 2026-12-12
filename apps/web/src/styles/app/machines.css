@@ -68,7 +68,6 @@
   align-items: center;
   gap: var(--mf-3) var(--mf-5);
   padding-bottom: var(--mf-4);
-  border-bottom: 1px solid var(--mf-rule);
 }
 .mf-wedge-bar__title {
   font-family: var(--mf-font-display);
@@ -118,7 +117,6 @@
   gap: var(--mf-2);
   padding: 2px var(--mf-1) 2px var(--mf-3);
   background: var(--mf-ground-3);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
   font-size: var(--mf-t-xs);
   color: var(--mf-ink-2);
@@ -150,27 +148,15 @@
 }
 .mf-mark__off:hover { color: var(--mf-danger); background: var(--mf-ground-2); }
 
-/* ── metric strip, divided cell by cell ──────────────────────────────────
-   The shared strip divides its metrics with a left border on each one, which
-   goes ragged the moment the strip wraps to a second row: the first metric of
-   the new row keeps a stray rule and the rows are not divided at all. Here each
-   metric draws its own hairline to the right and below, outside its own box,
-   so any number of metrics wraps correctly, and the tail of a part-filled row
-   stays the panel's own surface rather than a filled block. */
+/* ── metric strip ────────────────────────────────────────────────────────
+   On these screens the strip is the panel itself: one white surface, figures
+   spaced, no rules between them. */
 
 .mf-wedge .mf-readout,
 .mf-strip .mf-readout {
-  background: var(--mf-ground-2);
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  padding: var(--mf-2);
 }
-.mf-wedge .mf-readout__chan,
-.mf-strip .mf-readout__chan {
-  border-left: 0;
-  background: var(--mf-ground-2);
-  box-shadow: 1px 0 0 var(--mf-rule), 0 1px 0 var(--mf-rule);
-}
-.mf-wedge .mf-readout__chan.is-selectable:hover,
-.mf-strip .mf-readout__chan.is-selectable:hover { background: var(--mf-ground-3); }
 
 /* ── panel interiors ─────────────────────────────────────────────────────
    .mf-panel carries no padding of its own, so anything that is not a
@@ -185,7 +171,6 @@
 /* Notes under a table start below a rule, not tight against the last row. */
 .mf-sheet-wrap + .mf-wedge__body {
   padding-top: var(--mf-4);
-  border-top: 1px solid var(--mf-rule);
 }
 
 /* The caption over a row of totals. The chart legend above it prints one
@@ -243,7 +228,6 @@
   gap: 2px;
   padding: 2px;
   background: var(--mf-ground-3);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-sm);
   max-width: 100%;
 }
@@ -338,17 +322,15 @@
 .mf-cellkey:hover svg { color: var(--mf-blue-ink); }
 
 /* ── the verdicts ────────────────────────────────────────────────────────
-   Four counts on one divided strip. Every cell reserves the same two rows
+   Four counts in one spaced strip. Every cell reserves the same two rows
    above its footnote, so the four figures sit on one line whatever the copy
    does. */
 
 .mf-verdicts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1px;
-  background: var(--mf-rule);
-  border-top: 1px solid var(--mf-rule);
-  border-bottom: 1px solid var(--mf-rule);
+  gap: var(--mf-1);
+  padding: 0 var(--mf-2) var(--mf-2);
 }
 .mf-verdicts__cell {
   display: grid;
@@ -361,20 +343,19 @@
   color: inherit;
   background: var(--mf-ground-2);
   border: 0;
+  border-radius: var(--mf-r-sm);
   cursor: pointer;
-  transition: background-color var(--mf-dur-1) linear;
+  transition: background-color var(--mf-dur-1) ease;
 }
 .mf-verdicts__cell:hover { background: var(--mf-ground-3); }
 .mf-verdicts__cell[aria-pressed="true"] {
   background: var(--mf-ground-3);
-  box-shadow: inset 0 -2px 0 var(--mf-ink-strong);
 }
 .mf-verdicts__n {
   font-family: var(--mf-font-display);
   font-size: var(--mf-t-2xl);
   font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.03em;
   color: var(--mf-ink);
   font-variant-numeric: tabular-nums lining-nums;
 }
@@ -389,11 +370,9 @@
   font-size: var(--mf-t-xs);
   color: var(--mf-ink-3);
   padding: 0 var(--mf-4) var(--mf-2) 0;
-  border-bottom: 1px solid var(--mf-rule-strong);
 }
 .mf-plan__cell {
   padding: var(--mf-4) var(--mf-4) var(--mf-4) 0;
-  border-bottom: 1px solid var(--mf-rule);
   font-size: var(--mf-t-sm);
   line-height: 1.5;
   color: var(--mf-ink-2);
@@ -404,7 +383,7 @@
   .mf-plan { grid-template-columns: minmax(0, 1fr); }
   .mf-plan__head { display: none; }
   .mf-plan__cell { padding: var(--mf-2) 0; border-bottom: 0; }
-  .mf-plan__cell:nth-child(3n) { padding-bottom: var(--mf-5); border-bottom: 1px solid var(--mf-rule); }
+  .mf-plan__cell:nth-child(3n) { padding-bottom: var(--mf-5); }
 }
 
 /* ── a finding ───────────────────────────────────────────────────────────
@@ -416,9 +395,7 @@
   grid-template-columns: 16px minmax(0, 1fr);
   gap: var(--mf-3);
   padding: var(--mf-4) var(--mf-5) var(--mf-5);
-  border-top: 1px solid var(--mf-rule);
 }
-.mf-finding + .mf-finding { border-top: 1px solid var(--mf-rule); }
 .mf-finding__mark { margin-top: 2px; color: var(--mf-danger); }
 .mf-finding[data-tone="note"] .mf-finding__mark { color: var(--mf-ink-3); }
 .mf-finding__title {
@@ -445,7 +422,6 @@
   padding: var(--mf-2) 0 var(--mf-4);
   max-height: calc(var(--mf-24) * 4);
   overflow: auto;
-  border-top: 1px solid var(--mf-rule);
   border-radius: 0 0 var(--mf-r-md) var(--mf-r-md);
   background: var(--mf-well-2);
 }
@@ -473,7 +449,6 @@
 /* the one rule that decides the selected crawler */
 .mf-file__line[data-rule="true"] {
   background: var(--mf-accent-lo);
-  box-shadow: inset 2px 0 0 var(--mf-accent);
 }
 .mf-file__line[data-rule="true"] .mf-file__txt { color: var(--mf-ink); }
 
@@ -517,14 +492,18 @@
   display: flex;
   flex-direction: column;
   background: var(--mf-ground-2);
-  border-left: 1px solid var(--mf-rule-strong);
   box-shadow: var(--mf-shadow-lg);
   overflow-y: auto;
   overscroll-behavior: contain;
-  animation: mf-strip-in var(--mf-dur-2) var(--mf-ease-snap);
+}
+/* It slides in from the edge it lives on, and its scrim fades in under it.
+   The panel is never faded, so its content is readable from the first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  .mf-strip { animation: mf-strip-in var(--mf-dur-3) var(--mf-ease-snap); }
+  .mf-strip__scrim { animation: mf-arrive var(--mf-dur-2) ease-out; }
 }
 @keyframes mf-strip-in {
-  from { transform: translateX(var(--mf-4)); }
+  from { transform: translateX(100%); }
   to { transform: translateX(0); }
 }
 .mf-strip__scrim {
@@ -545,7 +524,6 @@
   gap: var(--mf-4);
   padding: var(--mf-5) var(--mf-5) var(--mf-4);
   background: var(--mf-ground-2);
-  border-bottom: 1px solid var(--mf-rule);
 }
 .mf-strip__id { min-width: 0; }
 .mf-strip__name {
@@ -558,7 +536,7 @@
 }
 .mf-strip__op { margin-top: var(--mf-1); font-size: var(--mf-t-sm); color: var(--mf-ink-3); }
 .mf-strip__close { margin-left: auto; flex: none; }
-.mf-strip__section { padding: var(--mf-5); border-bottom: 1px solid var(--mf-rule); }
+.mf-strip__section { padding: var(--mf-5); }
 .mf-strip__section:last-child { border-bottom: 0; }
 .mf-strip__section > * + * { margin-top: var(--mf-4); }
 .mf-strip__h {
@@ -586,7 +564,6 @@
   gap: var(--mf-2);
   color: var(--mf-blue-ink);
   text-decoration: none;
-  border-bottom: 1px solid var(--mf-rule-strong);
   padding-bottom: 1px;
   transition: color var(--mf-dur-1) linear, border-color var(--mf-dur-1) linear;
 }
