@@ -1057,14 +1057,64 @@ pub fn scope_predicate_over(
 /// the same reason the stored rollup does it: bucket expressions name
 /// `timestamp`.
 ///
-/// `extra_key` adds one grouping column, which is how a breakdown attributes a
-/// session to each dimension value it touched.
+/// `extra_key` adds one grouping column, `bkey`, which is how a breakdown
+/// attributes a session to each dimension value it touched.
 ///
 /// `conversion` adds an `is_conversion` column, which is what
 /// [`micaforge_core::Metric::Conversions`] and `ConversionRate` read.
 pub fn sessions_subquery(
     env: &QueryEnvelope,
     extra_key: Option<(&str, Vec<Param>)>,
+    conversion: Option<(&str, Vec<Param>)>,
+) -> Result<(String, Vec<Param>)> {
+    let keys: Vec<RollupKey> = extra_key
+        .map(|(expr, params)| RollupKey {
+            alias: "bkey".to_string(),
+            expr: expr.to_string(),
+            params,
+        })
+        .into_iter()
+        .collect();
+    rollup(env, keys, conversion)
+}
+
+/// The same rollup grouped by several keys at once, named `bkey0`, `bkey1`, …
+/// in the order given.
+///
+/// A session is attributed to every combination of values it touched, which is
+/// what lets a report read "sessions by channel and country" off one scan. Each
+/// key is `(expression, parameters)`, as [`Dimension::column_expr`] returns it.
+pub fn sessions_subquery_keys(
+    env: &QueryEnvelope,
+    keys: &[(String, Vec<Param>)],
+    conversion: Option<(&str, Vec<Param>)>,
+) -> Result<(String, Vec<Param>)> {
+    let keys = keys
+        .iter()
+        .enumerate()
+        .map(|(i, (expr, params))| RollupKey {
+            alias: format!("bkey{i}"),
+            expr: expr.clone(),
+            params: params.clone(),
+        })
+        .collect();
+    rollup(env, keys, conversion)
+}
+
+/// One grouping column of a rollup.
+struct RollupKey {
+    /// The name it is selected under, ours.
+    alias: String,
+    /// The expression over raw `events` columns.
+    expr: String,
+    /// Its bind parameters, in order.
+    params: Vec<Param>,
+}
+
+/// The rollup behind [`sessions_subquery`] and [`sessions_subquery_keys`].
+fn rollup(
+    env: &QueryEnvelope,
+    keys: Vec<RollupKey>,
     conversion: Option<(&str, Vec<Param>)>,
 ) -> Result<(String, Vec<Param>)> {
     let (scope, scope_params) = scope_predicate(env, Table::Events)?;
@@ -1087,11 +1137,11 @@ pub fn sessions_subquery(
     // outer query uses, so the extra level costs nothing.
     let mut inner_extras: Vec<String> = Vec::new();
 
-    if let Some((expr, p)) = extra_key {
-        inner_extras.push(format!("{expr} AS bkey"));
-        params.extend(p);
-        select_head.push_str("bkey,\n  ");
-        group.push_str(", bkey");
+    for key in keys {
+        inner_extras.push(format!("{} AS {}", key.expr, key.alias));
+        params.extend(key.params);
+        select_head.push_str(&format!("{},\n  ", key.alias));
+        group.push_str(&format!(", {}", key.alias));
     }
 
     let mut conv_col = String::new();
@@ -1101,11 +1151,23 @@ pub fn sessions_subquery(
         conv_col = ",\n  max(conv_hit) AS is_conversion".to_string();
     }
 
+    // Read by `revenue_sum` and `answer_arrival` below, and named so that no
+    // session-level alias shadows them.
+    inner_extras.push("toFloat64(ifNull(revenue, 0)) AS revenue_amount".to_string());
+    inner_extras
+        .push("toUInt8(toString(channel) = 'answer_engine') AS from_answer_engine".to_string());
+
     params.extend(scope_params);
 
     let extras: String = inner_extras.iter().map(|e| format!(", {e}")).collect();
     let from_clause = format!("(\n  SELECT *{extras}\n  FROM events\n  WHERE {scope}\n)");
 
+    // `revenue_sum` and `answer_arrival` are not `sessions_mv` columns. They are
+    // here for the multi-dimension report, which needs every purchase in a
+    // session rather than the largest one, and needs to know whether the
+    // session came from an answer engine on any of its pages rather than on
+    // whichever page `any(channel)` happened to read. Nothing else selects
+    // them, and an unread column of a subquery is not computed.
     let sql = format!(
         "SELECT
   {select_head}site_id,
@@ -1136,6 +1198,8 @@ pub fn sessions_subquery(
   sum(duration_ms) AS duration_ms,
   max(scroll_pct) AS scroll_pct,
   toFloat64(max(ifNull(revenue, 0))) AS revenue,
+  sum(revenue_amount) AS revenue_sum,
+  max(from_answer_engine) AS answer_arrival,
   any(toString(experiment)) AS experiment,
   any(toString(variant)) AS variant{conv_col}
 FROM {from_clause}
