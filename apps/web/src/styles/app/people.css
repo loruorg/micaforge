@@ -195,7 +195,6 @@
 }
 .mf-p-facts--pairs > dt,
 .mf-p-facts--pairs > dd { grid-column: auto; }
-.mf-p-facts--pairs > dt:first-of-type,
 
 @media (max-width: 860px) {
   .mf-p-facts--pairs { grid-template-columns: minmax(9ch, 13ch) minmax(0, 1fr); column-gap: 0; }
