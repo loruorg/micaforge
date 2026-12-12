@@ -1064,6 +1064,7 @@ mod live {
         let mut h = Harness::new().await;
         let cfg = Config {
             github_app: Some(super::client::tests::app()),
+            mcp_self_site: None,
             ..(*h.st.cfg).clone()
         };
         h.st.cfg = Arc::new(cfg);

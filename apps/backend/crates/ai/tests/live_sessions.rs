@@ -156,6 +156,7 @@ fn config() -> Config {
         stripe: None,
         search_console: None,
         github_app: None,
+        mcp_self_site: None,
     }
 }
 

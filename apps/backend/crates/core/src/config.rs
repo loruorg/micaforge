@@ -163,6 +163,11 @@ pub struct Config {
     // either one without the other.
     /// The GitHub App, when `MICAFORGE_GITHUB_APP_*` is set.
     pub github_app: Option<GitHubApp>,
+    // -- MCP server analytics of this install's own MCP server ----------------
+    /// The numeric site that receives a row in `mcp_calls` for every
+    /// `tools/call`, `prompts/get` and `resources/read` answered on
+    /// `/api/mcp` (`MICAFORGE_MCP_SELF_SITE`). `None` records nothing.
+    pub mcp_self_site: Option<u16>,
 }
 
 /// The model the AI features talk to.
@@ -472,6 +477,8 @@ impl Config {
             search_console: oauth_pair("SEARCH_CONSOLE")?,
             // -- GitHub App ---------------------------------------------------
             github_app: github_app_from(GITHUB_APP_VARS.map(optional))?,
+            // -- MCP server analytics of the own MCP server --
+            mcp_self_site: mcp_self_site_from(optional("MCP_SELF_SITE"))?,
         })
     }
 
@@ -893,6 +900,20 @@ fn links_host_from(raw: Option<String>) -> Result<Option<String>> {
         ));
     }
     Ok(Some(host))
+}
+
+/// `MICAFORGE_MCP_SELF_SITE`: a numeric site id from 1 to 65535, or unset.
+fn mcp_self_site_from(raw: Option<String>) -> Result<Option<u16>> {
+    match raw {
+        None => Ok(None),
+        Some(raw) => match raw.parse::<u16>() {
+            Ok(site) if site >= 1 => Ok(Some(site)),
+            _ => Err(Error::validation(
+                "MICAFORGE_MCP_SELF_SITE",
+                "must be a numeric site id from 1 to 65535, the `site` that `list_sites` shows",
+            )),
+        },
+    }
 }
 
 /// True for an `http://` URL whose host is not this machine.
@@ -1413,6 +1434,16 @@ mod tests {
         ] {
             let e = links_host_from(Some(bad.into())).unwrap_err();
             assert_eq!(e.field(), Some("MICAFORGE_LINKS_HOST"), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_mcp_self_site_is_a_site_id_or_nothing() {
+        assert_eq!(mcp_self_site_from(None).unwrap(), None);
+        assert_eq!(mcp_self_site_from(Some("7".into())).unwrap(), Some(7));
+        for bad in ["0", "65536", "-1", "docs", "1.5"] {
+            let e = mcp_self_site_from(Some(bad.into())).unwrap_err();
+            assert_eq!(e.field(), Some("MICAFORGE_MCP_SELF_SITE"), "{bad}");
         }
     }
 

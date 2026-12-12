@@ -295,6 +295,7 @@ pub(crate) mod tests {
 
     /// The groups must cover every module exactly once.
     ///
+            mcp_self_site: None,
     /// Adding a module to `mod` and forgetting to merge it is a silent `404` on
     /// a whole area of the product; merging it into two groups is a panic. This
     /// counts the merges in the source of `router` itself, so it fails the

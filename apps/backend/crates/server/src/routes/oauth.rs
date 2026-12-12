@@ -1427,6 +1427,7 @@ pub(crate) mod harness {
             stripe: None,
             search_console: None,
             github_app: None,
+            mcp_self_site: None,
         }
     }
 
