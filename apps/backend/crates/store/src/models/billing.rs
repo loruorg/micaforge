@@ -6,6 +6,7 @@
 
 use chrono::{DateTime, NaiveDate, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::pg::PgPool;
@@ -99,9 +100,9 @@ const USAGE_COLS: &str = "org_id, month, events, agent_events, quota, overage_ev
 
 /// An organisation's billing row, if it has one.
 pub async fn get(pool: &PgPool, org_id: Uuid) -> Result<Option<OrgBilling>> {
-    let row = sqlx::query_as::<_, OrgBilling>(&format!(
+    let row = sqlx::query_as::<_, OrgBilling>(AssertSqlSafe(format!(
         "SELECT {BILLING_COLS} FROM org_billing WHERE org_id = $1"
-    ))
+    )))
     .bind(org_id)
     .fetch_optional(pool)
     .await?;
@@ -110,9 +111,9 @@ pub async fn get(pool: &PgPool, org_id: Uuid) -> Result<Option<OrgBilling>> {
 
 /// The organisation a Stripe customer belongs to.
 pub async fn find_by_customer(pool: &PgPool, customer_id: &str) -> Result<Option<OrgBilling>> {
-    let row = sqlx::query_as::<_, OrgBilling>(&format!(
+    let row = sqlx::query_as::<_, OrgBilling>(AssertSqlSafe(format!(
         "SELECT {BILLING_COLS} FROM org_billing WHERE stripe_customer_id = $1"
-    ))
+    )))
     .bind(customer_id)
     .fetch_optional(pool)
     .await?;
@@ -142,7 +143,7 @@ pub async fn apply_subscription(
     org_id: Uuid,
     state: &SubscriptionState,
 ) -> Result<OrgBilling> {
-    let row = sqlx::query_as::<_, OrgBilling>(&format!(
+    let row = sqlx::query_as::<_, OrgBilling>(AssertSqlSafe(format!(
         "INSERT INTO org_billing
              (org_id, plan_id, stripe_customer_id, stripe_subscription_id, status,
               current_period_end, cancel_at_period_end, updated_at)
@@ -158,7 +159,7 @@ pub async fn apply_subscription(
                                       THEN NULL ELSE org_billing.payment_failed_at END,
              updated_at = now()
          RETURNING {BILLING_COLS}"
-    ))
+    )))
     .bind(org_id)
     .bind(&state.plan_id)
     .bind(&state.customer_id)
@@ -193,7 +194,7 @@ pub async fn upsert_usage(
     quota: Option<i64>,
     overage_events: i64,
 ) -> Result<Usage> {
-    let row = sqlx::query_as::<_, Usage>(&format!(
+    let row = sqlx::query_as::<_, Usage>(AssertSqlSafe(format!(
         "INSERT INTO billing_usage
              (org_id, month, events, agent_events, quota, overage_events, measured_at)
          VALUES ($1, $2, $3, $4, $5, $6, now())
@@ -204,7 +205,7 @@ pub async fn upsert_usage(
              overage_events = EXCLUDED.overage_events,
              measured_at = now()
          RETURNING {USAGE_COLS}"
-    ))
+    )))
     .bind(org_id)
     .bind(month)
     .bind(events)
@@ -218,9 +219,9 @@ pub async fn upsert_usage(
 
 /// One organisation's usage row for one month.
 pub async fn get_usage(pool: &PgPool, org_id: Uuid, month: NaiveDate) -> Result<Option<Usage>> {
-    let row = sqlx::query_as::<_, Usage>(&format!(
+    let row = sqlx::query_as::<_, Usage>(AssertSqlSafe(format!(
         "SELECT {USAGE_COLS} FROM billing_usage WHERE org_id = $1 AND month = $2"
-    ))
+    )))
     .bind(org_id)
     .bind(month)
     .fetch_optional(pool)

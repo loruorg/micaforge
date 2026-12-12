@@ -12,6 +12,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::{clamp_limit, or_missing};
@@ -67,11 +68,11 @@ const COLS: &str = "id, email::text AS email, name, avatar_url, \
 /// A second account for an address that already has one is a
 /// [`micaforge_core::Error::Conflict`], from the unique index on `email`.
 pub async fn create(pool: &PgPool, id: Uuid, email: &str, name: &str) -> Result<User> {
-    let row = sqlx::query_as::<_, User>(&format!(
+    let row = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "INSERT INTO users (id, email, name, created_at)
          VALUES ($1, $2, $3, now())
          RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(email.trim().to_lowercase())
     .bind(name.trim())
@@ -82,10 +83,12 @@ pub async fn create(pool: &PgPool, id: Uuid, email: &str, name: &str) -> Result<
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<User> {
-    let row = sqlx::query_as::<_, User>(&format!("SELECT {COLS} FROM users WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM users WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "user")
 }
 
@@ -96,18 +99,20 @@ pub async fn get(pool: &PgPool, id: Uuid) -> Result<User> {
 /// "no such user" into a distinguishable response would make the sign-in
 /// endpoints an account enumeration oracle.
 pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<User>> {
-    let row = sqlx::query_as::<_, User>(&format!("SELECT {COLS} FROM users WHERE email = $1"))
-        .bind(email.trim().to_lowercase())
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM users WHERE email = $1"
+    )))
+    .bind(email.trim().to_lowercase())
+    .fetch_optional(pool)
+    .await?;
     Ok(row)
 }
 
 /// List users, newest first. Admin surface only.
 pub async fn list(pool: &PgPool, limit: Option<i64>, offset: i64) -> Result<Vec<User>> {
-    let rows = sqlx::query_as::<_, User>(&format!(
+    let rows = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM users ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2"
-    ))
+    )))
     .bind(clamp_limit(limit))
     .bind(offset.max(0))
     .fetch_all(pool)
@@ -133,9 +138,9 @@ pub async fn update_profile(
     name: &str,
     avatar_url: Option<&str>,
 ) -> Result<User> {
-    let row = sqlx::query_as::<_, User>(&format!(
+    let row = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "UPDATE users SET name = $2, avatar_url = $3 WHERE id = $1 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(name.trim())
     .bind(avatar_url)

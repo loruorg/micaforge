@@ -787,7 +787,7 @@ mod tests {
 mod live {
     use axum::body::Body;
     use axum::http::Request;
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     use micaforge_core::new_id;
     use micaforge_store::models::sites;
     use micaforge_store::{TableWriter, WriterCfg};
@@ -800,7 +800,7 @@ mod live {
     /// The SDK's signature: hex HMAC-SHA256 over `"{t}.{body}"`.
     fn sign(key: &str, body: &str) -> String {
         let t = chrono::Utc::now().timestamp();
-        let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key.as_bytes()).unwrap();
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(key.as_bytes()).unwrap();
         mac.update(format!("{t}.{body}").as_bytes());
         format!("t={t},v1={}", hex::encode(mac.finalize().into_bytes()))
     }

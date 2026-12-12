@@ -8,6 +8,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -75,10 +76,10 @@ pub async fn create_conversation(
     user_id: Uuid,
     title: &str,
 ) -> Result<Conversation> {
-    let row = sqlx::query_as::<_, Conversation>(&format!(
+    let row = sqlx::query_as::<_, Conversation>(AssertSqlSafe(format!(
         "INSERT INTO ai_conversations (id, site_id, user_id, title)
          VALUES ($1, $2, $3, $4) RETURNING {CONV_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(user_id)
@@ -90,9 +91,9 @@ pub async fn create_conversation(
 
 /// One conversation, only if it belongs to `user_id`.
 pub async fn get_conversation(pool: &PgPool, id: Uuid, user_id: Uuid) -> Result<Conversation> {
-    let row = sqlx::query_as::<_, Conversation>(&format!(
+    let row = sqlx::query_as::<_, Conversation>(AssertSqlSafe(format!(
         "SELECT {CONV_COLS} FROM ai_conversations WHERE id = $1 AND user_id = $2"
-    ))
+    )))
     .bind(id)
     .bind(user_id)
     .fetch_optional(pool)
@@ -147,10 +148,10 @@ pub async fn add_message(
     error: Option<&str>,
 ) -> Result<Message> {
     let mut tx = pool.begin().await?;
-    let row = sqlx::query_as::<_, Message>(&format!(
+    let row = sqlx::query_as::<_, Message>(AssertSqlSafe(format!(
         "INSERT INTO ai_messages (id, conversation_id, role, content, tool_calls, error)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING {MSG_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(conversation_id)
     .bind(role)
@@ -169,9 +170,9 @@ pub async fn add_message(
 
 /// Every message in a conversation, oldest first.
 pub async fn list_messages(pool: &PgPool, conversation_id: Uuid) -> Result<Vec<Message>> {
-    let rows = sqlx::query_as::<_, Message>(&format!(
+    let rows = sqlx::query_as::<_, Message>(AssertSqlSafe(format!(
         "SELECT {MSG_COLS} FROM ai_messages WHERE conversation_id = $1 ORDER BY created_at, id"
-    ))
+    )))
     .bind(conversation_id)
     .fetch_all(pool)
     .await?;

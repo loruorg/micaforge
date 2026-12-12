@@ -157,10 +157,10 @@ pub async fn connect(url: &str) -> Result<Kv> {
 /// for minutes and a hung Valkey made them wait forever.
 fn manager_config() -> ConnectionManagerConfig {
     ConnectionManagerConfig::new()
-        .set_connection_timeout(CONNECTION_TIMEOUT)
-        .set_response_timeout(RESPONSE_TIMEOUT)
+        .set_connection_timeout(Some(CONNECTION_TIMEOUT))
+        .set_response_timeout(Some(RESPONSE_TIMEOUT))
         .set_number_of_retries(RECONNECT_RETRIES)
-        .set_max_delay(1_000)
+        .set_max_delay(Duration::from_secs(1))
 }
 
 /// How long calls fail at once after Valkey stopped answering.
@@ -743,7 +743,7 @@ mod tests {
 
     #[test]
     fn a_wrong_command_does_not_open_the_breaker() {
-        let wrong = redis::RedisError::from((redis::ErrorKind::TypeError, "WRONGTYPE"));
+        let wrong = redis::RedisError::from((redis::ErrorKind::UnexpectedReturnType, "WRONGTYPE"));
         assert!(!is_outage(&wrong));
         let refused =
             redis::RedisError::from(std::io::Error::from(std::io::ErrorKind::ConnectionRefused));

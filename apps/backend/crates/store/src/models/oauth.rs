@@ -15,6 +15,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -132,11 +133,11 @@ pub async fn create_client(
     client_secret_hash: Option<&str>,
     client_uri: Option<&str>,
 ) -> Result<Client> {
-    let row = sqlx::query_as::<_, Client>(&format!(
+    let row = sqlx::query_as::<_, Client>(AssertSqlSafe(format!(
         "INSERT INTO oauth_clients (id, client_id, client_name, redirect_uris,
              token_endpoint_auth_method, client_secret_hash, client_uri)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING {CLIENT_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(client_id)
     .bind(client_name)
@@ -151,9 +152,9 @@ pub async fn create_client(
 
 /// A client by its public id.
 pub async fn find_client(pool: &PgPool, client_id: &str) -> Result<Option<Client>> {
-    let row = sqlx::query_as::<_, Client>(&format!(
+    let row = sqlx::query_as::<_, Client>(AssertSqlSafe(format!(
         "SELECT {CLIENT_COLS} FROM oauth_clients WHERE client_id = $1"
-    ))
+    )))
     .bind(client_id)
     .fetch_optional(pool)
     .await?;
@@ -162,9 +163,9 @@ pub async fn find_client(pool: &PgPool, client_id: &str) -> Result<Option<Client
 
 /// A client by its row id.
 pub async fn get_client(pool: &PgPool, id: Uuid) -> Result<Client> {
-    let row = sqlx::query_as::<_, Client>(&format!(
+    let row = sqlx::query_as::<_, Client>(AssertSqlSafe(format!(
         "SELECT {CLIENT_COLS} FROM oauth_clients WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -183,11 +184,11 @@ pub async fn create_grant(
     resource: &str,
     tokens: &TokenPair<'_>,
 ) -> Result<Grant> {
-    let row = sqlx::query_as::<_, Grant>(&format!(
+    let row = sqlx::query_as::<_, Grant>(AssertSqlSafe(format!(
         "INSERT INTO oauth_grants (id, client_id, user_id, org_id, scopes, resource, access_prefix,
              access_hash, access_expires_at, refresh_hash, refresh_expires_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING {GRANT_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(client_id)
     .bind(user_id)
@@ -209,9 +210,9 @@ pub async fn create_grant(
 /// A `Vec`: the caller compares the full digest in constant time, exactly as
 /// API keys are checked.
 pub async fn find_by_access_prefix(pool: &PgPool, prefix: &str) -> Result<Vec<Grant>> {
-    let rows = sqlx::query_as::<_, Grant>(&format!(
+    let rows = sqlx::query_as::<_, Grant>(AssertSqlSafe(format!(
         "SELECT {GRANT_COLS} FROM oauth_grants WHERE access_prefix = $1 AND revoked_at IS NULL"
-    ))
+    )))
     .bind(prefix)
     .fetch_all(pool)
     .await?;
@@ -220,9 +221,9 @@ pub async fn find_by_access_prefix(pool: &PgPool, prefix: &str) -> Result<Vec<Gr
 
 /// The live grant whose current refresh digest is `hash`.
 pub async fn find_by_refresh(pool: &PgPool, hash: &str) -> Result<Option<Grant>> {
-    let row = sqlx::query_as::<_, Grant>(&format!(
+    let row = sqlx::query_as::<_, Grant>(AssertSqlSafe(format!(
         "SELECT {GRANT_COLS} FROM oauth_grants WHERE refresh_hash = $1 AND revoked_at IS NULL"
-    ))
+    )))
     .bind(hash)
     .fetch_optional(pool)
     .await?;
@@ -231,9 +232,9 @@ pub async fn find_by_refresh(pool: &PgPool, hash: &str) -> Result<Option<Grant>>
 
 /// The grant whose *previous* refresh digest is `hash`: a replayed token.
 pub async fn find_by_previous_refresh(pool: &PgPool, hash: &str) -> Result<Option<Grant>> {
-    let row = sqlx::query_as::<_, Grant>(&format!(
+    let row = sqlx::query_as::<_, Grant>(AssertSqlSafe(format!(
         "SELECT {GRANT_COLS} FROM oauth_grants WHERE previous_refresh_hash = $1"
-    ))
+    )))
     .bind(hash)
     .fetch_optional(pool)
     .await?;
@@ -242,9 +243,9 @@ pub async fn find_by_previous_refresh(pool: &PgPool, hash: &str) -> Result<Optio
 
 /// A grant by id.
 pub async fn get_grant(pool: &PgPool, id: Uuid) -> Result<Grant> {
-    let row = sqlx::query_as::<_, Grant>(&format!(
+    let row = sqlx::query_as::<_, Grant>(AssertSqlSafe(format!(
         "SELECT {GRANT_COLS} FROM oauth_grants WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -260,13 +261,13 @@ pub async fn rotate(
     old_refresh_hash: &str,
     tokens: &TokenPair<'_>,
 ) -> Result<Option<Grant>> {
-    let row = sqlx::query_as::<_, Grant>(&format!(
+    let row = sqlx::query_as::<_, Grant>(AssertSqlSafe(format!(
         "UPDATE oauth_grants SET access_prefix = $3, access_hash = $4, access_expires_at = $5,
              refresh_hash = $6, refresh_expires_at = $7, previous_refresh_hash = $2,
              last_used_at = now()
          WHERE id = $1 AND refresh_hash = $2 AND revoked_at IS NULL
          RETURNING {GRANT_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(old_refresh_hash)
     .bind(tokens.access_prefix)

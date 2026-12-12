@@ -8,6 +8,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -165,7 +166,7 @@ pub async fn create(pool: &PgPool, id: Uuid, new: &NewFeedback<'_>) -> Result<Fe
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Feedback> {
-    let row = sqlx::query_as::<_, Feedback>(&format!("{SELECT} WHERE f.id = $1"))
+    let row = sqlx::query_as::<_, Feedback>(AssertSqlSafe(format!("{SELECT} WHERE f.id = $1")))
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -174,10 +175,10 @@ pub async fn get(pool: &PgPool, id: Uuid) -> Result<Feedback> {
 
 /// A person's own reports, newest first.
 pub async fn for_user(pool: &PgPool, user_id: Uuid, limit: i64) -> Result<Vec<Feedback>> {
-    let rows = sqlx::query_as::<_, Feedback>(&format!(
+    let rows = sqlx::query_as::<_, Feedback>(AssertSqlSafe(format!(
         "{SELECT} WHERE f.reporter_user_id = $1 AND f.api_key_id IS NULL
          ORDER BY f.created_at DESC LIMIT $2"
-    ))
+    )))
     .bind(user_id)
     .bind(limit)
     .fetch_all(pool)
@@ -187,9 +188,9 @@ pub async fn for_user(pool: &PgPool, user_id: Uuid, limit: i64) -> Result<Vec<Fe
 
 /// The reports one API key sent, newest first.
 pub async fn for_api_key(pool: &PgPool, key_id: Uuid, limit: i64) -> Result<Vec<Feedback>> {
-    let rows = sqlx::query_as::<_, Feedback>(&format!(
+    let rows = sqlx::query_as::<_, Feedback>(AssertSqlSafe(format!(
         "{SELECT} WHERE f.api_key_id = $1 ORDER BY f.created_at DESC LIMIT $2"
-    ))
+    )))
     .bind(key_id)
     .bind(limit)
     .fetch_all(pool)
@@ -204,12 +205,12 @@ pub async fn list(
     limit: i64,
     offset: i64,
 ) -> Result<(Vec<Feedback>, i64)> {
-    let rows = sqlx::query_as::<_, Feedback>(&format!(
+    let rows = sqlx::query_as::<_, Feedback>(AssertSqlSafe(format!(
         "{SELECT} WHERE ($1::text IS NULL OR f.status = $1)
            AND ($2::text IS NULL OR f.kind = $2)
            AND ($3::text IS NULL OR f.source = $3)
          ORDER BY f.created_at DESC LIMIT $4 OFFSET $5"
-    ))
+    )))
     .bind(filter.status)
     .bind(filter.kind)
     .bind(filter.source)

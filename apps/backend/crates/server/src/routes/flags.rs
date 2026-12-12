@@ -1562,7 +1562,11 @@ pub(crate) mod tests {
             environment: String::new(),
             count,
         };
-        let mut insert = ch.client().insert::<FlagEventRow>("flag_events").unwrap();
+        let mut insert = ch
+            .client()
+            .insert::<FlagEventRow>("flag_events")
+            .await
+            .unwrap();
         for r in [
             row(9, "hero", "a", "evaluation", 3),
             row(9, "hero", "a", "evaluation", 2),

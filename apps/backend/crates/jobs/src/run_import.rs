@@ -816,7 +816,7 @@ async fn clear_previous(ctx: &JobCtx, import: Uuid, site_id: u16) -> Result<()> 
         .bind(site_id)
         // `2` waits for the mutation to finish everywhere, not just to be
         // accepted. Anything less and the re-insert races the delete.
-        .with_option("mutations_sync", "2")
+        .with_setting("mutations_sync", "2")
         .bind(import.to_string())
         .execute()
         .await
@@ -826,12 +826,13 @@ async fn clear_previous(ctx: &JobCtx, import: Uuid, site_id: u16) -> Result<()> 
 /// Insert typed rows.
 async fn insert_rows<T>(ctx: &JobCtx, table: &str, rows: &[T]) -> Result<()>
 where
-    T: clickhouse::Row + serde::Serialize + Send + Sync + 'static,
+    T: clickhouse::RowOwned + clickhouse::RowWrite + serde::Serialize + Send + Sync,
 {
     let mut insert = ctx
         .ch
         .client()
         .insert::<T>(table)
+        .await
         .map_err(|e| Error::Database(format!("clickhouse insert {table}: {e}")))?;
 
     for row in rows {

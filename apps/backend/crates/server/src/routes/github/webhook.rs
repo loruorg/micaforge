@@ -35,7 +35,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use chrono::{DateTime, TimeZone, Utc};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use micaforge_core::{new_id, Error, Result};
 use micaforge_store::models::github::{
     self as store, DeliveryHead, InstallationFields, LinkRepo, NewEvent, NoteDraft,
@@ -85,7 +85,7 @@ pub fn verify_signature(secret: &str, header: &str, body: &[u8]) -> bool {
     let Ok(given) = hex::decode(hex_sig) else {
         return false;
     };
-    let Ok(mut mac) = <Hmac<Sha256> as Mac>::new_from_slice(secret.as_bytes()) else {
+    let Ok(mut mac) = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.as_bytes()) else {
         return false;
     };
     mac.update(body);

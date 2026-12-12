@@ -355,7 +355,7 @@ mod tests {
         let (_, start, end) = month_bounds(now);
         let last_month = start - chrono::Duration::days(2);
 
-        let mut events = ch.client().insert::<EventRow>("events").unwrap();
+        let mut events = ch.client().insert::<EventRow>("events").await.unwrap();
         for (site_id, timestamp) in [(3u16, now), (3, now), (4, now), (3, last_month), (9, now)] {
             events
                 .write(&EventRow {
@@ -367,7 +367,11 @@ mod tests {
                 .unwrap();
         }
         events.end().await.unwrap();
-        let mut agents = ch.client().insert::<AgentEventRow>("agent_events").unwrap();
+        let mut agents = ch
+            .client()
+            .insert::<AgentEventRow>("agent_events")
+            .await
+            .unwrap();
         agents
             .write(&AgentEventRow {
                 site_id: 4,

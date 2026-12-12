@@ -8,6 +8,7 @@
 
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -46,10 +47,10 @@ pub async fn create(
     conditions: &Json,
     value_cents: i64,
 ) -> Result<Goal> {
-    let row = sqlx::query_as::<_, Goal>(&format!(
+    let row = sqlx::query_as::<_, Goal>(AssertSqlSafe(format!(
         "INSERT INTO goals (id, site_id, name, kind, conditions, value_cents)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(name.trim())
@@ -63,18 +64,20 @@ pub async fn create(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Goal> {
-    let row = sqlx::query_as::<_, Goal>(&format!("SELECT {COLS} FROM goals WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, Goal>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM goals WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "goal")
 }
 
 /// Every goal on a site.
 pub async fn list(pool: &PgPool, site_id: Uuid) -> Result<Vec<Goal>> {
-    let rows = sqlx::query_as::<_, Goal>(&format!(
+    let rows = sqlx::query_as::<_, Goal>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM goals WHERE site_id = $1 ORDER BY name ASC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -90,10 +93,10 @@ pub async fn update(
     conditions: &Json,
     value_cents: i64,
 ) -> Result<Goal> {
-    let row = sqlx::query_as::<_, Goal>(&format!(
+    let row = sqlx::query_as::<_, Goal>(AssertSqlSafe(format!(
         "UPDATE goals SET name = $2, kind = $3, conditions = $4, value_cents = $5
          WHERE id = $1 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(name.trim())
     .bind(kind)

@@ -17,9 +17,9 @@ codegen-units = 1
 [workspace.dependencies]
 # HTTP
 axum = { version = "0.8", features = ["macros", "json", "query"] }
-axum-extra = { version = "0.10", features = ["cookie", "typed-header"] }
+axum-extra = { version = "0.12", features = ["cookie", "typed-header"] }
 tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip", "limit", "catch-panic", "set-header"] }
+tower-http = { version = "0.7", features = ["cors", "trace", "compression-gzip", "limit", "catch-panic", "set-header"] }
 http = "1"
 
 # Runtime
@@ -28,30 +28,30 @@ tokio-stream = "0.1"
 futures = "0.3"
 
 # Storage
-sqlx = { version = "0.8", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls", "uuid", "chrono", "json", "migrate", "bigdecimal"] }
-clickhouse = { version = "0.13", features = ["rustls-tls", "uuid", "chrono"] }
-redis = { version = "0.32", features = ["tokio-comp", "connection-manager", "script"] }
+sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls", "uuid", "chrono", "json", "migrate", "bigdecimal"] }
+clickhouse = { version = "0.15", features = ["rustls-tls", "uuid", "chrono"] }
+redis = { version = "1.8", features = ["tokio-comp", "connection-manager", "script"] }
 
 # Crypto / auth
-argon2 = "0.5"
-chacha20poly1305 = "0.10"
+argon2 = "0.6"
+chacha20poly1305 = "0.11"
 blake3 = "1"
-sha2 = "0.10"
+sha2 = "0.11"
 # HMAC-SHA1, for one purpose only: Vercel signs drain deliveries with it.
-sha1 = "0.10"
-hmac = "0.12"
+sha1 = "0.11"
+hmac = "0.13"
 subtle = "2"
-rand = "0.9"
+rand = "0.10"
 hex = "0.4"
-base64 = "0.22"
-jsonwebtoken = "9"
-totp-rs = { version = "5", features = ["gen_secret"] }
+base64 = "0.23"
+jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
+totp-rs = { version = "6", default-features = false, features = ["std", "gen_secret"] }
 # Discord signs every interaction with Ed25519; the dalek crate is the
 # maintained, audited implementation the Rust ecosystem uses for it.
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 
 # HTTP client
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip", "stream"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form", "gzip", "stream"] }
 
 # Parsing / data
 serde = { version = "1", features = ["derive"] }
@@ -65,13 +65,13 @@ chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10"
 uuid = { version = "1", features = ["v7", "v4", "serde"] }
 ipnet = { version = "2", features = ["serde"] }
-maxminddb = "0.26"
+maxminddb = "0.33"
 woothee = "0.13"
 publicsuffix = "2"
 flate2 = "1"
 # Short-link QR codes, drawn as SVG. No default features: the PNG renderer
 # would pull in the `image` crate for a format the dashboard does not offer.
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 
 # Observability
 tracing = "0.1"
@@ -82,8 +82,8 @@ thiserror = "2"
 anyhow = "1"
 async-trait = "0.1"
 dotenvy = "0.15"
-validator = { version = "0.20", features = ["derive"] }
-cron = "0.15"
+validator = { version = "0.21", features = ["derive"] }
+cron = "0.17"
 lettre = { version = "0.11", default-features = false, features = ["tokio1-rustls-tls", "smtp-transport", "builder"] }
 
 # internal

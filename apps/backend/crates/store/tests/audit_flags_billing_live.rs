@@ -22,6 +22,7 @@ use micaforge_store::models::flags::{self, FlagFields};
 use micaforge_store::models::{error_states, keys, oauth_identities, orgs, site_ops, sites, users};
 use micaforge_store::pg::{self, PgPool};
 use serde_json::json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 /// A migrated database of its own, and how to drop it.
@@ -37,7 +38,7 @@ impl Db {
             .expect("set MICAFORGE_TEST_DATABASE_URL to run this test");
         let name = format!("mf_test_{}", micaforge_core::crypto::numeric_code(9));
         let admin = pg::connect(&admin_url).await.unwrap();
-        sqlx::query(&format!("CREATE DATABASE {name}"))
+        sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {name}")))
             .execute(&admin)
             .await
             .unwrap();
@@ -55,10 +56,10 @@ impl Db {
     async fn finish(self) {
         self.pool.close().await;
         let admin = pg::connect(&self.admin_url).await.unwrap();
-        let _ = sqlx::query(&format!(
+        let _ = sqlx::query(AssertSqlSafe(format!(
             "DROP DATABASE IF EXISTS {} WITH (FORCE)",
             self.name
-        ))
+        )))
         .execute(&admin)
         .await;
     }

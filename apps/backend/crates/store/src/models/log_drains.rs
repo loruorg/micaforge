@@ -16,6 +16,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -63,11 +64,11 @@ pub async fn create(
     verify_token: Option<&str>,
     created_by: Option<Uuid>,
 ) -> Result<LogDrain> {
-    let row = sqlx::query_as::<_, LogDrain>(&format!(
+    let row = sqlx::query_as::<_, LogDrain>(AssertSqlSafe(format!(
         "INSERT INTO log_drains (id, site_id, provider, secret_sealed, verify_token, created_by)
          VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(provider)
@@ -84,19 +85,20 @@ pub async fn create(
 /// For the collection route only, which has nothing but the id and reads the
 /// row fresh on every delivery, so a rotated secret stops verifying at once.
 pub async fn find(pool: &PgPool, id: Uuid) -> Result<Option<LogDrain>> {
-    let row =
-        sqlx::query_as::<_, LogDrain>(&format!("SELECT {COLS} FROM log_drains WHERE id = $1"))
-            .bind(id)
-            .fetch_optional(pool)
-            .await?;
+    let row = sqlx::query_as::<_, LogDrain>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM log_drains WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     Ok(row)
 }
 
 /// One drain of one site. A drain of another site is `not_found`.
 pub async fn get_for_site(pool: &PgPool, site_id: Uuid, id: Uuid) -> Result<LogDrain> {
-    let row = sqlx::query_as::<_, LogDrain>(&format!(
+    let row = sqlx::query_as::<_, LogDrain>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM log_drains WHERE id = $1 AND site_id = $2"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .fetch_optional(pool)
@@ -106,9 +108,9 @@ pub async fn get_for_site(pool: &PgPool, site_id: Uuid, id: Uuid) -> Result<LogD
 
 /// Every drain of one site, oldest first.
 pub async fn list_for_site(pool: &PgPool, site_id: Uuid) -> Result<Vec<LogDrain>> {
-    let rows = sqlx::query_as::<_, LogDrain>(&format!(
+    let rows = sqlx::query_as::<_, LogDrain>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM log_drains WHERE site_id = $1 ORDER BY id"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -132,9 +134,9 @@ pub async fn set_secret(
     id: Uuid,
     secret_sealed: &str,
 ) -> Result<LogDrain> {
-    let row = sqlx::query_as::<_, LogDrain>(&format!(
+    let row = sqlx::query_as::<_, LogDrain>(AssertSqlSafe(format!(
         "UPDATE log_drains SET secret_sealed = $3 WHERE id = $1 AND site_id = $2 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(secret_sealed)
@@ -150,9 +152,9 @@ pub async fn set_verify_token(
     id: Uuid,
     verify_token: Option<&str>,
 ) -> Result<LogDrain> {
-    let row = sqlx::query_as::<_, LogDrain>(&format!(
+    let row = sqlx::query_as::<_, LogDrain>(AssertSqlSafe(format!(
         "UPDATE log_drains SET verify_token = $3 WHERE id = $1 AND site_id = $2 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(verify_token)

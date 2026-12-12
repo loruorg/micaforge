@@ -12,6 +12,7 @@ use micaforge_core::new_id;
 use micaforge_store::models::session_questions as questions;
 use micaforge_store::pg;
 use serde_json::json;
+use sqlx::AssertSqlSafe;
 
 #[tokio::test]
 #[ignore = "needs a Postgres server"]
@@ -20,7 +21,7 @@ async fn a_question_runs_closes_once_and_belongs_to_its_asker() {
         .expect("set MICAFORGE_TEST_DATABASE_URL to run this test");
     let database = format!("mf_live_questions_{}", std::process::id());
     let admin = pg::connect(&admin_url).await.unwrap();
-    sqlx::query(&format!("CREATE DATABASE {database}"))
+    sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {database}")))
         .execute(&admin)
         .await
         .unwrap();
@@ -120,7 +121,7 @@ async fn a_question_runs_closes_once_and_belongs_to_its_asker() {
     );
 
     pool.close().await;
-    sqlx::query(&format!("DROP DATABASE {database}"))
+    sqlx::query(AssertSqlSafe(format!("DROP DATABASE {database}")))
         .execute(&admin)
         .await
         .unwrap();

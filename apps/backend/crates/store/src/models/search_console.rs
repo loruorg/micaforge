@@ -12,6 +12,7 @@
 
 use chrono::{DateTime, NaiveDate, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -75,9 +76,9 @@ const COLS: &str = "site_id, connected_by, refresh_token_sealed, property, statu
 
 /// The site's connection, if it has one.
 pub async fn find(pool: &PgPool, site_id: Uuid) -> Result<Option<Connection>> {
-    let row = sqlx::query_as::<_, Connection>(&format!(
+    let row = sqlx::query_as::<_, Connection>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM search_console_connections WHERE site_id = $1"
-    ))
+    )))
     .bind(site_id)
     .fetch_optional(pool)
     .await?;
@@ -102,7 +103,7 @@ pub async fn upsert_grant(
     connected_by: Uuid,
     sealed: &[u8],
 ) -> Result<Connection> {
-    let row = sqlx::query_as::<_, Connection>(&format!(
+    let row = sqlx::query_as::<_, Connection>(AssertSqlSafe(format!(
         "INSERT INTO search_console_connections (site_id, connected_by, refresh_token_sealed, status)
          VALUES ($1, $2, $3, 'pending')
          ON CONFLICT (site_id) DO UPDATE SET
@@ -117,7 +118,7 @@ pub async fn upsert_grant(
              last_error_at = NULL,
              updated_at = now()
          RETURNING {COLS}"
-    ))
+    )))
     .bind(site_id)
     .bind(connected_by)
     .bind(sealed)
@@ -136,7 +137,7 @@ pub async fn set_property(
     property: &str,
     backfill_until: NaiveDate,
 ) -> Result<Connection> {
-    let row = sqlx::query_as::<_, Connection>(&format!(
+    let row = sqlx::query_as::<_, Connection>(AssertSqlSafe(format!(
         "UPDATE search_console_connections SET
              property = $2,
              status = 'active',
@@ -148,7 +149,7 @@ pub async fn set_property(
              updated_at = now()
          WHERE site_id = $1 AND refresh_token_sealed IS NOT NULL
          RETURNING {COLS}"
-    ))
+    )))
     .bind(site_id)
     .bind(property)
     .bind(backfill_until)
@@ -159,9 +160,9 @@ pub async fn set_property(
 
 /// Remove the connection. Returns the row that was removed, if any.
 pub async fn delete(pool: &PgPool, site_id: Uuid) -> Result<Option<Connection>> {
-    let row = sqlx::query_as::<_, Connection>(&format!(
+    let row = sqlx::query_as::<_, Connection>(AssertSqlSafe(format!(
         "DELETE FROM search_console_connections WHERE site_id = $1 RETURNING {COLS}"
-    ))
+    )))
     .bind(site_id)
     .fetch_optional(pool)
     .await?;
@@ -170,11 +171,11 @@ pub async fn delete(pool: &PgPool, site_id: Uuid) -> Result<Option<Connection>> 
 
 /// Every connection the daily sweep should sync.
 pub async fn list_syncable(pool: &PgPool) -> Result<Vec<Connection>> {
-    let rows = sqlx::query_as::<_, Connection>(&format!(
+    let rows = sqlx::query_as::<_, Connection>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM search_console_connections
          WHERE status = 'active' AND property IS NOT NULL AND refresh_token_sealed IS NOT NULL
          ORDER BY last_sync_finished_at NULLS FIRST"
-    ))
+    )))
     .fetch_all(pool)
     .await?;
     Ok(rows)
@@ -186,7 +187,7 @@ pub async fn list_syncable(pool: &PgPool) -> Result<Vec<Connection>> {
 /// syncable (disconnected, revoked, or without a property). One conditional
 /// statement, so two workers cannot both win.
 pub async fn take_lease(pool: &PgPool, site_id: Uuid, secs: i64) -> Result<Option<Connection>> {
-    let row = sqlx::query_as::<_, Connection>(&format!(
+    let row = sqlx::query_as::<_, Connection>(AssertSqlSafe(format!(
         "UPDATE search_console_connections SET
              lease_until = now() + make_interval(secs => $2::double precision),
              last_sync_started_at = now(),
@@ -195,7 +196,7 @@ pub async fn take_lease(pool: &PgPool, site_id: Uuid, secs: i64) -> Result<Optio
            AND status = 'active' AND property IS NOT NULL AND refresh_token_sealed IS NOT NULL
            AND (lease_until IS NULL OR lease_until < now())
          RETURNING {COLS}"
-    ))
+    )))
     .bind(site_id)
     .bind(secs as f64)
     .fetch_optional(pool)

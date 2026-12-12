@@ -14,6 +14,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -91,7 +92,7 @@ pub async fn upsert_agent(
     docs_url: Option<&str>,
     respects_robots: bool,
 ) -> Result<AgentCatalogEntry> {
-    let row = sqlx::query_as::<_, AgentCatalogEntry>(&format!(
+    let row = sqlx::query_as::<_, AgentCatalogEntry>(AssertSqlSafe(format!(
         "INSERT INTO agent_catalog
            (slug, display_name, operator, purpose, ua_patterns, ip_ranges,
             rdns_suffixes, docs_url, respects_robots, updated_at)
@@ -107,7 +108,7 @@ pub async fn upsert_agent(
            respects_robots = EXCLUDED.respects_robots,
            updated_at = now()
          RETURNING {CATALOG_COLS}"
-    ))
+    )))
     .bind(slug)
     .bind(display_name)
     .bind(operator)
@@ -124,9 +125,9 @@ pub async fn upsert_agent(
 
 /// Fetch one catalog entry.
 pub async fn get_agent(pool: &PgPool, slug: &str) -> Result<AgentCatalogEntry> {
-    let row = sqlx::query_as::<_, AgentCatalogEntry>(&format!(
+    let row = sqlx::query_as::<_, AgentCatalogEntry>(AssertSqlSafe(format!(
         "SELECT {CATALOG_COLS} FROM agent_catalog WHERE slug = $1"
-    ))
+    )))
     .bind(slug)
     .fetch_optional(pool)
     .await?;
@@ -139,9 +140,9 @@ pub async fn get_agent(pool: &PgPool, slug: &str) -> Result<AgentCatalogEntry> {
 /// user-agent against every pattern is a per-request operation on the ingest
 /// path, and it cannot be a database round trip.
 pub async fn list_agents(pool: &PgPool) -> Result<Vec<AgentCatalogEntry>> {
-    let rows = sqlx::query_as::<_, AgentCatalogEntry>(&format!(
+    let rows = sqlx::query_as::<_, AgentCatalogEntry>(AssertSqlSafe(format!(
         "SELECT {CATALOG_COLS} FROM agent_catalog ORDER BY operator ASC, slug ASC"
-    ))
+    )))
     .fetch_all(pool)
     .await?;
     Ok(rows)
@@ -152,9 +153,9 @@ pub async fn list_agents_by_operator(
     pool: &PgPool,
     operator: &str,
 ) -> Result<Vec<AgentCatalogEntry>> {
-    let rows = sqlx::query_as::<_, AgentCatalogEntry>(&format!(
+    let rows = sqlx::query_as::<_, AgentCatalogEntry>(AssertSqlSafe(format!(
         "SELECT {CATALOG_COLS} FROM agent_catalog WHERE operator = $1 ORDER BY slug ASC"
-    ))
+    )))
     .bind(operator)
     .fetch_all(pool)
     .await?;
@@ -182,7 +183,7 @@ pub async fn upsert_policy(
     llms_txt: Option<&str>,
     parsed: &Json,
 ) -> Result<SitePolicy> {
-    let row = sqlx::query_as::<_, SitePolicy>(&format!(
+    let row = sqlx::query_as::<_, SitePolicy>(AssertSqlSafe(format!(
         "INSERT INTO site_policy (site_id, robots_txt, llms_txt, fetched_at, parsed)
          VALUES ($1, $2, $3, now(), $4)
          ON CONFLICT (site_id) DO UPDATE SET
@@ -191,7 +192,7 @@ pub async fn upsert_policy(
            fetched_at = now(),
            parsed = EXCLUDED.parsed
          RETURNING {POLICY_COLS}"
-    ))
+    )))
     .bind(site_id)
     .bind(robots_txt)
     .bind(llms_txt)
@@ -206,9 +207,9 @@ pub async fn upsert_policy(
 /// `Option`, not a `404`: a site that has never been crawled has no policy row,
 /// and that is a normal state the policy screen renders as "not fetched yet".
 pub async fn get_policy(pool: &PgPool, site_id: Uuid) -> Result<Option<SitePolicy>> {
-    let row = sqlx::query_as::<_, SitePolicy>(&format!(
+    let row = sqlx::query_as::<_, SitePolicy>(AssertSqlSafe(format!(
         "SELECT {POLICY_COLS} FROM site_policy WHERE site_id = $1"
-    ))
+    )))
     .bind(site_id)
     .fetch_optional(pool)
     .await?;
@@ -224,12 +225,12 @@ pub async fn stale_policies(
     before: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<SitePolicy>> {
-    let rows = sqlx::query_as::<_, SitePolicy>(&format!(
+    let rows = sqlx::query_as::<_, SitePolicy>(AssertSqlSafe(format!(
         "SELECT {POLICY_COLS} FROM site_policy
          WHERE fetched_at IS NULL OR fetched_at < $1
          ORDER BY fetched_at ASC NULLS FIRST
          LIMIT $2"
-    ))
+    )))
     .bind(before)
     .bind(limit.max(1))
     .fetch_all(pool)

@@ -37,7 +37,8 @@ services:
       retries: 10
 
   clickhouse:
-    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:latest-alpine}
+    # The LTS line docker-compose.yml runs. Move both together.
+    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.8-alpine}
     restart: unless-stopped
     ports:
       # 8123 is the HTTP interface the server uses. 9000 is the native
@@ -70,7 +71,7 @@ services:
       start_period: 30s
 
   valkey:
-    image: ${VALKEY_IMAGE:-valkey/valkey:8-alpine}
+    image: ${VALKEY_IMAGE:-valkey/valkey:9-alpine}
     restart: unless-stopped
     ports:
       - "127.0.0.1:${DEV_VALKEY_PORT:-6379}:6379"

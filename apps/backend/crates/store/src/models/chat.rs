@@ -8,6 +8,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -74,14 +75,14 @@ pub async fn link(
     label: &str,
     created_by: Option<Uuid>,
 ) -> Result<ChatLink> {
-    let row = sqlx::query_as::<_, ChatLink>(&format!(
+    let row = sqlx::query_as::<_, ChatLink>(AssertSqlSafe(format!(
         "INSERT INTO chat_links (id, org_id, site_id, platform, workspace_id, channel_id, label, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (platform, workspace_id, channel_id) DO UPDATE SET
              org_id = EXCLUDED.org_id, site_id = EXCLUDED.site_id, label = EXCLUDED.label,
              created_by = EXCLUDED.created_by, created_at = now()
          RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(org_id)
     .bind(site_id)
@@ -102,9 +103,9 @@ pub async fn find(
     workspace_id: &str,
     channel_id: &str,
 ) -> Result<Option<ChatLink>> {
-    let row = sqlx::query_as::<_, ChatLink>(&format!(
+    let row = sqlx::query_as::<_, ChatLink>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM chat_links WHERE platform = $1 AND workspace_id = $2 AND channel_id = $3"
-    ))
+    )))
     .bind(platform)
     .bind(workspace_id)
     .bind(channel_id)
@@ -115,19 +116,20 @@ pub async fn find(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<ChatLink> {
-    let row =
-        sqlx::query_as::<_, ChatLink>(&format!("SELECT {COLS} FROM chat_links WHERE id = $1"))
-            .bind(id)
-            .fetch_optional(pool)
-            .await?;
+    let row = sqlx::query_as::<_, ChatLink>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM chat_links WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "chat link")
 }
 
 /// Every link of a site.
 pub async fn for_site(pool: &PgPool, site_id: Uuid) -> Result<Vec<ChatLink>> {
-    let rows = sqlx::query_as::<_, ChatLink>(&format!(
+    let rows = sqlx::query_as::<_, ChatLink>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM chat_links WHERE site_id = $1 ORDER BY created_at"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;

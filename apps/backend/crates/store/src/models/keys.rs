@@ -11,6 +11,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -64,11 +65,11 @@ pub async fn create(
     scopes: &Json,
     expires_at: Option<DateTime<Utc>>,
 ) -> Result<ApiKey> {
-    let row = sqlx::query_as::<_, ApiKey>(&format!(
+    let row = sqlx::query_as::<_, ApiKey>(AssertSqlSafe(format!(
         "INSERT INTO api_keys (id, org_id, site_id, name, prefix, hash, scopes, expires_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(org_id)
     .bind(site_id)
@@ -84,10 +85,12 @@ pub async fn create(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<ApiKey> {
-    let row = sqlx::query_as::<_, ApiKey>(&format!("SELECT {COLS} FROM api_keys WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, ApiKey>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM api_keys WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "api key")
 }
 
@@ -97,19 +100,20 @@ pub async fn get(pool: &PgPool, id: Uuid) -> Result<ApiKey> {
 /// caller compares the full digest against each candidate; that comparison, and
 /// not this lookup, is what authenticates.
 pub async fn find_by_prefix(pool: &PgPool, prefix: &str) -> Result<Vec<ApiKey>> {
-    let rows =
-        sqlx::query_as::<_, ApiKey>(&format!("SELECT {COLS} FROM api_keys WHERE prefix = $1"))
-            .bind(prefix)
-            .fetch_all(pool)
-            .await?;
+    let rows = sqlx::query_as::<_, ApiKey>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM api_keys WHERE prefix = $1"
+    )))
+    .bind(prefix)
+    .fetch_all(pool)
+    .await?;
     Ok(rows)
 }
 
 /// Every key in an organisation.
 pub async fn list_for_org(pool: &PgPool, org_id: Uuid) -> Result<Vec<ApiKey>> {
-    let rows = sqlx::query_as::<_, ApiKey>(&format!(
+    let rows = sqlx::query_as::<_, ApiKey>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM api_keys WHERE org_id = $1 ORDER BY id DESC"
-    ))
+    )))
     .bind(org_id)
     .fetch_all(pool)
     .await?;
@@ -131,9 +135,9 @@ pub async fn touch_last_used(pool: &PgPool, id: Uuid) -> Result<()> {
 
 /// Rename a key, or change what it may reach.
 pub async fn update(pool: &PgPool, id: Uuid, name: &str, scopes: &Json) -> Result<ApiKey> {
-    let row = sqlx::query_as::<_, ApiKey>(&format!(
+    let row = sqlx::query_as::<_, ApiKey>(AssertSqlSafe(format!(
         "UPDATE api_keys SET name = $2, scopes = $3 WHERE id = $1 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(name.trim())
     .bind(scopes)

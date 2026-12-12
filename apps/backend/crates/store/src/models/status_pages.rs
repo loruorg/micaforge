@@ -14,6 +14,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::{new_id, Result};
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -197,12 +198,12 @@ pub async fn create_page(
     f: &PageFields,
 ) -> Result<StatusPage> {
     let mut tx = pool.begin().await?;
-    let page = sqlx::query_as::<_, StatusPage>(&format!(
+    let page = sqlx::query_as::<_, StatusPage>(AssertSqlSafe(format!(
         "INSERT INTO status_pages (id, site_id, slug, title, description, logo_url,
              accent_color, footer_label, footer_url, published)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          RETURNING {PAGE_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(&f.slug)
@@ -223,11 +224,11 @@ pub async fn create_page(
 /// Replace a page's fields and its monitor list, in one transaction.
 pub async fn update_page(pool: &PgPool, id: Uuid, f: &PageFields) -> Result<StatusPage> {
     let mut tx = pool.begin().await?;
-    let page = sqlx::query_as::<_, StatusPage>(&format!(
+    let page = sqlx::query_as::<_, StatusPage>(AssertSqlSafe(format!(
         "UPDATE status_pages SET slug = $2, title = $3, description = $4, logo_url = $5,
              accent_color = $6, footer_label = $7, footer_url = $8, published = $9
          WHERE id = $1 RETURNING {PAGE_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(&f.slug)
     .bind(&f.title)
@@ -272,9 +273,9 @@ async fn write_monitors(
 
 /// Fetch by primary key.
 pub async fn get_page(pool: &PgPool, id: Uuid) -> Result<StatusPage> {
-    let row = sqlx::query_as::<_, StatusPage>(&format!(
+    let row = sqlx::query_as::<_, StatusPage>(AssertSqlSafe(format!(
         "SELECT {PAGE_COLS} FROM status_pages WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -283,9 +284,9 @@ pub async fn get_page(pool: &PgPool, id: Uuid) -> Result<StatusPage> {
 
 /// Resolve the public address. An unpublished page reads as absent.
 pub async fn get_published_by_slug(pool: &PgPool, slug: &str) -> Result<StatusPage> {
-    let row = sqlx::query_as::<_, StatusPage>(&format!(
+    let row = sqlx::query_as::<_, StatusPage>(AssertSqlSafe(format!(
         "SELECT {PAGE_COLS} FROM status_pages WHERE slug = $1 AND published"
-    ))
+    )))
     .bind(slug)
     .fetch_optional(pool)
     .await?;
@@ -294,9 +295,9 @@ pub async fn get_published_by_slug(pool: &PgPool, slug: &str) -> Result<StatusPa
 
 /// Every page of a site.
 pub async fn list_pages(pool: &PgPool, site_id: Uuid) -> Result<Vec<StatusPage>> {
-    let rows = sqlx::query_as::<_, StatusPage>(&format!(
+    let rows = sqlx::query_as::<_, StatusPage>(AssertSqlSafe(format!(
         "SELECT {PAGE_COLS} FROM status_pages WHERE site_id = $1 ORDER BY created_at, id"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -317,9 +318,9 @@ pub async fn monitors_of(pool: &PgPool, page_ids: &[Uuid]) -> Result<Vec<PageMon
     if page_ids.is_empty() {
         return Ok(Vec::new());
     }
-    let rows = sqlx::query_as::<_, PageMonitor>(&format!(
+    let rows = sqlx::query_as::<_, PageMonitor>(AssertSqlSafe(format!(
         "{PAGE_MONITOR_SELECT} WHERE pm.page_id = ANY($1) ORDER BY pm.page_id, pm.position"
-    ))
+    )))
     .bind(page_ids)
     .fetch_all(pool)
     .await?;
@@ -343,14 +344,14 @@ async fn insert_incident(
     n: &NewIncident<'_>,
 ) -> Result<StatusIncident> {
     let closed = CLOSING_STATUSES.contains(&n.status);
-    let incident = sqlx::query_as::<_, StatusIncident>(&format!(
+    let incident = sqlx::query_as::<_, StatusIncident>(AssertSqlSafe(format!(
         "INSERT INTO status_incidents (id, page_id, kind, title, status, impact,
              uptime_incident_id, automatic, monitor_ids, scheduled_start, scheduled_end,
              resolved_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
                  CASE WHEN $12 THEN now() ELSE NULL END)
          RETURNING {INCIDENT_COLS}"
-    ))
+    )))
     .bind(new_id())
     .bind(n.page_id)
     .bind(n.kind)
@@ -382,9 +383,9 @@ async fn insert_incident(
 
 /// Fetch one incident.
 pub async fn get_incident(pool: &PgPool, id: Uuid) -> Result<StatusIncident> {
-    let row = sqlx::query_as::<_, StatusIncident>(&format!(
+    let row = sqlx::query_as::<_, StatusIncident>(AssertSqlSafe(format!(
         "SELECT {INCIDENT_COLS} FROM status_incidents WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -397,10 +398,10 @@ pub async fn list_incidents(
     page_id: Uuid,
     limit: i64,
 ) -> Result<Vec<StatusIncident>> {
-    let rows = sqlx::query_as::<_, StatusIncident>(&format!(
+    let rows = sqlx::query_as::<_, StatusIncident>(AssertSqlSafe(format!(
         "SELECT {INCIDENT_COLS} FROM status_incidents WHERE page_id = $1
          ORDER BY created_at DESC, id DESC LIMIT $2"
-    ))
+    )))
     .bind(page_id)
     .bind(limit.clamp(1, 500))
     .fetch_all(pool)
@@ -415,11 +416,11 @@ pub async fn public_incidents(
     page_id: Uuid,
     since: DateTime<Utc>,
 ) -> Result<Vec<StatusIncident>> {
-    let rows = sqlx::query_as::<_, StatusIncident>(&format!(
+    let rows = sqlx::query_as::<_, StatusIncident>(AssertSqlSafe(format!(
         "SELECT {INCIDENT_COLS} FROM status_incidents
          WHERE page_id = $1 AND (resolved_at IS NULL OR resolved_at >= $2)
          ORDER BY created_at DESC, id DESC LIMIT 200"
-    ))
+    )))
     .bind(page_id)
     .bind(since)
     .fetch_all(pool)
@@ -432,10 +433,10 @@ pub async fn updates_of(pool: &PgPool, incident_ids: &[Uuid]) -> Result<Vec<Inci
     if incident_ids.is_empty() {
         return Ok(Vec::new());
     }
-    let rows = sqlx::query_as::<_, IncidentUpdate>(&format!(
+    let rows = sqlx::query_as::<_, IncidentUpdate>(AssertSqlSafe(format!(
         "SELECT {UPDATE_COLS} FROM status_incident_updates WHERE incident_id = ANY($1)
          ORDER BY incident_id, created_at DESC, id DESC"
-    ))
+    )))
     .bind(incident_ids)
     .fetch_all(pool)
     .await?;
@@ -467,11 +468,11 @@ async fn move_to(
     automatic: bool,
 ) -> Result<StatusIncident> {
     let closed = CLOSING_STATUSES.contains(&status);
-    let incident = sqlx::query_as::<_, StatusIncident>(&format!(
+    let incident = sqlx::query_as::<_, StatusIncident>(AssertSqlSafe(format!(
         "UPDATE status_incidents SET status = $2,
              resolved_at = CASE WHEN $3 THEN coalesce(resolved_at, now()) ELSE NULL END
          WHERE id = $1 RETURNING {INCIDENT_COLS}"
-    ))
+    )))
     .bind(incident_id)
     .bind(status)
     .bind(closed)
@@ -513,11 +514,11 @@ pub async fn update_incident(
     id: Uuid,
     f: &IncidentFields,
 ) -> Result<StatusIncident> {
-    let row = sqlx::query_as::<_, StatusIncident>(&format!(
+    let row = sqlx::query_as::<_, StatusIncident>(AssertSqlSafe(format!(
         "UPDATE status_incidents SET title = $2, impact = $3, monitor_ids = $4,
              scheduled_start = $5, scheduled_end = $6
          WHERE id = $1 RETURNING {INCIDENT_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(&f.title)
     .bind(&f.impact)
@@ -555,10 +556,10 @@ pub async fn auto_open(
     uptime_incident_id: Uuid,
     display: impl Fn(&str) -> (String, String),
 ) -> Result<usize> {
-    let shown = sqlx::query_as::<_, PageMonitor>(&format!(
+    let shown = sqlx::query_as::<_, PageMonitor>(AssertSqlSafe(format!(
         "{PAGE_MONITOR_SELECT} JOIN status_pages p ON p.id = pm.page_id
          WHERE pm.monitor_id = $1 AND p.published"
-    ))
+    )))
     .bind(monitor_id)
     .fetch_all(pool)
     .await?;

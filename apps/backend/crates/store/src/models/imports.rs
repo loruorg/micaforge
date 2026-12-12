@@ -15,6 +15,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -53,10 +54,10 @@ pub async fn create(
     source: &str,
     credentials: Option<&[u8]>,
 ) -> Result<Import> {
-    let row = sqlx::query_as::<_, Import>(&format!(
+    let row = sqlx::query_as::<_, Import>(AssertSqlSafe(format!(
         "INSERT INTO imports (id, site_id, source, status, progress, credentials_sealed, created_at)
          VALUES ($1, $2, $3, 'pending', 0, $4, now()) RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(source)
@@ -68,18 +69,20 @@ pub async fn create(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Import> {
-    let row = sqlx::query_as::<_, Import>(&format!("SELECT {COLS} FROM imports WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, Import>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM imports WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "import")
 }
 
 /// Every import on a site, newest first.
 pub async fn list_for_site(pool: &PgPool, site_id: Uuid) -> Result<Vec<Import>> {
-    let rows = sqlx::query_as::<_, Import>(&format!(
+    let rows = sqlx::query_as::<_, Import>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM imports WHERE site_id = $1 ORDER BY created_at DESC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;

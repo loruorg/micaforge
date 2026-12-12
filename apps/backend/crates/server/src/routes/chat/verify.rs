@@ -22,7 +22,7 @@
 //! make a valid signature fail, or an invalid one pass.
 
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 
@@ -51,7 +51,7 @@ pub fn slack(
     let Ok(presented) = hex::decode(hex_sig) else {
         return false;
     };
-    let Ok(mut mac) = <Hmac<Sha256> as Mac>::new_from_slice(signing_secret.as_bytes()) else {
+    let Ok(mut mac) = <Hmac<Sha256> as KeyInit>::new_from_slice(signing_secret.as_bytes()) else {
         return false;
     };
     mac.update(b"v0:");
@@ -125,7 +125,7 @@ mod tests {
         let secret = "signing-secret";
         let body = b"command=%2Fmicaforge&text=stats";
         let ts = "1700000000";
-        let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(secret.as_bytes()).unwrap();
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.as_bytes()).unwrap();
         mac.update(format!("v0:{ts}:").as_bytes());
         mac.update(body);
         let good = format!("v0={}", hex::encode(mac.finalize().into_bytes()));

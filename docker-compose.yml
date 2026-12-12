@@ -290,7 +290,7 @@ services:
   # MICAFORGE_REDIS_URL at a Redis you already run if you prefer; nothing here
   # depends on the fork.
   valkey:
-    image: ${VALKEY_IMAGE:-valkey/valkey:8-alpine}
+    image: ${VALKEY_IMAGE:-valkey/valkey:9-alpine}
     restart: unless-stopped
     logging: *logging
 

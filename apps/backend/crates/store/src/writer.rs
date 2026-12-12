@@ -53,7 +53,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use clickhouse::Row;
+use clickhouse::{RowOwned, RowWrite};
 use serde::Serialize;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
@@ -434,7 +434,7 @@ impl EventWriter {
 /// Start one lane and return its sender.
 fn spawn_lane<T>(ch: Ch, table: &'static str, cfg: WriterCfg) -> Lane<T>
 where
-    T: Row + Serialize + Send + Sync + 'static,
+    T: RowOwned + RowWrite + Serialize + Send + Sync + 'static,
 {
     let (tx, rx) = mpsc::unbounded_channel::<Msg<T>>();
     let stats = Arc::new(LaneStats::default());
@@ -503,7 +503,7 @@ struct LaneTask<T> {
 
 impl<T> LaneTask<T>
 where
-    T: Row + Serialize + Send + Sync + 'static,
+    T: RowOwned + RowWrite + Serialize + Send + Sync + 'static,
 {
     async fn run(mut self, mut rx: mpsc::UnboundedReceiver<Msg<T>>) {
         let mut ticker = tokio::time::interval(self.cfg.flush_interval);
@@ -829,12 +829,13 @@ async fn insert_all<T>(
     batch: &[Entry<T>],
 ) -> std::result::Result<(), clickhouse::error::Error>
 where
-    T: Row + Serialize + Send + Sync + 'static,
+    T: RowOwned + RowWrite + Serialize + Send + Sync + 'static,
 {
     let attempt = async {
         let mut insert = ch
             .client()
-            .insert::<T>(table)?
+            .insert::<T>(table)
+            .await?
             .with_timeouts(Some(SEND_TIMEOUT), Some(END_TIMEOUT));
         for entry in batch {
             insert.write(entry.row.as_ref()).await?;
@@ -1125,7 +1126,7 @@ impl<T> Debug for TableWriter<T> {
 
 impl<T> TableWriter<T>
 where
-    T: Row + Serialize + Send + Sync + 'static,
+    T: RowOwned + RowWrite + Serialize + Send + Sync + 'static,
 {
     /// Start the lane's task for `table`.
     pub fn spawn(ch: Ch, table: &'static str, cfg: WriterCfg) -> TableWriter<T> {

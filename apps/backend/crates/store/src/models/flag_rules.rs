@@ -15,6 +15,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::{clamp_limit, or_missing};
@@ -93,10 +94,10 @@ pub async fn create_group(
     description: &str,
     conditions: &Json,
 ) -> Result<TargetGroup> {
-    let row = sqlx::query_as::<_, TargetGroup>(&format!(
+    let row = sqlx::query_as::<_, TargetGroup>(AssertSqlSafe(format!(
         "INSERT INTO flag_target_groups (id, site_id, name, description, conditions)
          VALUES ($1, $2, $3, $4, $5) RETURNING {GROUP_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(name.trim())
@@ -109,9 +110,9 @@ pub async fn create_group(
 
 /// One target group.
 pub async fn get_group(pool: &PgPool, id: Uuid) -> Result<TargetGroup> {
-    let row = sqlx::query_as::<_, TargetGroup>(&format!(
+    let row = sqlx::query_as::<_, TargetGroup>(AssertSqlSafe(format!(
         "SELECT {GROUP_COLS} FROM flag_target_groups WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -120,9 +121,9 @@ pub async fn get_group(pool: &PgPool, id: Uuid) -> Result<TargetGroup> {
 
 /// Every target group on a site, by name.
 pub async fn list_groups(pool: &PgPool, site_id: Uuid) -> Result<Vec<TargetGroup>> {
-    let rows = sqlx::query_as::<_, TargetGroup>(&format!(
+    let rows = sqlx::query_as::<_, TargetGroup>(AssertSqlSafe(format!(
         "SELECT {GROUP_COLS} FROM flag_target_groups WHERE site_id = $1 ORDER BY name ASC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -137,11 +138,11 @@ pub async fn update_group(
     description: &str,
     conditions: &Json,
 ) -> Result<TargetGroup> {
-    let row = sqlx::query_as::<_, TargetGroup>(&format!(
+    let row = sqlx::query_as::<_, TargetGroup>(AssertSqlSafe(format!(
         "UPDATE flag_target_groups
          SET name = $2, description = $3, conditions = $4, updated_at = now()
          WHERE id = $1 RETURNING {GROUP_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(name.trim())
     .bind(description.trim())
@@ -214,9 +215,9 @@ pub async fn list_changes(
     flag_id: Uuid,
     limit: Option<i64>,
 ) -> Result<Vec<FlagChange>> {
-    let rows = sqlx::query_as::<_, FlagChange>(&format!(
+    let rows = sqlx::query_as::<_, FlagChange>(AssertSqlSafe(format!(
         "SELECT {CHANGE_COLS} FROM flag_changes WHERE flag_id = $1 ORDER BY id DESC LIMIT $2"
-    ))
+    )))
     .bind(flag_id)
     .bind(clamp_limit(limit))
     .fetch_all(pool)
@@ -226,10 +227,10 @@ pub async fn list_changes(
 
 /// The latest change of every flag on a site, for the "changed by" column.
 pub async fn latest_changes(pool: &PgPool, site_id: Uuid) -> Result<Vec<FlagChange>> {
-    let rows = sqlx::query_as::<_, FlagChange>(&format!(
+    let rows = sqlx::query_as::<_, FlagChange>(AssertSqlSafe(format!(
         "SELECT DISTINCT ON (flag_id) {CHANGE_COLS} FROM flag_changes
          WHERE site_id = $1 ORDER BY flag_id, id DESC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -238,9 +239,9 @@ pub async fn latest_changes(pool: &PgPool, site_id: Uuid) -> Result<Vec<FlagChan
 
 /// One change.
 pub async fn get_change(pool: &PgPool, id: Uuid) -> Result<FlagChange> {
-    let row = sqlx::query_as::<_, FlagChange>(&format!(
+    let row = sqlx::query_as::<_, FlagChange>(AssertSqlSafe(format!(
         "SELECT {CHANGE_COLS} FROM flag_changes WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;

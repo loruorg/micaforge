@@ -21,6 +21,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -166,13 +167,13 @@ const LEASE_SLACK_SECS: f64 = 60.0;
 
 /// Create a monitor, due now.
 pub async fn create(pool: &PgPool, id: Uuid, site_id: Uuid, f: &MonitorFields) -> Result<Monitor> {
-    let row = sqlx::query_as::<_, Monitor>(&format!(
+    let row = sqlx::query_as::<_, Monitor>(AssertSqlSafe(format!(
         "INSERT INTO uptime_monitors (id, site_id, name, url, method, interval_secs, timeout_ms,
              status_min, status_max, keyword, json_path, json_expected, ssl_check,
              ssl_expiry_days, failure_threshold, channels, enabled, next_check_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, now())
          RETURNING {MONITOR_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(&f.name)
@@ -197,9 +198,9 @@ pub async fn create(pool: &PgPool, id: Uuid, site_id: Uuid, f: &MonitorFields) -
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Monitor> {
-    let row = sqlx::query_as::<_, Monitor>(&format!(
+    let row = sqlx::query_as::<_, Monitor>(AssertSqlSafe(format!(
         "SELECT {MONITOR_COLS} FROM uptime_monitors WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -208,9 +209,9 @@ pub async fn get(pool: &PgPool, id: Uuid) -> Result<Monitor> {
 
 /// Every monitor on a site, oldest first.
 pub async fn list_for_site(pool: &PgPool, site_id: Uuid) -> Result<Vec<Monitor>> {
-    let rows = sqlx::query_as::<_, Monitor>(&format!(
+    let rows = sqlx::query_as::<_, Monitor>(AssertSqlSafe(format!(
         "SELECT {MONITOR_COLS} FROM uptime_monitors WHERE site_id = $1 ORDER BY created_at, id"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -223,13 +224,13 @@ pub async fn list_for_site(pool: &PgPool, site_id: Uuid) -> Result<Vec<Monitor>>
 /// operator wants to see a result, and waiting out an hour's interval to learn
 /// that a typo took the monitor down would be a poor answer.
 pub async fn update(pool: &PgPool, id: Uuid, f: &MonitorFields) -> Result<Monitor> {
-    let row = sqlx::query_as::<_, Monitor>(&format!(
+    let row = sqlx::query_as::<_, Monitor>(AssertSqlSafe(format!(
         "UPDATE uptime_monitors SET name = $2, url = $3, method = $4, interval_secs = $5,
              timeout_ms = $6, status_min = $7, status_max = $8, keyword = $9, json_path = $10,
              json_expected = $11, ssl_check = $12, ssl_expiry_days = $13,
              failure_threshold = $14, channels = $15, enabled = $16, next_check_at = now()
          WHERE id = $1 RETURNING {MONITOR_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(&f.name)
     .bind(&f.url)
@@ -268,7 +269,7 @@ pub async fn delete(pool: &PgPool, id: Uuid) -> Result<()> {
 /// still leased is never returned, so this is the whole of "at most one check
 /// in flight per monitor".
 pub async fn claim_due(pool: &PgPool, limit: i64) -> Result<Vec<Monitor>> {
-    let rows = sqlx::query_as::<_, Monitor>(&format!(
+    let rows = sqlx::query_as::<_, Monitor>(AssertSqlSafe(format!(
         "UPDATE uptime_monitors m SET
              next_check_at = now() + make_interval(secs => m.interval_secs - $2::double precision),
              lease_until = now() + make_interval(
@@ -283,7 +284,7 @@ pub async fn claim_due(pool: &PgPool, limit: i64) -> Result<Vec<Monitor>> {
          )
          RETURNING {cols}",
         cols = prefixed(MONITOR_COLS, "m"),
-    ))
+    )))
     .bind(limit.max(1))
     .bind(DUE_SLACK_SECS)
     .bind(LEASE_SLACK_SECS)
@@ -409,9 +410,9 @@ const INCIDENT_SELECT: &str = "SELECT i.id, i.monitor_id, i.site_id, m.name AS m
 
 /// A site's incidents, newest first.
 pub async fn list_incidents(pool: &PgPool, site_id: Uuid, limit: i64) -> Result<Vec<Incident>> {
-    let rows = sqlx::query_as::<_, Incident>(&format!(
+    let rows = sqlx::query_as::<_, Incident>(AssertSqlSafe(format!(
         "{INCIDENT_SELECT} WHERE i.site_id = $1 ORDER BY i.started_at DESC, i.id DESC LIMIT $2"
-    ))
+    )))
     .bind(site_id)
     .bind(limit.clamp(1, 500))
     .fetch_all(pool)
@@ -421,10 +422,11 @@ pub async fn list_incidents(pool: &PgPool, site_id: Uuid, limit: i64) -> Result<
 
 /// One incident.
 pub async fn get_incident(pool: &PgPool, id: Uuid) -> Result<Incident> {
-    let row = sqlx::query_as::<_, Incident>(&format!("{INCIDENT_SELECT} WHERE i.id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row =
+        sqlx::query_as::<_, Incident>(AssertSqlSafe(format!("{INCIDENT_SELECT} WHERE i.id = $1")))
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
     or_missing(row, "incident")
 }
 

@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::future::Future;
 
 use chrono::{DateTime, Utc};
-use clickhouse::Row;
+use clickhouse::{RowOwned, RowRead};
 use micaforge_core::{Error, Result};
 use micaforge_store::Ch;
 use serde::{Deserialize, Serialize};
@@ -91,7 +91,7 @@ fn param_json(param: &Param) -> Json {
 /// this crate, never caller text.
 pub async fn fetch_all<T>(ch: &Ch, report: &str, sql: &str, params: &[Param]) -> Result<Vec<T>>
 where
-    T: Row + for<'a> Deserialize<'a>,
+    T: RowOwned + RowRead,
 {
     tracing::debug!(report, sql, params = params.len(), "clickhouse read");
 
@@ -141,7 +141,7 @@ pub async fn fetch_optional<T>(
     params: &[Param],
 ) -> Result<Option<T>>
 where
-    T: Row + for<'a> Deserialize<'a>,
+    T: RowOwned + RowRead,
 {
     Ok(fetch_all::<T>(ch, report, sql, params)
         .await?

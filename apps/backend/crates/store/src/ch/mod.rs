@@ -110,11 +110,16 @@ impl Ch {
                 // which returns no body, appeared to work. The server is on the
                 // same private network, where compression saves nothing.
                 .with_compression(clickhouse::Compression::None)
+                // Plain RowBinary, as before driver 0.14. Its default checks each
+                // row struct's field names and types against the result, which
+                // turns a query that works today into a runtime error wherever
+                // an alias or a width differs, and not every query has a live test.
+                .with_validation(false)
                 // ClickHouse 24.10+: carry `JSON` columns as JSON strings over
                 // RowBinary in both directions. See the note on `EventRow`.
-                .with_option("allow_experimental_json_type", "1")
-                .with_option("input_format_binary_read_json_as_string", "1")
-                .with_option("output_format_binary_write_json_as_string", "1")
+                .with_setting("allow_experimental_json_type", "1")
+                .with_setting("input_format_binary_read_json_as_string", "1")
+                .with_setting("output_format_binary_write_json_as_string", "1")
                 .with_product_info("micaforge", env!("CARGO_PKG_VERSION"))
         };
 
@@ -327,7 +332,7 @@ impl Ch {
             let result = self
                 .client
                 .query(&sql)
-                .with_option("materialize_ttl_after_modify", "0")
+                .with_setting("materialize_ttl_after_modify", "0")
                 .execute()
                 .await;
 

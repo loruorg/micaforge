@@ -13,6 +13,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -73,7 +74,7 @@ pub async fn upsert_installation(
     fields: &InstallationFields<'_>,
     installed_by: Option<Uuid>,
 ) -> Result<Installation> {
-    let row = sqlx::query_as::<_, Installation>(&format!(
+    let row = sqlx::query_as::<_, Installation>(AssertSqlSafe(format!(
         "INSERT INTO github_installations (id, org_id, installation_id, account_login,
              account_type, repository_selection, suspended_at, installed_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -84,7 +85,7 @@ pub async fn upsert_installation(
              suspended_at = EXCLUDED.suspended_at,
              updated_at = now()
          RETURNING {INSTALLATION_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(org_id)
     .bind(fields.installation_id)
@@ -100,9 +101,9 @@ pub async fn upsert_installation(
 
 /// Fetch by primary key.
 pub async fn installation(pool: &PgPool, id: Uuid) -> Result<Installation> {
-    let row = sqlx::query_as::<_, Installation>(&format!(
+    let row = sqlx::query_as::<_, Installation>(AssertSqlSafe(format!(
         "SELECT {INSTALLATION_COLUMNS} FROM github_installations WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -111,10 +112,10 @@ pub async fn installation(pool: &PgPool, id: Uuid) -> Result<Installation> {
 
 /// An organisation's installations, oldest first.
 pub async fn installations_for_org(pool: &PgPool, org_id: Uuid) -> Result<Vec<Installation>> {
-    let rows = sqlx::query_as::<_, Installation>(&format!(
+    let rows = sqlx::query_as::<_, Installation>(AssertSqlSafe(format!(
         "SELECT {INSTALLATION_COLUMNS} FROM github_installations
          WHERE org_id = $1 ORDER BY created_at, id"
-    ))
+    )))
     .bind(org_id)
     .fetch_all(pool)
     .await?;
@@ -134,10 +135,10 @@ pub async fn delete_installation(pool: &PgPool, id: Uuid) -> Result<()> {
 /// Forget an installation in every organisation, because GitHub says it is
 /// gone. Returns the rows removed, for the audit log.
 pub async fn delete_by_github_id(pool: &PgPool, installation_id: i64) -> Result<Vec<Installation>> {
-    let rows = sqlx::query_as::<_, Installation>(&format!(
+    let rows = sqlx::query_as::<_, Installation>(AssertSqlSafe(format!(
         "DELETE FROM github_installations WHERE installation_id = $1
          RETURNING {INSTALLATION_COLUMNS}"
-    ))
+    )))
     .bind(installation_id)
     .fetch_all(pool)
     .await?;
@@ -151,11 +152,11 @@ pub async fn set_suspended(
     installation_id: i64,
     at: Option<DateTime<Utc>>,
 ) -> Result<Vec<Installation>> {
-    let rows = sqlx::query_as::<_, Installation>(&format!(
+    let rows = sqlx::query_as::<_, Installation>(AssertSqlSafe(format!(
         "UPDATE github_installations SET suspended_at = $2, updated_at = now()
          WHERE installation_id = $1
          RETURNING {INSTALLATION_COLUMNS}"
-    ))
+    )))
     .bind(installation_id)
     .bind(at)
     .fetch_all(pool)
@@ -387,10 +388,11 @@ pub async fn set_link_options(
 
 /// The repository a site follows, if any.
 pub async fn link_for_site(pool: &PgPool, site_id: Uuid) -> Result<Option<RepoLink>> {
-    let row = sqlx::query_as::<_, RepoLink>(&format!("{LINK_SELECT} WHERE l.site_id = $1"))
-        .bind(site_id)
-        .fetch_optional(pool)
-        .await?;
+    let row =
+        sqlx::query_as::<_, RepoLink>(AssertSqlSafe(format!("{LINK_SELECT} WHERE l.site_id = $1")))
+            .bind(site_id)
+            .fetch_optional(pool)
+            .await?;
     Ok(row)
 }
 
@@ -409,9 +411,9 @@ pub async fn links_for_repo(
     installation_id: i64,
     repo_id: i64,
 ) -> Result<Vec<RepoLink>> {
-    let rows = sqlx::query_as::<_, RepoLink>(&format!(
+    let rows = sqlx::query_as::<_, RepoLink>(AssertSqlSafe(format!(
         "{LINK_SELECT} WHERE i.installation_id = $1 AND l.repo_id = $2 ORDER BY l.created_at"
-    ))
+    )))
     .bind(installation_id)
     .bind(repo_id)
     .fetch_all(pool)
@@ -429,9 +431,9 @@ pub async fn unlink_repos(
     if repo_ids.is_empty() {
         return Ok(Vec::new());
     }
-    let gone = sqlx::query_as::<_, RepoLink>(&format!(
+    let gone = sqlx::query_as::<_, RepoLink>(AssertSqlSafe(format!(
         "{LINK_SELECT} WHERE i.installation_id = $1 AND l.repo_id = ANY($2)"
-    ))
+    )))
     .bind(installation_id)
     .bind(repo_ids)
     .fetch_all(pool)
@@ -736,9 +738,9 @@ pub async fn record_event(
             .await?;
     }
 
-    let row = sqlx::query_as::<_, Event>(&format!(
+    let row = sqlx::query_as::<_, Event>(AssertSqlSafe(format!(
         "SELECT {EVENT_COLUMNS} FROM github_events WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_one(&mut *tx)
     .await?;
@@ -755,11 +757,11 @@ pub async fn events_in(
     kinds: &[String],
     limit: i64,
 ) -> Result<Vec<Event>> {
-    let rows = sqlx::query_as::<_, Event>(&format!(
+    let rows = sqlx::query_as::<_, Event>(AssertSqlSafe(format!(
         "SELECT {EVENT_COLUMNS} FROM github_events
          WHERE site_id = $1 AND occurred_at >= $2 AND occurred_at < $3 AND kind = ANY($4)
          ORDER BY occurred_at DESC, id DESC LIMIT $5"
-    ))
+    )))
     .bind(site_id)
     .bind(start)
     .bind(end)
@@ -772,10 +774,10 @@ pub async fn events_in(
 
 /// A site's latest events, newest first.
 pub async fn recent_events(pool: &PgPool, site_id: Uuid, limit: i64) -> Result<Vec<Event>> {
-    let rows = sqlx::query_as::<_, Event>(&format!(
+    let rows = sqlx::query_as::<_, Event>(AssertSqlSafe(format!(
         "SELECT {EVENT_COLUMNS} FROM github_events WHERE site_id = $1
          ORDER BY occurred_at DESC, id DESC LIMIT $2"
-    ))
+    )))
     .bind(site_id)
     .bind(limit)
     .fetch_all(pool)

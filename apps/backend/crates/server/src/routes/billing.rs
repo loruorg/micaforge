@@ -31,7 +31,7 @@ use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use micaforge_core::config::{BillingPlan, StripeKeys};
 use micaforge_core::{Error, Result};
 use micaforge_jobs::meter_usage::{self, OVERAGE_POLICY};

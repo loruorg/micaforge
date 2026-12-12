@@ -61,6 +61,7 @@ pub async fn write(ch: &Ch, rows: &[PageIndexRow]) -> Result<usize> {
     let mut insert = ch
         .client()
         .insert::<PageIndexRow>("page_index")
+        .await
         .map_err(|e| Error::Database(format!("clickhouse insert page_index: {e}")))?;
 
     for row in rows {

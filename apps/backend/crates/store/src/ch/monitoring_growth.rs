@@ -149,7 +149,7 @@ pub struct RevenueRow {
 /// did not is an error, so that the provider delivers the event again.
 pub async fn insert_rows<T>(ch: &Ch, table: &str, rows: &[T]) -> Result<()>
 where
-    T: clickhouse::Row + Serialize,
+    T: clickhouse::RowOwned + clickhouse::RowWrite + Serialize,
 {
     if rows.is_empty() {
         return Ok(());
@@ -157,7 +157,8 @@ where
     let write = async {
         let mut insert = ch
             .client()
-            .insert(table)
+            .insert::<T>(table)
+            .await
             .map_err(|e| Error::Database(format!("clickhouse insert {table}: {e}")))?;
         for row in rows {
             insert

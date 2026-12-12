@@ -54,7 +54,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde::Deserialize;
 use serde_json::{json, Value as Json};
 use sha2::Sha256;
@@ -1252,7 +1252,7 @@ fn verify_signature(key: &str, body: &[u8], header_value: &str, now: i64) -> Opt
         return None;
     }
 
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key.as_bytes()).ok()?;
+    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(key.as_bytes()).ok()?;
     // The digits exactly as sent, so `t=0170...` signs what the shipper signed.
     mac.update(t_raw.as_bytes());
     mac.update(b".");
@@ -2852,7 +2852,7 @@ mod tests {
     }
 
     fn sign(key: &str, t: i64, body: &[u8]) -> String {
-        let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key.as_bytes()).unwrap();
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(key.as_bytes()).unwrap();
         mac.update(format!("{t}.").as_bytes());
         mac.update(body);
         format!("t={t},v1={}", hex::encode(mac.finalize().into_bytes()))
@@ -2880,7 +2880,7 @@ mod tests {
         // The right signature, presented an hour later.
         assert!(verify_signature(key, body, &header, now + 3600).is_none());
         // A body-only MAC, the old scheme, no longer verifies.
-        let mut old = <Hmac<Sha256> as Mac>::new_from_slice(key.as_bytes()).unwrap();
+        let mut old = <Hmac<Sha256> as KeyInit>::new_from_slice(key.as_bytes()).unwrap();
         old.update(body);
         let old = format!("t={now},v1={}", hex::encode(old.finalize().into_bytes()));
         assert!(verify_signature(key, body, &old, now).is_none());

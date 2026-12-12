@@ -8,6 +8,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -78,11 +79,11 @@ pub async fn create(
     slug: &str,
     owner_id: Uuid,
 ) -> Result<Organization> {
-    let row = sqlx::query_as::<_, Organization>(&format!(
+    let row = sqlx::query_as::<_, Organization>(AssertSqlSafe(format!(
         "INSERT INTO organizations (id, name, slug, owner_id, created_at)
          VALUES ($1, $2, $3, $4, now())
          RETURNING {ORG_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(name.trim())
     .bind(slug.trim().to_lowercase())
@@ -94,9 +95,9 @@ pub async fn create(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Organization> {
-    let row = sqlx::query_as::<_, Organization>(&format!(
+    let row = sqlx::query_as::<_, Organization>(AssertSqlSafe(format!(
         "SELECT {ORG_COLS} FROM organizations WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -105,9 +106,9 @@ pub async fn get(pool: &PgPool, id: Uuid) -> Result<Organization> {
 
 /// Fetch by URL handle.
 pub async fn get_by_slug(pool: &PgPool, slug: &str) -> Result<Organization> {
-    let row = sqlx::query_as::<_, Organization>(&format!(
+    let row = sqlx::query_as::<_, Organization>(AssertSqlSafe(format!(
         "SELECT {ORG_COLS} FROM organizations WHERE slug = $1"
-    ))
+    )))
     .bind(slug.trim().to_lowercase())
     .fetch_optional(pool)
     .await?;
@@ -116,13 +117,13 @@ pub async fn get_by_slug(pool: &PgPool, slug: &str) -> Result<Organization> {
 
 /// Every organisation a user is a member of, oldest first.
 pub async fn list_for_user(pool: &PgPool, user_id: Uuid) -> Result<Vec<Organization>> {
-    let rows = sqlx::query_as::<_, Organization>(&format!(
+    let rows = sqlx::query_as::<_, Organization>(AssertSqlSafe(format!(
         "SELECT {} FROM organizations o
          JOIN org_members m ON m.org_id = o.id
          WHERE m.user_id = $1
          ORDER BY o.created_at ASC",
         prefixed(ORG_COLS, "o")
-    ))
+    )))
     .bind(user_id)
     .fetch_all(pool)
     .await?;
@@ -131,9 +132,9 @@ pub async fn list_for_user(pool: &PgPool, user_id: Uuid) -> Result<Vec<Organizat
 
 /// Rename an organisation, or move it to a new handle.
 pub async fn update(pool: &PgPool, id: Uuid, name: &str, slug: &str) -> Result<Organization> {
-    let row = sqlx::query_as::<_, Organization>(&format!(
+    let row = sqlx::query_as::<_, Organization>(AssertSqlSafe(format!(
         "UPDATE organizations SET name = $2, slug = $3 WHERE id = $1 RETURNING {ORG_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(name.trim())
     .bind(slug.trim().to_lowercase())
@@ -144,9 +145,9 @@ pub async fn update(pool: &PgPool, id: Uuid, name: &str, slug: &str) -> Result<O
 
 /// Hand an organisation to a different owner.
 pub async fn set_owner(pool: &PgPool, id: Uuid, owner_id: Uuid) -> Result<Organization> {
-    let row = sqlx::query_as::<_, Organization>(&format!(
+    let row = sqlx::query_as::<_, Organization>(AssertSqlSafe(format!(
         "UPDATE organizations SET owner_id = $2 WHERE id = $1 RETURNING {ORG_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(owner_id)
     .fetch_optional(pool)
@@ -178,12 +179,12 @@ pub async fn add_member(
     user_id: Uuid,
     role: &str,
 ) -> Result<OrgMember> {
-    let row = sqlx::query_as::<_, OrgMember>(&format!(
+    let row = sqlx::query_as::<_, OrgMember>(AssertSqlSafe(format!(
         "INSERT INTO org_members (org_id, user_id, role, created_at)
          VALUES ($1, $2, $3, now())
          ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role
          RETURNING {MEMBER_COLS}"
-    ))
+    )))
     .bind(org_id)
     .bind(user_id)
     .bind(role)
@@ -197,9 +198,9 @@ pub async fn add_member(
 /// This is the authorisation lookup. It returns `Option` rather than a `404`
 /// because "not a member" is the answer the caller is asking for, not a failure.
 pub async fn get_member(pool: &PgPool, org_id: Uuid, user_id: Uuid) -> Result<Option<OrgMember>> {
-    let row = sqlx::query_as::<_, OrgMember>(&format!(
+    let row = sqlx::query_as::<_, OrgMember>(AssertSqlSafe(format!(
         "SELECT {MEMBER_COLS} FROM org_members WHERE org_id = $1 AND user_id = $2"
-    ))
+    )))
     .bind(org_id)
     .bind(user_id)
     .fetch_optional(pool)
@@ -209,9 +210,9 @@ pub async fn get_member(pool: &PgPool, org_id: Uuid, user_id: Uuid) -> Result<Op
 
 /// Everyone in an organisation.
 pub async fn list_members(pool: &PgPool, org_id: Uuid) -> Result<Vec<OrgMember>> {
-    let rows = sqlx::query_as::<_, OrgMember>(&format!(
+    let rows = sqlx::query_as::<_, OrgMember>(AssertSqlSafe(format!(
         "SELECT {MEMBER_COLS} FROM org_members WHERE org_id = $1 ORDER BY created_at ASC"
-    ))
+    )))
     .bind(org_id)
     .fetch_all(pool)
     .await?;
@@ -225,9 +226,9 @@ pub async fn update_member_role(
     user_id: Uuid,
     role: &str,
 ) -> Result<OrgMember> {
-    let row = sqlx::query_as::<_, OrgMember>(&format!(
+    let row = sqlx::query_as::<_, OrgMember>(AssertSqlSafe(format!(
         "UPDATE org_members SET role = $3 WHERE org_id = $1 AND user_id = $2 RETURNING {MEMBER_COLS}"
-    ))
+    )))
     .bind(org_id)
     .bind(user_id)
     .bind(role)
@@ -252,9 +253,9 @@ pub async fn remove_member(pool: &PgPool, org_id: Uuid, user_id: Uuid) -> Result
 
 /// Create a team inside an organisation.
 pub async fn create_team(pool: &PgPool, id: Uuid, org_id: Uuid, name: &str) -> Result<Team> {
-    let row = sqlx::query_as::<_, Team>(&format!(
+    let row = sqlx::query_as::<_, Team>(AssertSqlSafe(format!(
         "INSERT INTO teams (id, org_id, name) VALUES ($1, $2, $3) RETURNING {TEAM_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(org_id)
     .bind(name.trim())
@@ -265,18 +266,20 @@ pub async fn create_team(pool: &PgPool, id: Uuid, org_id: Uuid, name: &str) -> R
 
 /// Fetch a team.
 pub async fn get_team(pool: &PgPool, id: Uuid) -> Result<Team> {
-    let row = sqlx::query_as::<_, Team>(&format!("SELECT {TEAM_COLS} FROM teams WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, Team>(AssertSqlSafe(format!(
+        "SELECT {TEAM_COLS} FROM teams WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "team")
 }
 
 /// Every team in an organisation.
 pub async fn list_teams(pool: &PgPool, org_id: Uuid) -> Result<Vec<Team>> {
-    let rows = sqlx::query_as::<_, Team>(&format!(
+    let rows = sqlx::query_as::<_, Team>(AssertSqlSafe(format!(
         "SELECT {TEAM_COLS} FROM teams WHERE org_id = $1 ORDER BY name ASC"
-    ))
+    )))
     .bind(org_id)
     .fetch_all(pool)
     .await?;
@@ -285,9 +288,9 @@ pub async fn list_teams(pool: &PgPool, org_id: Uuid) -> Result<Vec<Team>> {
 
 /// Rename a team.
 pub async fn update_team(pool: &PgPool, id: Uuid, name: &str) -> Result<Team> {
-    let row = sqlx::query_as::<_, Team>(&format!(
+    let row = sqlx::query_as::<_, Team>(AssertSqlSafe(format!(
         "UPDATE teams SET name = $2 WHERE id = $1 RETURNING {TEAM_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(name.trim())
     .fetch_optional(pool)
@@ -329,13 +332,13 @@ pub async fn list_team_members(pool: &PgPool, team_id: Uuid) -> Result<Vec<TeamM
 
 /// Every team a user belongs to, across one organisation.
 pub async fn list_teams_for_user(pool: &PgPool, org_id: Uuid, user_id: Uuid) -> Result<Vec<Team>> {
-    let rows = sqlx::query_as::<_, Team>(&format!(
+    let rows = sqlx::query_as::<_, Team>(AssertSqlSafe(format!(
         "SELECT {} FROM teams t
          JOIN team_members tm ON tm.team_id = t.id
          WHERE t.org_id = $1 AND tm.user_id = $2
          ORDER BY t.name ASC",
         prefixed(TEAM_COLS, "t")
-    ))
+    )))
     .bind(org_id)
     .bind(user_id)
     .fetch_all(pool)

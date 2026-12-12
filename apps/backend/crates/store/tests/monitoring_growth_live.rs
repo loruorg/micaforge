@@ -22,6 +22,7 @@ use micaforge_store::models::status_pages::{self, PageFields};
 use micaforge_store::models::uptime::{self, CheckRecord, IncidentChange, MonitorFields};
 use micaforge_store::models::{orgs, revenue, sites, users};
 use serde_json::json;
+use sqlx::AssertSqlSafe;
 
 #[tokio::test]
 #[ignore = "needs a Postgres server"]
@@ -30,7 +31,7 @@ async fn monitoring_and_growth_hold_their_invariants_in_sql() {
         .expect("set MICAFORGE_TEST_DATABASE_URL to run this test");
     let database = format!("mf_test_a2_{}", micaforge_core::crypto::numeric_code(9));
     let admin = micaforge_store::pg::connect(&admin_url).await.unwrap();
-    sqlx::query(&format!("CREATE DATABASE {database}"))
+    sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {database}")))
         .execute(&admin)
         .await
         .unwrap();
@@ -301,7 +302,9 @@ async fn monitoring_and_growth_hold_their_invariants_in_sql() {
     );
 
     pg.close().await;
-    let _ = sqlx::query(&format!("DROP DATABASE IF EXISTS {database} WITH (FORCE)"))
-        .execute(&admin)
-        .await;
+    let _ = sqlx::query(AssertSqlSafe(format!(
+        "DROP DATABASE IF EXISTS {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await;
 }
