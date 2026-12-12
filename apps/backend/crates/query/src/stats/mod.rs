@@ -18,18 +18,22 @@
 //! reported.
 
 mod behaviour;
+mod catalog;
 mod content;
 mod diagnostics;
 mod frustration;
 mod overview;
 mod people;
 mod profiles;
+mod report;
 mod sampling;
 
 pub use behaviour::{
-    event_properties, events, funnel, goals, journeys, retention, Cohort, EventProperty,
-    EventRowAgg, Funnel, FunnelStep, GoalRow, Journey, Link, Node, PropValue, Retention,
+    event_properties, events, funnel, funnel_breakdown, goals, journeys, retention, Cohort,
+    EventProperty, EventRowAgg, Funnel, FunnelBreakdownRow, FunnelStep, GoalRow, Journey, Link,
+    Node, PropValue, Retention,
 };
+pub use catalog::{catalog, Catalog, NamedCount, PropKey, UtmValues};
 pub use content::{
     breakdown, devices, locations, pages, sources, BreakdownRow, CampaignRow, ChannelRow,
     DeviceRow, Devices, GeoRow, Locations, PageRow, SourceRow, SourcesTree,
@@ -43,8 +47,8 @@ pub use frustration::{
     frustration, AbandonedForm, FrustratedElement, FrustratedPage, Frustration, LastField,
 };
 pub use overview::{
-    overview, realtime, timeseries, Bucket, LiveRow, Overview, OverviewDelta, Realtime, RecentHit,
-    Series,
+    overview, realtime, realtime_over, timeseries, Bucket, LiveAgent, LiveRow, Overview,
+    OverviewDelta, Realtime, RecentHit, Series,
 };
 pub use people::{
     recorded_sessions, session_detail, session_hits, sessions, visitor_detail, visitors, Hit,
@@ -54,12 +58,18 @@ pub use profiles::{
     profile, search_profiles, AnonymousSession, LinkedVisitor, Profile, ProfileHit, TraitChange,
     MIN_QUERY,
 };
+pub use report::{
+    report, report_metrics, MetricFilter, MetricOp, OrderKey, Report, ReportOrder, ReportRow,
+    ReportSpec, MAX_REPORT_DIMENSIONS, MAX_REPORT_METRICS,
+};
 pub use sampling::{sampling, Sampling};
 
-use micaforge_core::{Error, FilterGroup, Result, Table};
+use micaforge_core::{
+    Dimension, Error, Filter, FilterGroup, FilterNode, FilterOp, FilterValue, Result, Table,
+};
 use serde::{Deserialize, Serialize};
 
-use crate::sql::{compile_filter_group, Param};
+use crate::sql::{compile_filter_group, guard_match_pattern, Param};
 
 // ---------------------------------------------------------------------------
 // Goal definitions
@@ -213,6 +223,67 @@ impl FunnelStepDef {
         })
     }
 
+    /// Build a step from what a caller can say without a saved funnel: a path
+    /// pattern, an event name, extra filters, or any mix of the three, which
+    /// must all hold on the same event.
+    ///
+    /// The path is a glob where `*` stands for anything: `/pricing` is that
+    /// page, `/blog/*` starts with `/blog/`, `*.pdf` ends with `.pdf`, `*docs*`
+    /// contains `docs`, and `/a/*/b` is an anchored pattern. `index` is the
+    /// step's 0-based position, used to name the field in a refusal.
+    pub fn adhoc(
+        index: usize,
+        label: Option<&str>,
+        path: Option<&str>,
+        event: Option<&str>,
+        filters: Option<FilterGroup>,
+    ) -> Result<Self> {
+        let field = format!("steps.{index}");
+        let path = path.map(str::trim).filter(|p| !p.is_empty());
+        let event = event.map(str::trim).filter(|e| !e.is_empty());
+        let filters = filters.filter(|g| !g.is_empty());
+
+        let mut nodes = Vec::new();
+        if let Some(pattern) = path {
+            let filter = path_filter(pattern).map_err(|e| match e {
+                Error::Validation { message, .. } => {
+                    Error::validation(field.as_str(), format!("path `{pattern}`: {message}"))
+                }
+                other => other,
+            })?;
+            nodes.push(FilterNode::Leaf(filter));
+        }
+        if let Some(name) = event {
+            nodes.push(FilterNode::Leaf(Filter::new(
+                Dimension::EventName,
+                FilterOp::Is,
+                FilterValue::One(name.to_string()),
+            )));
+        }
+        if let Some(group) = filters {
+            group.validate()?;
+            nodes.push(FilterNode::Group(group));
+        }
+        if nodes.is_empty() {
+            return Err(Error::validation(
+                field,
+                "this step matches nothing; give a path, an event or filters",
+            ));
+        }
+
+        let label = label
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .or(path)
+            .or(event)
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("Step {}", index + 1));
+        Ok(FunnelStepDef {
+            label,
+            conditions: FilterGroup::and(nodes),
+        })
+    }
+
     /// The predicate for this step.
     ///
     /// A step with no conditions would be true for every row, which would make
@@ -226,5 +297,109 @@ impl FunnelStepDef {
                 format!("funnel step `{}` has no conditions", self.label),
             )),
         }
+    }
+}
+
+/// A path glob as one filter on `pathname`. See [`FunnelStepDef::adhoc`].
+fn path_filter(pattern: &str) -> Result<Filter> {
+    let leaf = |op: FilterOp, value: &str| {
+        Ok(Filter::new(
+            Dimension::Pathname,
+            op,
+            FilterValue::One(value.to_string()),
+        ))
+    };
+    if !pattern.contains('*') {
+        return leaf(FilterOp::Is, pattern);
+    }
+    let inner = pattern.trim_matches('*');
+    if inner.is_empty() {
+        return Err(Error::validation(
+            "path",
+            "`*` alone matches every page; leave the path out instead",
+        ));
+    }
+    let leading = pattern.starts_with('*');
+    let trailing = pattern.ends_with('*');
+    if !inner.contains('*') {
+        return match (leading, trailing) {
+            (true, true) => leaf(FilterOp::Contains, inner),
+            (false, true) => leaf(FilterOp::StartsWith, inner),
+            (true, false) => leaf(FilterOp::EndsWith, inner),
+            (false, false) => leaf(FilterOp::Is, inner),
+        };
+    }
+    // A star inside the pattern: an anchored RE2 expression, every other
+    // character escaped so that a `.` or a `?` in a path means itself.
+    let regex = pattern
+        .split('*')
+        .map(regex_escape)
+        .collect::<Vec<_>>()
+        .join(".*");
+    let regex = format!("^{regex}$");
+    guard_match_pattern(&regex)?;
+    leaf(FilterOp::Matches, &regex)
+}
+
+/// Escape every RE2 metacharacter in a literal.
+fn regex_escape(literal: &str) -> String {
+    let mut out = String::with_capacity(literal.len());
+    for c in literal.chars() {
+        if "\\.+*?()|[]{}^$".contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn leaf_of(step: &FunnelStepDef) -> &Filter {
+        match &step.conditions.filters[0] {
+            FilterNode::Leaf(f) => f,
+            FilterNode::Group(_) => panic!("a leaf"),
+        }
+    }
+
+    #[test]
+    fn a_path_glob_becomes_the_narrowest_operator() {
+        let cases = [
+            ("/pricing", FilterOp::Is, "/pricing"),
+            ("/blog/*", FilterOp::StartsWith, "/blog/"),
+            ("*.pdf", FilterOp::EndsWith, ".pdf"),
+            ("*docs*", FilterOp::Contains, "docs"),
+            ("/a/*/b?", FilterOp::Matches, "^/a/.*/b\\?$"),
+        ];
+        for (glob, op, value) in cases {
+            let step = FunnelStepDef::adhoc(0, None, Some(glob), None, None).unwrap();
+            let f = leaf_of(&step);
+            assert_eq!(f.op, op, "{glob}");
+            assert_eq!(f.value, FilterValue::One(value.into()), "{glob}");
+            assert_eq!(step.label, glob);
+            assert!(step.predicate().is_ok());
+        }
+    }
+
+    #[test]
+    fn a_step_needs_something_to_match() {
+        let err = FunnelStepDef::adhoc(2, None, Some("  "), None, None).unwrap_err();
+        assert_eq!(err.field(), Some("steps.2"));
+        let err = FunnelStepDef::adhoc(1, None, Some("**"), None, None).unwrap_err();
+        assert_eq!(err.field(), Some("steps.1"));
+
+        let step =
+            FunnelStepDef::adhoc(0, Some("Signed up"), Some("/thanks"), Some("signup"), None)
+                .unwrap();
+        assert_eq!(step.label, "Signed up");
+        assert_eq!(step.conditions.filters.len(), 2);
+        let (sql, params) = step.predicate().unwrap();
+        assert!(sql.contains("pathname") && sql.contains("event_name"));
+        assert_eq!(params.len(), 2);
+
+        let step = FunnelStepDef::adhoc(3, None, None, Some("checkout"), None).unwrap();
+        assert_eq!(step.label, "checkout");
     }
 }
