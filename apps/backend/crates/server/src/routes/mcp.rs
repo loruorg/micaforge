@@ -74,6 +74,13 @@
 //! `WWW-Authenticate` header naming the protected resource metadata, which is
 //! how an MCP client discovers that flow.
 //!
+//! A request with no `Authorization` header at all may still connect and list
+//! the tools ([`OPEN_METHODS`]), which is what MCP directories check. The
+//! tools are the same for every credential, so the list is the full one.
+//! Everything else without a credential gets the `401`, and the session such
+//! a client opens belongs to the first credential that uses it
+//! ([`super::mcp_session`]).
+//!
 //! ## What the credential can reach
 //!
 //! Its own grant ([`crate::extract::KeyGrant`]) and nothing more: `stats:read`
@@ -106,6 +113,19 @@ use crate::state::AppState;
 
 /// The protocol revisions this server speaks, newest first.
 pub const SUPPORTED_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+/// What a client may send without a credential: enough to connect and list
+/// the tools.
+const OPEN_METHODS: [&str; 4] = [
+    "initialize",
+    "notifications/initialized",
+    "ping",
+    "tools/list",
+];
+
+/// The product's site and logo, for `serverInfo`.
+const WEBSITE_URL: &str = "https://micaforge.com";
+const ICON_URL: &str = "https://micaforge.com/mark.svg";
 
 pub use super::mcp_session::{client_name, via};
 
@@ -345,10 +365,17 @@ async fn handle(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, ApiError> {
+    // No credential at all may connect and list the tools; a credential that
+    // does not work, and anything else without one, gets the challenge.
     let auth = match program(&st, auth, &headers)? {
-        Ok(auth) => auth,
+        Ok(auth) => Some(auth),
+        Err(_) if !headers.contains_key(header::AUTHORIZATION) => None,
         Err(challenge) => return Ok(challenge),
     };
+    let payload = serde_json::from_slice::<Value>(&body).ok();
+    if auth.is_none() && !payload.as_ref().is_some_and(open_to_anyone) {
+        return Ok(challenge(&st));
+    }
 
     // After `initialize`, a client names the revision it speaks on every
     // request. One this server does not speak is refused, as the
@@ -369,23 +396,32 @@ async fn handle(
         }
     }
 
-    let Ok(payload) = serde_json::from_slice::<Value>(&body) else {
+    let Some(payload) = payload else {
         let err = RpcError::protocol(PARSE_ERROR, "the request body is not valid JSON");
         return Ok(json_response(rpc_fail(Value::Null, &err)));
     };
 
     // A session the client was given by `initialize`, and what it registered
-    // there. Unknown or absent is no session, not an error.
+    // there. Unknown or absent is no session, not an error; a session of a
+    // credential, named by a request without one, is the challenge.
+    let holder = auth.as_ref().map(mcp_session::holder);
     let mut caller = mcp_session::Caller {
         protocol_header,
         ..mcp_session::Caller::default()
     };
     if let Some(id) = mcp_session::clean_id(header_text(&headers, "mcp-session-id").as_deref()) {
-        caller.client = mcp_session::load(&st, &id).await;
-        caller.session_hash = mcp_session::digest(&st, &id);
+        match mcp_session::join(&st, &id, holder.as_deref()).await {
+            mcp_session::Join::Joined(facts) => {
+                caller.client = Some(facts);
+                caller.session_hash = mcp_session::digest(&st, &id);
+            }
+            mcp_session::Join::Unknown => {}
+            mcp_session::Join::Bound => return Ok(challenge(&st)),
+        }
     }
     let opened = match mcp_session::from_initialize(&payload, negotiate) {
-        Some(facts) => {
+        Some(mut facts) => {
+            facts.holder = holder;
             let id = mcp_session::open(&st, &facts).await;
             caller.session_hash = mcp_session::digest(&st, &id);
             caller.client = Some(facts);
@@ -394,7 +430,7 @@ async fn handle(
         None => None,
     };
 
-    let mut response = mcp_session::scope(caller, answer(&st, &auth, payload)).await;
+    let mut response = mcp_session::scope(caller, answer(&st, auth.as_ref(), payload)).await;
     if let Some(id) = opened {
         if let Ok(value) = HeaderValue::from_str(&id) {
             response.headers_mut().insert("mcp-session-id", value);
@@ -409,12 +445,13 @@ async fn end_session(
     auth: std::result::Result<AuthUser, ApiError>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
-    if let Err(challenge) = program(&st, auth, &headers)? {
-        return Ok(challenge);
-    }
+    let auth = match program(&st, auth, &headers)? {
+        Ok(auth) => auth,
+        Err(challenge) => return Ok(challenge),
+    };
     match mcp_session::clean_id(header_text(&headers, "mcp-session-id").as_deref()) {
         Some(id) => {
-            mcp_session::close(&st, &id).await;
+            mcp_session::close(&st, &id, &mcp_session::holder(&auth)).await;
             Ok(StatusCode::NO_CONTENT.into_response())
         }
         None => Ok(StatusCode::BAD_REQUEST.into_response()),
@@ -477,8 +514,22 @@ fn is_program(auth: &AuthUser) -> bool {
     matches!(auth.method, AuthMethod::ApiKey(_) | AuthMethod::OAuth(_))
 }
 
-/// Answer a parsed payload: one request or a batch.
-async fn answer(st: &AppState, auth: &AuthUser, payload: Value) -> Response {
+/// True when every member of `payload` is one of [`OPEN_METHODS`].
+fn open_to_anyone(payload: &Value) -> bool {
+    let open = |item: &Value| {
+        item.get("method")
+            .and_then(Value::as_str)
+            .is_some_and(|method| OPEN_METHODS.contains(&method))
+    };
+    match payload {
+        Value::Array(items) => !items.is_empty() && items.iter().all(open),
+        item => open(item),
+    }
+}
+
+/// Answer a parsed payload: one request or a batch. `auth` is `None` only for
+/// a payload [`open_to_anyone`].
+async fn answer(st: &AppState, auth: Option<&AuthUser>, payload: Value) -> Response {
     match payload {
         Value::Array(items) if items.is_empty() => {
             let err = RpcError::protocol(INVALID_REQUEST, "a batch must hold at least one call");
@@ -513,7 +564,7 @@ async fn answer(st: &AppState, auth: &AuthUser, payload: Value) -> Response {
 }
 
 /// Answer one member of a batch, or `None` when it was a notification.
-async fn dispatch(st: &AppState, auth: &AuthUser, item: &Value) -> Option<Value> {
+async fn dispatch(st: &AppState, auth: Option<&AuthUser>, item: &Value) -> Option<Value> {
     // A member with no `id` is a notification: it is never answered, and the
     // only notifications MCP defines from a client (`initialized`, a
     // cancellation) need nothing done here, so the whole member is a no-op.
@@ -542,10 +593,16 @@ async fn dispatch(st: &AppState, auth: &AuthUser, item: &Value) -> Option<Value>
         "initialize" => Ok(initialize_result(&params)),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({ "tools": tool_definitions() })),
-        "tools/call" => call_tool(st, auth, &params).await.map(|answer| {
-            tool_error = answer.tool_error;
-            answer.result
-        }),
+        "tools/call" => match auth {
+            Some(auth) => call_tool(st, auth, &params).await.map(|answer| {
+                tool_error = answer.tool_error;
+                answer.result
+            }),
+            None => Err(RpcError::protocol(
+                ERR_UNAUTHORIZED,
+                "`tools/call` takes an API key or an OAuth access token",
+            )),
+        },
         "prompts/list" => Ok(mcp_prompts::list()),
         "prompts/get" => {
             mcp_prompts::get(&params).map_err(|m| RpcError::protocol(INVALID_PARAMS, m))
@@ -672,6 +729,8 @@ fn initialize_result(params: &Value) -> Value {
             "name": mcp_meter::SERVER_NAME,
             "title": "Micaforge",
             "version": env!("CARGO_PKG_VERSION"),
+            "websiteUrl": WEBSITE_URL,
+            "icons": [{ "src": ICON_URL, "mimeType": "image/svg+xml", "sizes": ["any"] }],
         },
         "instructions": "Micaforge is cookieless web and product analytics that treats machine \
     readers as a first-class audience. Two things to hold on to before reading any number here. \
@@ -1482,6 +1541,43 @@ mod tests {
         assert!(caps["prompts"].is_object());
         assert!(caps["resources"].is_object());
         assert_eq!(result["serverInfo"]["name"], "micaforge");
+        assert_eq!(result["serverInfo"]["websiteUrl"], "https://micaforge.com");
+        assert_eq!(
+            result["serverInfo"]["icons"][0]["src"],
+            "https://micaforge.com/mark.svg"
+        );
+    }
+
+    #[test]
+    fn without_a_credential_a_client_may_only_connect_and_list_tools() {
+        let call = |method: &str| json!({ "jsonrpc": "2.0", "id": 1, "method": method });
+        for method in OPEN_METHODS {
+            assert!(open_to_anyone(&call(method)), "{method}");
+        }
+        for method in [
+            "tools/call",
+            "prompts/list",
+            "prompts/get",
+            "resources/list",
+            "resources/templates/list",
+            "resources/read",
+            "notifications/cancelled",
+            "nonsense",
+        ] {
+            assert!(!open_to_anyone(&call(method)), "{method}");
+        }
+        // A batch is open only when every member is.
+        assert!(open_to_anyone(&json!([call("ping"), call("tools/list")])));
+        assert!(!open_to_anyone(&json!([
+            call("tools/list"),
+            call("tools/call")
+        ])));
+        assert!(!open_to_anyone(&json!([])));
+        // A response or a scalar names no method.
+        assert!(!open_to_anyone(
+            &json!({ "jsonrpc": "2.0", "id": 1, "result": {} })
+        ));
+        assert!(!open_to_anyone(&json!("tools/list")));
     }
 
     #[test]
@@ -1675,5 +1771,197 @@ mod tests {
         );
         assert!(metrics_argument(&json!({ "metrics": ["nonsense"] })).is_err());
         assert!(metrics_argument(&json!({ "metrics": [7] })).is_err());
+    }
+}
+
+#[cfg(test)]
+mod live {
+    use axum::body::Body;
+    use axum::http::Request;
+    use micaforge_core::{crypto, new_id};
+    use micaforge_store::models::keys;
+    use serde_json::{json, Value};
+    use uuid::Uuid;
+
+    use super::mcp_session::{self, Join};
+    use crate::routes::oauth::harness::Harness;
+
+    /// A `stats:read` key on `org`, and its id.
+    async fn key(h: &Harness, org: Uuid) -> (String, Uuid) {
+        let token = format!("mfg_{}", crypto::random_token(32));
+        let prefix: String = token.chars().take(16).collect();
+        let id = new_id();
+        keys::create(
+            &h.st.pg,
+            id,
+            org,
+            None,
+            "agent",
+            &prefix,
+            &crypto::token_hash(&token),
+            &json!(["stats:read"]),
+            None,
+        )
+        .await
+        .unwrap();
+        (token, id)
+    }
+
+    fn request(method: &str, id: Option<u32>) -> Value {
+        let mut body = json!({ "jsonrpc": "2.0", "method": method, "params": {} });
+        if let Some(id) = id {
+            body["id"] = json!(id);
+        }
+        if method == "initialize" {
+            body["params"] = json!({ "protocolVersion": "2025-06-18", "capabilities": {},
+                "clientInfo": { "name": "Directory check", "version": "1" } });
+        }
+        if method == "tools/call" {
+            body["params"] = json!({ "name": "list_sites", "arguments": {} });
+        }
+        body
+    }
+
+    fn post(body: &Value, token: Option<&str>, session: Option<&str>) -> Request<Body> {
+        let mut builder = Request::post("/api/mcp").header("content-type", "application/json");
+        if let Some(token) = token {
+            builder = builder.header("authorization", format!("Bearer {token}"));
+        }
+        if let Some(session) = session {
+            builder = builder.header("mcp-session-id", session);
+        }
+        builder.body(Body::from(body.to_string())).unwrap()
+    }
+
+    #[tokio::test]
+    #[ignore = "needs Postgres and Valkey"]
+    async fn a_client_lists_the_tools_before_it_signs_in() {
+        let h = Harness::new().await;
+        let ada = h.person("ada@example.com").await;
+        let bob = h.person("bob@example.com").await;
+        let (ada_key, ada_id) = key(&h, ada.org).await;
+        let (bob_key, bob_id) = key(&h, bob.org).await;
+        let ada_holder = format!("key:{ada_id}");
+        let bob_holder = format!("key:{bob_id}");
+
+        // The challenge every refused request gets, as before.
+        let refused = |status: u16, headers: &axum::http::HeaderMap, body: &Value| {
+            assert_eq!(status, 401, "{body}");
+            assert_eq!(body["error"]["code"], "unauthorized");
+            assert_eq!(
+                headers.get("www-authenticate").unwrap().to_str().unwrap(),
+                crate::routes::oauth::www_authenticate(&h.st)
+            );
+        };
+
+        // Connect without a credential.
+        let (status, headers, body) = h
+            .send(post(&request("initialize", Some(1)), None, None))
+            .await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(
+            body["result"]["serverInfo"]["websiteUrl"],
+            "https://micaforge.com"
+        );
+        let session = headers["mcp-session-id"].to_str().unwrap().to_string();
+        let initialized = request("notifications/initialized", None);
+        let (status, _, _) = h.send(post(&initialized, None, Some(&session))).await;
+        assert_eq!(status, 202);
+        let (status, _, body) = h
+            .send(post(&request("ping", Some(2)), None, Some(&session)))
+            .await;
+        assert_eq!((status, &body["result"]), (200, &json!({})));
+
+        // The whole list, the same as a key gets.
+        let list = request("tools/list", Some(3));
+        let (status, _, open) = h.send(post(&list, None, Some(&session))).await;
+        assert_eq!(status, 200, "{open}");
+        let (_, _, keyed) = h.send(post(&list, Some(&bob_key), None)).await;
+        assert_eq!(open["result"], keyed["result"]);
+        assert_eq!(
+            open["result"]["tools"].as_array().unwrap().len(),
+            super::tool_definitions().len()
+        );
+
+        // Everything else stays behind the challenge.
+        for method in [
+            "tools/call",
+            "prompts/list",
+            "resources/list",
+            "resources/read",
+        ] {
+            let (status, headers, body) = h
+                .send(post(&request(method, Some(4)), None, Some(&session)))
+                .await;
+            refused(status, &headers, &body);
+        }
+        let batch = json!([
+            request("tools/list", Some(5)),
+            request("tools/call", Some(6))
+        ]);
+        let (status, headers, body) = h.send(post(&batch, None, None)).await;
+        refused(status, &headers, &body);
+        let malformed = Request::post("/api/mcp").body(Body::from("{")).unwrap();
+        let (status, headers, body) = h.send(malformed).await;
+        refused(status, &headers, &body);
+        let (status, headers, body) = h.send(post(&list, Some("mfg_not_a_real_key"), None)).await;
+        refused(status, &headers, &body);
+        let delete = Request::delete("/api/mcp")
+            .header("mcp-session-id", &session)
+            .body(Body::empty())
+            .unwrap();
+        let (status, headers, body) = h.send(delete).await;
+        refused(status, &headers, &body);
+
+        // The first key that uses the session gets it, and keeps it.
+        let call = request("tools/call", Some(7));
+        let (status, _, body) = h.send(post(&call, Some(&ada_key), Some(&session))).await;
+        assert_eq!(status, 200, "{body}");
+        assert!(body["result"]["isError"] != true, "{body}");
+        assert!(matches!(
+            mcp_session::join(&h.st, &session, Some(&ada_holder)).await,
+            Join::Joined(facts) if facts.name == "Directory check"
+        ));
+        // Nobody else can use it: another key reads it as unknown, no
+        // credential gets the challenge, and another key cannot end it.
+        assert_eq!(
+            mcp_session::join(&h.st, &session, Some(&bob_holder)).await,
+            Join::Unknown
+        );
+        let (status, headers, body) = h.send(post(&list, None, Some(&session))).await;
+        refused(status, &headers, &body);
+        let delete = |token: &str| {
+            Request::delete("/api/mcp")
+                .header("authorization", format!("Bearer {token}"))
+                .header("mcp-session-id", &session)
+                .body(Body::empty())
+                .unwrap()
+        };
+        let (status, _, _) = h.send(delete(&bob_key)).await;
+        assert_eq!(status, 204);
+        assert!(matches!(
+            mcp_session::join(&h.st, &session, Some(&ada_holder)).await,
+            Join::Joined(_)
+        ));
+        let (status, _, _) = h.send(delete(&ada_key)).await;
+        assert_eq!(status, 204);
+        assert_eq!(
+            mcp_session::join(&h.st, &session, Some(&ada_holder)).await,
+            Join::Unknown
+        );
+
+        // A session opened with a key is that key's from the start.
+        let (_, headers, _) = h
+            .send(post(&request("initialize", Some(8)), Some(&bob_key), None))
+            .await;
+        let bobs = headers["mcp-session-id"].to_str().unwrap().to_string();
+        assert_eq!(
+            mcp_session::join(&h.st, &bobs, Some(&ada_holder)).await,
+            Join::Unknown
+        );
+        let (status, headers, body) = h.send(post(&list, None, Some(&bobs))).await;
+        refused(status, &headers, &body);
+
+        h.finish().await;
     }
 }

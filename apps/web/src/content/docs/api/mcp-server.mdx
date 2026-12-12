@@ -28,6 +28,11 @@ A later request whose `MCP-Protocol-Version` header names another revision gets 
 clients do: it is how a [feedback report](/docs/api/feedback) knows which client sent it.
 `DELETE /api/mcp` with the header ends the session.
 
+Without credentials, a client can connect and list the tools: `initialize`,
+`notifications/initialized`, `ping` and `tools/list` answer, and everything else gets `401`.
+The session then belongs to the first key or token that uses it, so a client that signs in
+after it connects keeps its session. Another key or token cannot use it.
+
 ## Connecting
 
 Two ways to authenticate. Both reach the same tools.
@@ -111,7 +116,8 @@ required and `manage:write` is optional.
 The server follows the MCP authorization specification: OAuth 2.1, with this install as both
 the resource and the authorization server. Every step below is public; none needs a session.
 
-**1. Discovery.** A request with no token, or a token that is not valid, is answered with:
+**1. Discovery.** A request with no token (other than to connect and list the tools), or a
+token that is not valid, is answered with:
 
 ```http
 HTTP/1.1 401 Unauthorized

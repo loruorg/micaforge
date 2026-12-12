@@ -11,16 +11,28 @@
 //! The session id is a bearer value on this transport: whoever holds it speaks
 //! in the session. So it is stored only as a digest (the Valkey key), and the
 //! measurement records a keyed digest of it, never the id.
+//!
+//! A session belongs to one credential, the key or the OAuth grant ([`holder`]).
+//! A session opened without one (a client that lists the tools before it
+//! signs in) belongs to the first credential that uses it, and lives only
+//! [`UNBOUND_TTL`] until then. A request with another credential reads the
+//! session as unknown, and one without a credential cannot use a session that
+//! has one.
 
 use std::future::Future;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::extract::{AuthMethod, AuthUser};
 use crate::state::AppState;
 
 /// How long a session is remembered.
 const SESSION_TTL: u32 = 24 * 60 * 60;
+
+/// How long a session without a credential is remembered: enough to connect,
+/// list the tools and sign in.
+const UNBOUND_TTL: u32 = 10 * 60;
 
 /// Longest client name or version kept.
 const MAX_CLIENT_LABEL: usize = 80;
@@ -36,6 +48,31 @@ pub(crate) struct ClientFacts {
     /// The revision `initialize` agreed on.
     #[serde(default)]
     pub(crate) protocol: Option<String>,
+    /// The credential the session belongs to ([`holder`]); `None` until one
+    /// uses it.
+    #[serde(default)]
+    pub(crate) holder: Option<String>,
+}
+
+/// What a session id gives a request.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Join {
+    /// The session, bound to the request's credential if it had none.
+    Joined(ClientFacts),
+    /// No such session, it expired, or another credential holds it.
+    Unknown,
+    /// The request has no credential, and the session has one.
+    Bound,
+}
+
+/// The credential a session is bound to: the key, or the OAuth grant, so a
+/// refreshed access token keeps its session.
+pub(crate) fn holder(auth: &AuthUser) -> String {
+    match auth.method {
+        AuthMethod::ApiKey(id) => format!("key:{id}"),
+        AuthMethod::OAuth(id) => format!("oauth:{id}"),
+        AuthMethod::Session(id) => format!("session:{id}"),
+    }
 }
 
 /// The caller of the request being served.
@@ -106,23 +143,73 @@ pub(crate) fn clean_id(raw: Option<&str>) -> Option<String> {
         .map(str::to_string)
 }
 
-/// A known session's facts. Unknown, expired or unreadable is no session.
-///
-/// A session opened before the version and revision were kept holds only the
-/// name, as a bare string; it is read as a name.
-pub(crate) async fn load(st: &AppState, id: &str) -> Option<ClientFacts> {
-    match st.kv.get_json::<Value>(&session_key(id)).await {
-        Ok(Some(Value::String(name))) => Some(ClientFacts {
+/// A stored session as facts. A session opened before the version and
+/// revision were kept holds only the name, as a bare string.
+fn facts_of(value: Value) -> Option<ClientFacts> {
+    match value {
+        Value::String(name) => Some(ClientFacts {
             name,
             ..ClientFacts::default()
         }),
-        Ok(Some(value)) => serde_json::from_value(value).ok(),
-        Ok(None) => None,
-        Err(e) => {
-            tracing::warn!(error = %e, "could not read an mcp session");
-            None
+        value => serde_json::from_value(value).ok(),
+    }
+}
+
+/// What a session bound to `stored` gives a request holding `caller`, before
+/// any write: `Ok(true)` when the caller must first bind it.
+fn admits(stored: Option<&str>, caller: Option<&str>) -> Result<bool, Join> {
+    match (stored, caller) {
+        (None, None) => Ok(false),
+        (None, Some(_)) => Ok(true),
+        (Some(stored), Some(caller)) if stored == caller => Ok(false),
+        (Some(_), Some(_)) => Err(Join::Unknown),
+        (Some(_), None) => Err(Join::Bound),
+    }
+}
+
+/// The session `id` for a request holding `caller` (`None` without a
+/// credential). Unknown, expired or unreadable is [`Join::Unknown`].
+pub(crate) async fn join(st: &AppState, id: &str, caller: Option<&str>) -> Join {
+    let key = session_key(id);
+    // Two tries: a client that signed in may send two requests at once, and
+    // the one that loses the race to bind finds the session already its own.
+    for _ in 0..2 {
+        let snapshot = match st.kv.get_snapshot::<Value>(&key).await {
+            Ok(Some(snapshot)) => snapshot,
+            Ok(None) => return Join::Unknown,
+            Err(e) => {
+                tracing::warn!(error = %e, "could not read an mcp session");
+                return Join::Unknown;
+            }
+        };
+        let Some(mut facts) = facts_of(snapshot.value.clone()) else {
+            return Join::Unknown;
+        };
+        match admits(facts.holder.as_deref(), caller) {
+            Err(miss) => return miss,
+            Ok(false) => return Join::Joined(facts),
+            Ok(true) => {}
+        }
+        facts.holder = caller.map(str::to_string);
+        let Ok(next) = serde_json::to_value(&facts) else {
+            return Join::Unknown;
+        };
+        match st.kv.swap_json(&key, &snapshot, Some(&next)).await {
+            Ok(true) => {
+                // Bound: the session now lives as long as any other.
+                if let Err(e) = st.kv.set_json(&key, &facts, Some(SESSION_TTL)).await {
+                    tracing::warn!(error = %e, "could not extend an mcp session");
+                }
+                return Join::Joined(facts);
+            }
+            Ok(false) => continue,
+            Err(e) => {
+                tracing::warn!(error = %e, "could not bind an mcp session");
+                return Join::Unknown;
+            }
         }
     }
+    Join::Unknown
 }
 
 /// Open a session for `facts`, and return its id.
@@ -131,18 +218,22 @@ pub(crate) async fn load(st: &AppState, id: &str) -> Option<ClientFacts> {
 /// is still answered, and later requests read as sessionless.
 pub(crate) async fn open(st: &AppState, facts: &ClientFacts) -> String {
     let id = micaforge_core::crypto::random_token(24);
-    if let Err(e) = st
-        .kv
-        .set_json(&session_key(&id), facts, Some(SESSION_TTL))
-        .await
-    {
+    let ttl = if facts.holder.is_some() {
+        SESSION_TTL
+    } else {
+        UNBOUND_TTL
+    };
+    if let Err(e) = st.kv.set_json(&session_key(&id), facts, Some(ttl)).await {
         tracing::warn!(error = %e, "could not store an mcp session");
     }
     id
 }
 
-/// End a session, for `DELETE /api/mcp`.
-pub(crate) async fn close(st: &AppState, id: &str) {
+/// End a session, for `DELETE /api/mcp`, when `caller` may use it.
+pub(crate) async fn close(st: &AppState, id: &str, caller: &str) {
+    if !matches!(join(st, id, Some(caller)).await, Join::Joined(_)) {
+        return;
+    }
     if let Err(e) = st.kv.del(&session_key(id)).await {
         tracing::warn!(error = %e, "could not end an mcp session");
     }
@@ -182,6 +273,7 @@ pub(crate) fn from_initialize(
         name: label("/params/clientInfo/name").unwrap_or_else(|| "unnamed MCP client".into()),
         version: label("/params/clientInfo/version"),
         protocol: Some(negotiate(label("/params/protocolVersion").as_deref()).to_string()),
+        holder: None,
     })
 }
 
@@ -235,7 +327,30 @@ mod tests {
             name: "x".into(),
             version: None,
             protocol: Some("2025-11-25".into()),
+            holder: None,
         });
         assert_eq!(caller.protocol(), Some("2025-11-25"));
+    }
+
+    #[test]
+    fn a_session_belongs_to_the_first_credential_that_uses_it() {
+        // Opened without a credential: open to no credential, bound by the first.
+        assert_eq!(admits(None, None), Ok(false));
+        assert_eq!(admits(None, Some("key:a")), Ok(true));
+        // Bound: its own credential only.
+        assert_eq!(admits(Some("key:a"), Some("key:a")), Ok(false));
+        assert_eq!(admits(Some("key:a"), Some("key:b")), Err(Join::Unknown));
+        assert_eq!(admits(Some("key:a"), Some("oauth:a")), Err(Join::Unknown));
+        assert_eq!(admits(Some("key:a"), None), Err(Join::Bound));
+    }
+
+    #[test]
+    fn a_stored_session_reads_with_its_holder() {
+        let bound = json!({ "name": "c", "protocol": "2025-11-25", "holder": "oauth:g" });
+        assert_eq!(facts_of(bound).unwrap().holder.as_deref(), Some("oauth:g"));
+        // Sessions stored before holders were kept read as unbound.
+        let old = json!({ "name": "c", "protocol": "2025-11-25" });
+        assert_eq!(facts_of(old).unwrap().holder, None);
+        assert_eq!(facts_of(json!("c")).unwrap().name, "c");
     }
 }

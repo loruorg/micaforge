@@ -150,6 +150,7 @@ mod tests {
                 name: "Claude Code".into(),
                 version: Some("2.1".into()),
                 protocol: Some("2025-11-25".into()),
+                holder: None,
             }),
             session_hash: "0123456789abcdef0123456789abcdef".into(),
             protocol_header: None,
