@@ -908,7 +908,8 @@ Every tool has `title` and `annotations` (`readOnlyHint`, `destructiveHint`,
 the payload as `structuredContent` (a list as `{ items }`) and as compact JSON text; the
 tools with a fixed shape declare `outputSchema`. A failure the model can fix
 (`validation_error`, `bad_request`, `not_found`, `forbidden`, `conflict`, `rate_limited`) is
-a result with `isError: true` and a sentence that says how to fix the call; an unknown tool
+a result with `isError: true`, a sentence that says how to fix the call, and
+`_meta["micaforge.com/error"]` = `{ code, field? }`; an unknown tool
 is `-32602` with `data.code` `unknown_tool`; any other failure is a JSON-RPC error.
 
 Tools added: `ask`, `submit_feedback`, `list_my_feedback`, `create_annotation`,

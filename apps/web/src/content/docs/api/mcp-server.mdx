@@ -447,7 +447,8 @@ the server's owner opted in, and stored arguments are never returned by a tool.
 
 **A call the model can fix fails as a tool result.** A bad dimension or metric, a malformed
 filter, a site this caller may not read, a missing scope: the result has `isError: true` and
-a sentence that says how to fix the call, with the error code. An unknown tool is a JSON-RPC
+a sentence that says how to fix the call, with the error code. A program reads the code
+and the field from `_meta["micaforge.com/error"]`. An unknown tool is a JSON-RPC
 error (`-32602`, `data.code` `unknown_tool`), and so is a failure of the server itself, with
 HTTP 200 and the stable `snake_case` code in `error.data.code`. The one exception is
 authentication, which is a property of the transport and answers with the ordinary `401`.
