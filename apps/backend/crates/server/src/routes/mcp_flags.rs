@@ -511,6 +511,12 @@ mod live {
             )
             .await;
         assert_eq!(status, 200, "{reply}");
+        // A refusal the model can fix is an `isError` result whose code and
+        // field are in `_meta`; it is read here as the error it is.
+        if reply["result"]["isError"] == true {
+            let detail = &reply["result"]["_meta"][super::super::mcp_shape::ERROR_META];
+            return (None, Some(json!({ "data": detail })));
+        }
         let result = reply["result"]["content"][0]["text"]
             .as_str()
             .map(|t| serde_json::from_str::<Value>(t).unwrap());

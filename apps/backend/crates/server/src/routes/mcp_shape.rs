@@ -21,7 +21,7 @@
 //! of the server itself stays a JSON-RPC error (see [`super::mcp`]).
 
 use micaforge_core::Error;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 /// Give a tool descriptor its `title` and complete `annotations`.
 pub(crate) fn finish_tool(mut tool: Value) -> Value {
@@ -120,11 +120,23 @@ pub(crate) fn tool_error(e: &Error) -> Option<Value> {
         hint = hint(e),
         code = e.code()
     );
+    // The code and field travel in `_meta` for a program to branch on, not in
+    // `structuredContent`: a client checks that against the tool's
+    // `outputSchema`, and an error is not the tool's answer.
+    let mut detail = Map::new();
+    detail.insert("code".into(), Value::String(e.code().to_string()));
+    if let Some(field) = e.field() {
+        detail.insert("field".into(), Value::String(field.to_string()));
+    }
     Some(json!({
         "content": [ { "type": "text", "text": text } ],
-        "isError": true
+        "isError": true,
+        "_meta": { ERROR_META: detail }
     }))
 }
+
+/// The `_meta` key of an `isError` result's code and field.
+pub(crate) const ERROR_META: &str = "micaforge.com/error";
 
 /// How to fix the call, by what failed.
 fn hint(e: &Error) -> String {
@@ -223,6 +235,9 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("validation_error"));
+        assert_eq!(bad["_meta"][ERROR_META]["code"], "validation_error");
+        assert_eq!(bad["_meta"][ERROR_META]["field"], "dimension");
+        assert!(bad.get("structuredContent").is_none());
 
         let site = tool_error(&Error::not_found("site 9")).unwrap();
         assert!(site["content"][0]["text"]
