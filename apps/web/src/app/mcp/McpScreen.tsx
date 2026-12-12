@@ -148,7 +148,7 @@ const CLIENT_NAMES: Record<string, string> = {
 
 /** A latency figure: whole milliseconds under a second, seconds above. */
 function latency(v: number | null | undefined): string {
-  if (v == null || !Number.isFinite(v)) return "—";
+  if (v == null || !Number.isFinite(v)) return "–";
   return v >= 1000 ? `${(v / 1000).toFixed(v >= 10_000 ? 0 : 1)}s` : `${Math.round(v)}ms`;
 }
 
@@ -418,7 +418,7 @@ export function McpScreen() {
       key: "error",
       head: "Commonest error",
       render: (r) =>
-        r.top_error ? <code className="mf-mcp-code">{r.top_error}</code> : <span className="mf-mcp-dim">—</span>,
+        r.top_error ? <code className="mf-mcp-code">{r.top_error}</code> : <span className="mf-mcp-dim">–</span>,
     },
   ];
 
@@ -437,7 +437,7 @@ export function McpScreen() {
         r.versions.length ? (
           <span className="mf-data">{r.versions.join(", ")}</span>
         ) : (
-          <span className="mf-mcp-dim">—</span>
+          <span className="mf-mcp-dim">–</span>
         ),
     },
     { key: "calls", head: "Calls", numeric: true, render: (r) => <span className="mf-data">{num(r.calls)}</span> },
@@ -496,7 +496,7 @@ export function McpScreen() {
             {r.error_code ? ` ${r.error_code}` : ""}
           </code>
         ) : (
-          <span className="mf-mcp-dim">—</span>
+          <span className="mf-mcp-dim">–</span>
         ),
     },
     {
@@ -671,7 +671,7 @@ export function McpScreen() {
             rows={callRows}
             columns={callColumns}
             loading={calls.isPending}
-            getKey={(r, i) => `${r.timestamp}-${r.name}-${i}`}
+            getKey={(r) => `${r.timestamp}-${r.name}`}
             empty={
               view === "failing" ? (
                 <Empty title="No failed calls" body="Every call in this period was answered without an error." />

@@ -18,7 +18,7 @@
  *      what goes. No modal.
  */
 import type { ReactNode } from "react";
-import { Button } from "../../components/react/ui";
+import { Button, Segmented } from "../../components/react/ui";
 import { IconChevron } from "../../components/react/icons";
 import { StateShape } from "../../components/status/shapes";
 import { when } from "../../components/status/words";
@@ -137,20 +137,8 @@ export function Segments<T extends string>({
   label: string;
 }) {
   return (
-    <div className="mf-caliper mf-mon-segments">
-      <div className="mf-caliper__jaws" role="group" aria-label={label}>
-        {options.map((o) => (
-          <button
-            key={o.v}
-            type="button"
-            className="mf-caliper__stop"
-            aria-pressed={value === o.v}
-            onClick={() => onChange(o.v)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
+    <div className="mf-mon-segments">
+      <Segmented label={label} value={value} onChange={onChange} options={options.map((o) => ({ value: o.v, label: o.label }))} />
     </div>
   );
 }

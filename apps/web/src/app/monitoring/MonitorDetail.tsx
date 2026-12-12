@@ -57,7 +57,7 @@ const CHECK_COLUMNS: Column<Check>[] = [
           {text}
         </span>
       ) : (
-        <span className="mf-mon-quiet">—</span>
+        <span className="mf-mon-quiet">–</span>
       );
     },
   },
@@ -253,7 +253,7 @@ export function MonitorDetail({
         <Sheet
           rows={checks.data ?? []}
           columns={CHECK_COLUMNS}
-          getKey={(c, i) => `${c.checked_at}-${i}`}
+          getKey={(c) => String(c.checked_at)}
           loading={checks.isPending}
           empty={
             <Empty
