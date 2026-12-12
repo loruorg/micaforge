@@ -4,7 +4,8 @@
 #
 #   ghcr.io/<owner>/micaforge:<version>       the server, with the tracker in it
 #   ghcr.io/<owner>/micaforge-web:<version>   Caddy with the built web app
-#   @micaforge/sdk, @micaforge/sdk-server      on npm, with provenance
+#   @micaforge/sdk, @micaforge/sdk-server,
+#   @micaforge/mcp                            on npm, with provenance
 #   a GitHub release with generated notes
 #
 # Both images are built for amd64 and arm64, each on a native runner: the server
@@ -46,7 +47,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           fail=0
-          for manifest in package.json apps/web/package.json packages/sdk/package.json packages/sdk-server/package.json; do
+          for manifest in package.json apps/web/package.json packages/sdk/package.json packages/sdk-server/package.json packages/mcp/package.json; do
             found=$(node -p "require('./$manifest').version || ''")
             if [ -n "$found" ] && [ "$found" != "$version" ]; then
               echo "::error file=$manifest::version is $found, the tag says $version"
@@ -210,6 +211,8 @@ jobs:
           pnpm --filter @micaforge/sdk test
           pnpm --filter @micaforge/sdk-server build
           pnpm --filter @micaforge/sdk-server test
+          # Plain JavaScript with no build step: what is tested is what is published.
+          pnpm --filter @micaforge/mcp test
 
       - name: Publish
         env:
@@ -218,7 +221,7 @@ jobs:
           version="${{ needs.check.outputs.version }}"
           tag=latest
           case "$version" in *-*) tag=next ;; esac
-          for pkg in packages/sdk packages/sdk-server; do
+          for pkg in packages/sdk packages/sdk-server packages/mcp; do
             (cd "$pkg" && npm publish --provenance --access public --tag "$tag")
           done
 
