@@ -75,8 +75,9 @@
 //! how an MCP client discovers that flow.
 //!
 //! A request with no `Authorization` header at all may still connect and list
-//! the tools ([`OPEN_METHODS`]), which is what MCP directories check. The
-//! tools are the same for every credential, so the list is the full one.
+//! the tools, prompts and resources ([`OPEN_METHODS`]), which is what MCP
+//! directories check. The three are fixed catalogues, the same for every
+//! credential, so each list is the full one.
 //! Everything else without a credential gets the `401`, and the session such
 //! a client opens belongs to the first credential that uses it
 //! ([`super::mcp_session`]).
@@ -115,12 +116,15 @@ use crate::state::AppState;
 pub const SUPPORTED_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 /// What a client may send without a credential: enough to connect and list
-/// the tools.
-const OPEN_METHODS: [&str; 4] = [
+/// what `initialize` advertises.
+const OPEN_METHODS: [&str; 7] = [
     "initialize",
     "notifications/initialized",
     "ping",
     "tools/list",
+    "prompts/list",
+    "resources/list",
+    "resources/templates/list",
 ];
 
 /// The product's site and logo, for `serverInfo`.
@@ -1549,18 +1553,16 @@ mod tests {
     }
 
     #[test]
-    fn without_a_credential_a_client_may_only_connect_and_list_tools() {
+    fn without_a_credential_a_client_may_only_connect_and_list() {
         let call = |method: &str| json!({ "jsonrpc": "2.0", "id": 1, "method": method });
         for method in OPEN_METHODS {
             assert!(open_to_anyone(&call(method)), "{method}");
         }
         for method in [
             "tools/call",
-            "prompts/list",
             "prompts/get",
-            "resources/list",
-            "resources/templates/list",
             "resources/read",
+            "completion/complete",
             "notifications/cancelled",
             "nonsense",
         ] {
@@ -1833,6 +1835,15 @@ mod live {
         builder.body(Body::from(body.to_string())).unwrap()
     }
 
+    /// The `field` array of `method`, asked without a credential.
+    async fn open_list(h: &Harness, method: &str, field: &str) -> Vec<Value> {
+        let (_, _, body) = h.send(post(&request(method, Some(10)), None, None)).await;
+        body["result"][field]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    }
+
     #[tokio::test]
     #[ignore = "needs Postgres and Valkey"]
     async fn a_client_lists_the_tools_before_it_signs_in() {
@@ -1883,12 +1894,28 @@ mod live {
             super::tool_definitions().len()
         );
 
+        // The prompts and resources are fixed catalogues: the full lists.
+        for method in ["prompts/list", "resources/list", "resources/templates/list"] {
+            let (status, _, open) = h
+                .send(post(&request(method, Some(9)), None, Some(&session)))
+                .await;
+            assert_eq!(status, 200, "{method}: {open}");
+            let (_, _, keyed) = h
+                .send(post(&request(method, Some(9)), Some(&bob_key), None))
+                .await;
+            assert_eq!(open["result"], keyed["result"], "{method}");
+        }
+        assert!(!open_list(&h, "prompts/list", "prompts").await.is_empty());
+        assert!(!open_list(&h, "resources/list", "resources")
+            .await
+            .is_empty());
+
         // Everything else stays behind the challenge.
         for method in [
             "tools/call",
-            "prompts/list",
-            "resources/list",
+            "prompts/get",
             "resources/read",
+            "completion/complete",
         ] {
             let (status, headers, body) = h
                 .send(post(&request(method, Some(4)), None, Some(&session)))

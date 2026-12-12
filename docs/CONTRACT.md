@@ -898,8 +898,9 @@ Protocol revisions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`, negot
 the revision, 24 h) and `DELETE /api/mcp` with it ends the session. A request whose
 `MCP-Protocol-Version` header names another revision gets `400`. A `401` carries
 `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/api/mcp"`.
-Without an `Authorization` header, `initialize`, `notifications/initialized`, `ping` and
-`tools/list` answer (the full list); anything else gets the `401`. A session belongs to the key
+Without an `Authorization` header, `initialize`, `notifications/initialized`, `ping`,
+`tools/list`, `prompts/list`, `resources/list` and `resources/templates/list` answer (the full
+lists); anything else gets the `401`. A session belongs to the key
 or OAuth grant that opened it, or, when opened without one, to the first that uses it (until
 then it lives 10 minutes); another credential reads it as unknown.
 Methods: `initialize`, `ping`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`
