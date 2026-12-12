@@ -15,6 +15,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -145,14 +146,14 @@ pub async fn open(
     explanation_status: &str,
     next_check_at: DateTime<Utc>,
 ) -> Result<Option<Investigation>> {
-    let row = sqlx::query_as::<_, Investigation>(&format!(
+    let row = sqlx::query_as::<_, Investigation>(AssertSqlSafe(format!(
         "INSERT INTO investigations (id, site_id, signal_key, title, severity, metric, dimension,
              dimension_value, direction, current_value, baseline_value, change_pct, window_label,
              findings, evidence, explanation_status, next_check_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
          ON CONFLICT (site_id, signal_key) WHERE status IN ('open', 'monitoring') DO NOTHING
          RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(signal_key)
@@ -181,10 +182,10 @@ pub async fn find_live(
     site_id: Uuid,
     signal_key: &str,
 ) -> Result<Option<Investigation>> {
-    let row = sqlx::query_as::<_, Investigation>(&format!(
+    let row = sqlx::query_as::<_, Investigation>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM investigations
          WHERE site_id = $1 AND signal_key = $2 AND status IN ('open', 'monitoring')"
-    ))
+    )))
     .bind(site_id)
     .bind(signal_key)
     .fetch_optional(pool)
@@ -194,9 +195,9 @@ pub async fn find_live(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Investigation> {
-    let row = sqlx::query_as::<_, Investigation>(&format!(
+    let row = sqlx::query_as::<_, Investigation>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM investigations WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -212,11 +213,11 @@ pub async fn list(
     status: Option<&str>,
     limit: i64,
 ) -> Result<Vec<Investigation>> {
-    let rows = sqlx::query_as::<_, Investigation>(&format!(
+    let rows = sqlx::query_as::<_, Investigation>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM investigations
          WHERE site_id = $1 AND ($2::text IS NULL OR status = $2)
          ORDER BY updated_at DESC LIMIT $3"
-    ))
+    )))
     .bind(site_id)
     .bind(status)
     .bind(limit)
@@ -231,11 +232,11 @@ pub async fn changed_since(
     site_id: Uuid,
     since: DateTime<Utc>,
 ) -> Result<Vec<Investigation>> {
-    let rows = sqlx::query_as::<_, Investigation>(&format!(
+    let rows = sqlx::query_as::<_, Investigation>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM investigations
          WHERE site_id = $1 AND updated_at >= $2
          ORDER BY (status = 'resolved'), updated_at DESC LIMIT 50"
-    ))
+    )))
     .bind(site_id)
     .bind(since)
     .fetch_all(pool)
@@ -249,12 +250,12 @@ pub async fn record_measure(
     id: Uuid,
     measure: &Measure<'_>,
 ) -> Result<Investigation> {
-    let row = sqlx::query_as::<_, Investigation>(&format!(
+    let row = sqlx::query_as::<_, Investigation>(AssertSqlSafe(format!(
         "UPDATE investigations SET title = $2, severity = $3, direction = $4, current_value = $5,
              baseline_value = $6, change_pct = $7, window_label = $8, findings = $9,
              evidence = $10, updated_at = now()
          WHERE id = $1 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(measure.title)
     .bind(measure.severity)
@@ -278,11 +279,11 @@ pub async fn set_explanation(
     status: &str,
     evidence: &Json,
 ) -> Result<Investigation> {
-    let row = sqlx::query_as::<_, Investigation>(&format!(
+    let row = sqlx::query_as::<_, Investigation>(AssertSqlSafe(format!(
         "UPDATE investigations SET explanation = $2, explanation_status = $3, evidence = $4,
              updated_at = now()
          WHERE id = $1 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(explanation)
     .bind(status)
@@ -303,12 +304,12 @@ pub async fn set_status(
     calm_checks: i32,
     next_check_at: Option<DateTime<Utc>>,
 ) -> Result<Investigation> {
-    let row = sqlx::query_as::<_, Investigation>(&format!(
+    let row = sqlx::query_as::<_, Investigation>(AssertSqlSafe(format!(
         "UPDATE investigations SET status = $2, calm_checks = $3, next_check_at = $4,
              resolved_at = CASE WHEN $2 = 'resolved' THEN COALESCE(resolved_at, now()) ELSE NULL END,
              updated_at = now()
          WHERE id = $1 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(status)
     .bind(calm_checks)
@@ -320,12 +321,12 @@ pub async fn set_status(
 
 /// Live investigations whose re-check is due, oldest due first.
 pub async fn due(pool: &PgPool, now: DateTime<Utc>, limit: i64) -> Result<Vec<Investigation>> {
-    let rows = sqlx::query_as::<_, Investigation>(&format!(
+    let rows = sqlx::query_as::<_, Investigation>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM investigations
          WHERE status IN ('open', 'monitoring') AND next_check_at IS NOT NULL
            AND next_check_at <= $1
          ORDER BY next_check_at ASC LIMIT $2"
-    ))
+    )))
     .bind(now)
     .bind(limit)
     .fetch_all(pool)
@@ -342,10 +343,10 @@ pub async fn add_event(
     summary: &str,
     data: &Json,
 ) -> Result<Event> {
-    let row = sqlx::query_as::<_, Event>(&format!(
+    let row = sqlx::query_as::<_, Event>(AssertSqlSafe(format!(
         "INSERT INTO investigation_events (id, investigation_id, kind, summary, data)
          VALUES ($1, $2, $3, $4, $5) RETURNING {EVENT_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(investigation_id)
     .bind(kind)
@@ -358,10 +359,10 @@ pub async fn add_event(
 
 /// An investigation's timeline, oldest first.
 pub async fn list_events(pool: &PgPool, investigation_id: Uuid) -> Result<Vec<Event>> {
-    let rows = sqlx::query_as::<_, Event>(&format!(
+    let rows = sqlx::query_as::<_, Event>(AssertSqlSafe(format!(
         "SELECT {EVENT_COLS} FROM investigation_events
          WHERE investigation_id = $1 ORDER BY created_at, id"
-    ))
+    )))
     .bind(investigation_id)
     .fetch_all(pool)
     .await?;

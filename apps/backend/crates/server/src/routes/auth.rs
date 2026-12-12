@@ -82,7 +82,7 @@ use micaforge_store::pg::PgPool;
 use micaforge_store::Kv;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use totp_rs::{Algorithm, Secret, TOTP};
+use totp_rs::{Algorithm, Builder, Secret, Totp};
 use uuid::Uuid;
 
 use crate::audit::{self, Actor, Entry};
@@ -189,13 +189,13 @@ const CODE_REFUSED: &str = "that code is not right or has expired";
 const TOTP_REFUSED: &str = "that authenticator code is not right";
 
 /// Digits in a TOTP code. Six is what every authenticator app shows.
-const TOTP_DIGITS: usize = 6;
+const TOTP_DIGITS: u8 = 6;
 
 /// Seconds one TOTP code is valid for.
 const TOTP_STEP_SECONDS: u64 = 30;
 
 /// Adjacent windows accepted either side of the current one.
-const TOTP_SKEW: u8 = 1;
+const TOTP_SKEW: u16 = 1;
 
 /// The issuer name an authenticator app shows beside the account.
 const TOTP_ISSUER: &str = "Micaforge";
@@ -928,14 +928,11 @@ async fn totp_enroll(State(st): State<AppState>, auth: AuthUser) -> ApiResult<Js
         .into());
     }
 
-    let secret = Secret::generate_secret();
-    let encoded = secret.to_encoded().to_string();
+    let secret = Secret::generate();
+    let encoded = secret.to_base32();
     // Built and immediately dropped: constructing it is what proves the seed
     // this account is about to be shown is one the verifier will accept.
-    let bytes = secret
-        .to_bytes()
-        .map_err(|e| Error::internal(format!("could not encode a TOTP seed: {e:?}")))?;
-    build_totp(bytes)?;
+    build_totp(secret.to_vec())?;
 
     st.kv
         .set_json(
@@ -975,12 +972,12 @@ async fn totp_verify(
         return Err(Error::not_found("two-factor enrolment").into());
     };
 
-    let bytes = Secret::Encoded(encoded)
-        .to_bytes()
-        .map_err(|e| Error::internal(format!("could not decode the TOTP seed: {e:?}")))?;
+    let bytes = Secret::try_from_base32(&encoded)
+        .map_err(|e| Error::internal(format!("could not decode the TOTP seed: {e:?}")))?
+        .to_vec();
     let totp = build_totp(bytes.clone())?;
 
-    if !check_code(&totp, body.code.trim())? {
+    if !check_code(&totp, body.code.trim()) {
         return Err(Error::Unauthorized("that code is not right".into()).into());
     }
 
@@ -1308,15 +1305,15 @@ fn build_cookie(cfg: &Config, value: &str, max_age_secs: i64) -> Result<Cookie<'
 /// The account name is not passed in. `totp-rs` only carries an issuer and an
 /// account under its `otpauth` feature, which this workspace does not enable, so
 /// [`otpauth_url`] builds that string from the same parameters instead.
-fn build_totp(secret: Vec<u8>) -> Result<TOTP> {
-    TOTP::new(
-        Algorithm::SHA1,
-        TOTP_DIGITS,
-        TOTP_SKEW,
-        TOTP_STEP_SECONDS,
-        secret,
-    )
-    .map_err(|e| Error::internal(format!("could not build a TOTP: {e}")))
+fn build_totp(secret: Vec<u8>) -> Result<Totp> {
+    Builder::new()
+        .with_algorithm(Algorithm::SHA1)
+        .with_digits(TOTP_DIGITS)
+        .with_skew(TOTP_SKEW)
+        .with_step_duration(TOTP_STEP_SECONDS)
+        .with_secret(secret)
+        .build()
+        .map_err(|e| Error::internal(format!("could not build a TOTP: {e}")))
 }
 
 /// The `otpauth://` URI an authenticator app scans.
@@ -1354,9 +1351,8 @@ fn percent_encode(raw: &str) -> String {
 }
 
 /// Check a code against a TOTP.
-fn check_code(totp: &TOTP, code: &str) -> Result<bool> {
-    totp.check_current(code)
-        .map_err(|e| Error::internal(format!("the system clock is unusable: {e}")))
+fn check_code(totp: &Totp, code: &str) -> bool {
+    totp.check_current(code).is_some()
 }
 
 /// Open a stored TOTP seed and check a code against it.
@@ -1368,7 +1364,7 @@ pub(crate) fn verify_totp_secret(
 ) -> Result<bool> {
     let bytes = crypto::open(&cfg.derive_key("totp"), user.id.as_bytes(), sealed)?;
     let totp = build_totp(bytes)?;
-    check_code(&totp, code)
+    Ok(check_code(&totp, code))
 }
 
 // ---------------------------------------------------------------------------
@@ -1732,21 +1728,37 @@ mod tests {
 
     #[test]
     fn a_generated_seed_builds_a_verifier() {
-        let secret = Secret::generate_secret();
-        let encoded = secret.to_encoded().to_string();
-        let bytes = secret.to_bytes().expect("a generated seed decodes");
+        let secret = Secret::generate();
+        let encoded = secret.to_base32();
+        let bytes = secret.to_vec();
 
         let totp = build_totp(bytes.clone()).expect("a generated seed is a usable TOTP");
 
         // The base32 the operator scans and the bytes that are sealed have to be
         // the same secret, or enrolment succeeds and sign-in never does.
-        let round_tripped = Secret::Encoded(encoded).to_bytes().unwrap();
+        let round_tripped = Secret::try_from_base32(&encoded).unwrap().to_vec();
         assert_eq!(round_tripped, bytes);
 
         // A code this seed produces right now must verify against it.
-        let current = totp.generate_current().expect("the clock is usable");
-        assert!(check_code(&totp, &current).unwrap());
-        assert_eq!(current.len(), TOTP_DIGITS);
+        let current = totp.generate_current().to_string();
+        assert!(check_code(&totp, &current));
+        assert_eq!(current.len(), usize::from(TOTP_DIGITS));
+    }
+
+    #[test]
+    fn codes_match_the_rfc_6238_vectors() {
+        // RFC 6238 appendix B, SHA-1, cut to six digits. A seed stored before
+        // a totp-rs upgrade must give the codes the user's app shows.
+        let totp = build_totp(b"12345678901234567890".to_vec()).unwrap();
+        for (time, code) in [
+            (59, "287082"),
+            (1_111_111_109, "081804"),
+            (1_234_567_890, "005924"),
+            (2_000_000_000, "279037"),
+        ] {
+            assert_eq!(totp.generate(time).to_string(), code);
+            assert!(totp.check(code, time).is_some());
+        }
     }
 
     #[test]
@@ -1843,7 +1855,7 @@ mod tests {
 
                 let database = format!("mf_test_{}", crypto::numeric_code(9));
                 let admin = micaforge_store::pg::connect(&admin_url).await.unwrap();
-                sqlx::query(&format!("CREATE DATABASE {database}"))
+                sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
                     .execute(&admin)
                     .await
                     .unwrap();
@@ -1894,10 +1906,10 @@ mod tests {
             async fn finish(self) {
                 self.st.pg.close().await;
                 let admin = micaforge_store::pg::connect(&self.admin_url).await.unwrap();
-                let _ = sqlx::query(&format!(
+                let _ = sqlx::query(sqlx::AssertSqlSafe(format!(
                     "DROP DATABASE IF EXISTS {} WITH (FORCE)",
                     self.database
-                ))
+                )))
                 .execute(&admin)
                 .await;
             }
@@ -2259,7 +2271,7 @@ mod tests {
                 .await
                 .unwrap()
                 .unwrap();
-            let secret = Secret::generate_secret().to_bytes().unwrap();
+            let secret = Secret::generate().to_vec();
             let sealed =
                 crypto::seal(&h.st.cfg.derive_key("totp"), user.id.as_bytes(), &secret).unwrap();
             users::set_totp(&h.st.pg, user.id, Some(&sealed))
@@ -2276,7 +2288,7 @@ mod tests {
             assert_eq!(record.misses, 0, "and nothing was counted");
 
             // A wrong authenticator code counts as a wrong guess.
-            let current = totp.generate_current().unwrap();
+            let current = totp.generate_current().to_string();
             let refused = h
                 .verify(&email, &code, Some(&not(&current)), ip)
                 .await
@@ -2285,7 +2297,7 @@ mod tests {
             assert_eq!(h.record(&email).await.unwrap().misses, 1);
 
             // The same emailed code, with the right authenticator code, signs in.
-            let current = totp.generate_current().unwrap();
+            let current = totp.generate_current().to_string();
             let (jar, body) = h.verify(&email, &code, Some(&current), ip).await.unwrap();
             assert_eq!(body.0["data"]["status"], "ok");
             assert!(jar.get(SESSION_COOKIE).is_some());
@@ -2297,7 +2309,7 @@ mod tests {
                 State(h.st.clone()),
                 auth,
                 Json(TotpCodeBody {
-                    code: not(&totp.generate_current().unwrap()),
+                    code: not(&totp.generate_current().to_string()),
                 }),
             )
             .await
@@ -2308,7 +2320,7 @@ mod tests {
                 State(h.st.clone()),
                 auth,
                 Json(TotpCodeBody {
-                    code: totp.generate_current().unwrap(),
+                    code: totp.generate_current().to_string(),
                 }),
             )
             .await

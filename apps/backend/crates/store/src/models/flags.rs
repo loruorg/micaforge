@@ -17,6 +17,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -144,13 +145,13 @@ pub async fn create_flag<'c>(
     site_id: Uuid,
     fields: &FlagFields,
 ) -> Result<FeatureFlag> {
-    let row = sqlx::query_as::<_, FeatureFlag>(&format!(
+    let row = sqlx::query_as::<_, FeatureFlag>(AssertSqlSafe(format!(
         "INSERT INTO feature_flags
              (id, site_id, key, name, description, enabled, rollout_pct, variants, conditions,
               target_groups, dependencies, environments, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now(), now())
          RETURNING {FLAG_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(fields.key.trim())
@@ -170,9 +171,9 @@ pub async fn create_flag<'c>(
 
 /// Fetch a flag by primary key.
 pub async fn get_flag(pool: &PgPool, id: Uuid) -> Result<FeatureFlag> {
-    let row = sqlx::query_as::<_, FeatureFlag>(&format!(
+    let row = sqlx::query_as::<_, FeatureFlag>(AssertSqlSafe(format!(
         "SELECT {FLAG_COLS} FROM feature_flags WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -185,9 +186,9 @@ pub async fn get_flag_by_key(
     site_id: Uuid,
     key: &str,
 ) -> Result<Option<FeatureFlag>> {
-    let row = sqlx::query_as::<_, FeatureFlag>(&format!(
+    let row = sqlx::query_as::<_, FeatureFlag>(AssertSqlSafe(format!(
         "SELECT {FLAG_COLS} FROM feature_flags WHERE site_id = $1 AND key = $2"
-    ))
+    )))
     .bind(site_id)
     .bind(key.trim())
     .fetch_optional(pool)
@@ -201,9 +202,9 @@ pub async fn get_flag_by_key(
 /// key and not paginated: a site with enough flags to need a page has a bigger
 /// problem than pagination.
 pub async fn list_flags(pool: &PgPool, site_id: Uuid) -> Result<Vec<FeatureFlag>> {
-    let rows = sqlx::query_as::<_, FeatureFlag>(&format!(
+    let rows = sqlx::query_as::<_, FeatureFlag>(AssertSqlSafe(format!(
         "SELECT {FLAG_COLS} FROM feature_flags WHERE site_id = $1 ORDER BY key ASC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -215,12 +216,12 @@ pub async fn list_flags(pool: &PgPool, site_id: Uuid) -> Result<Vec<FeatureFlag>
 /// jsonb containment: `[{"flag":"x","enabled":true}] @> [{"flag":"x"}]` holds,
 /// so this finds a dependency whatever state it asks the prerequisite for.
 pub async fn list_dependents(pool: &PgPool, site_id: Uuid, key: &str) -> Result<Vec<FeatureFlag>> {
-    let rows = sqlx::query_as::<_, FeatureFlag>(&format!(
+    let rows = sqlx::query_as::<_, FeatureFlag>(AssertSqlSafe(format!(
         "SELECT {FLAG_COLS} FROM feature_flags
          WHERE site_id = $1
            AND dependencies @> jsonb_build_array(jsonb_build_object('flag', $2::text))
          ORDER BY key ASC"
-    ))
+    )))
     .bind(site_id)
     .bind(key.trim())
     .fetch_all(pool)
@@ -234,11 +235,11 @@ pub async fn list_with_group(
     site_id: Uuid,
     group_id: Uuid,
 ) -> Result<Vec<FeatureFlag>> {
-    let rows = sqlx::query_as::<_, FeatureFlag>(&format!(
+    let rows = sqlx::query_as::<_, FeatureFlag>(AssertSqlSafe(format!(
         "SELECT {FLAG_COLS} FROM feature_flags
          WHERE site_id = $1 AND target_groups @> jsonb_build_array($2::text)
          ORDER BY key ASC"
-    ))
+    )))
     .bind(site_id)
     .bind(group_id.to_string())
     .fetch_all(pool)
@@ -252,13 +253,13 @@ pub async fn update_flag<'c>(
     id: Uuid,
     fields: &FlagFields,
 ) -> Result<FeatureFlag> {
-    let row = sqlx::query_as::<_, FeatureFlag>(&format!(
+    let row = sqlx::query_as::<_, FeatureFlag>(AssertSqlSafe(format!(
         "UPDATE feature_flags
          SET key = $2, name = $3, description = $4, enabled = $5, rollout_pct = $6,
              variants = $7, conditions = $8, target_groups = $9, dependencies = $10,
              environments = $11, updated_at = now()
          WHERE id = $1 RETURNING {FLAG_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(fields.key.trim())
     .bind(fields.name.trim())
@@ -281,10 +282,10 @@ pub async fn set_flag_enabled<'c>(
     id: Uuid,
     enabled: bool,
 ) -> Result<FeatureFlag> {
-    let row = sqlx::query_as::<_, FeatureFlag>(&format!(
+    let row = sqlx::query_as::<_, FeatureFlag>(AssertSqlSafe(format!(
         "UPDATE feature_flags SET enabled = $2, updated_at = now()
          WHERE id = $1 RETURNING {FLAG_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(enabled)
     .fetch_optional(ex)
@@ -319,10 +320,10 @@ pub async fn create_experiment(
     goal_id: Option<Uuid>,
     status: &str,
 ) -> Result<Experiment> {
-    let row = sqlx::query_as::<_, Experiment>(&format!(
+    let row = sqlx::query_as::<_, Experiment>(AssertSqlSafe(format!(
         "INSERT INTO experiments (id, site_id, key, hypothesis, variants, goal_id, status)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING {EXP_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(key.trim())
@@ -337,9 +338,9 @@ pub async fn create_experiment(
 
 /// Fetch an experiment by primary key.
 pub async fn get_experiment(pool: &PgPool, id: Uuid) -> Result<Experiment> {
-    let row = sqlx::query_as::<_, Experiment>(&format!(
+    let row = sqlx::query_as::<_, Experiment>(AssertSqlSafe(format!(
         "SELECT {EXP_COLS} FROM experiments WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -348,9 +349,9 @@ pub async fn get_experiment(pool: &PgPool, id: Uuid) -> Result<Experiment> {
 
 /// Every experiment on a site, newest first.
 pub async fn list_experiments(pool: &PgPool, site_id: Uuid) -> Result<Vec<Experiment>> {
-    let rows = sqlx::query_as::<_, Experiment>(&format!(
+    let rows = sqlx::query_as::<_, Experiment>(AssertSqlSafe(format!(
         "SELECT {EXP_COLS} FROM experiments WHERE site_id = $1 ORDER BY id DESC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -366,10 +367,10 @@ pub async fn update_experiment(
     variants: &Json,
     goal_id: Option<Uuid>,
 ) -> Result<Experiment> {
-    let row = sqlx::query_as::<_, Experiment>(&format!(
+    let row = sqlx::query_as::<_, Experiment>(AssertSqlSafe(format!(
         "UPDATE experiments SET key = $2, hypothesis = $3, variants = $4, goal_id = $5
          WHERE id = $1 RETURNING {EXP_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(key.trim())
     .bind(hypothesis.trim())
@@ -386,13 +387,13 @@ pub async fn update_experiment(
 /// is only ever written once. An experiment whose start moved would have a
 /// window that no longer matches the data collected in it.
 pub async fn set_experiment_status(pool: &PgPool, id: Uuid, status: &str) -> Result<Experiment> {
-    let row = sqlx::query_as::<_, Experiment>(&format!(
+    let row = sqlx::query_as::<_, Experiment>(AssertSqlSafe(format!(
         "UPDATE experiments SET
             status = $2,
             started_at = CASE WHEN $2 = 'running' AND started_at IS NULL THEN now() ELSE started_at END,
             ended_at   = CASE WHEN $2 = 'finished' THEN now() ELSE ended_at END
          WHERE id = $1 RETURNING {EXP_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(status)
     .fetch_optional(pool)

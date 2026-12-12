@@ -1997,11 +1997,11 @@ mod live_tests {
             sample_rate: 25,
             ..EventRow::default()
         };
-        let mut insert = ch.client().insert::<EventRow>("events").unwrap();
+        let mut insert = ch.client().insert::<EventRow>("events").await.unwrap();
         insert.write(&pageview).await.unwrap();
         insert.write(&vitals).await.unwrap();
         insert.end().await.unwrap();
-        let mut insert = ch.client().insert::<ErrorRow>("errors").unwrap();
+        let mut insert = ch.client().insert::<ErrorRow>("errors").await.unwrap();
         insert
             .write(&ErrorRow {
                 site_id: 9,

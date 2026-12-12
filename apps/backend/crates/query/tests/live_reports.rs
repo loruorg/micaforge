@@ -71,9 +71,9 @@ fn error(
 
 async fn insert<T>(ch: &Ch, table: &str, rows: &[T])
 where
-    T: clickhouse::Row + serde::Serialize + Send + Sync + 'static,
+    T: clickhouse::RowOwned + clickhouse::RowWrite + serde::Serialize + Send + Sync,
 {
-    let mut insert = ch.client().insert::<T>(table).expect("an insert");
+    let mut insert = ch.client().insert::<T>(table).await.expect("an insert");
     for row in rows {
         insert.write(row).await.expect("a row is written");
     }

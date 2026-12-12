@@ -14,6 +14,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::pg::PgPool;
@@ -47,10 +48,10 @@ pub async fn create(
     ip_hash: Option<&str>,
     expires_at: DateTime<Utc>,
 ) -> Result<AuthSession> {
-    let row = sqlx::query_as::<_, AuthSession>(&format!(
+    let row = sqlx::query_as::<_, AuthSession>(AssertSqlSafe(format!(
         "INSERT INTO sessions_auth (id, user_id, token_hash, user_agent, ip_hash, expires_at)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(user_id)
     .bind(token_hash)
@@ -68,9 +69,9 @@ pub async fn create(
 /// expired session is indistinguishable from one that never existed, which is
 /// the correct answer to give a caller holding a stale cookie.
 pub async fn find_by_token_hash(pool: &PgPool, token_hash: &str) -> Result<Option<AuthSession>> {
-    let row = sqlx::query_as::<_, AuthSession>(&format!(
+    let row = sqlx::query_as::<_, AuthSession>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM sessions_auth WHERE token_hash = $1 AND expires_at > now()"
-    ))
+    )))
     .bind(token_hash)
     .fetch_optional(pool)
     .await?;
@@ -79,11 +80,11 @@ pub async fn find_by_token_hash(pool: &PgPool, token_hash: &str) -> Result<Optio
 
 /// Every live session for a user, for the "signed in on these devices" screen.
 pub async fn list_for_user(pool: &PgPool, user_id: Uuid) -> Result<Vec<AuthSession>> {
-    let rows = sqlx::query_as::<_, AuthSession>(&format!(
+    let rows = sqlx::query_as::<_, AuthSession>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM sessions_auth
          WHERE user_id = $1 AND expires_at > now()
          ORDER BY expires_at DESC"
-    ))
+    )))
     .bind(user_id)
     .fetch_all(pool)
     .await?;

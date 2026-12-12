@@ -17,15 +17,14 @@
 //! 5. **The visitor hash**: the cookieless identity from `PRODUCT.md`, and the
 //!    reason no raw IP is ever written to an event row.
 
-use argon2::password_hash::rand_core::OsRng;
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::password_hash::{PasswordHasher, PasswordVerifier};
 use argon2::Argon2;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use chacha20poly1305::aead::{Aead, Payload};
 use chacha20poly1305::{Key, KeyInit, XChaCha20Poly1305, XNonce};
 use hmac::{Hmac, Mac};
-use rand::RngCore;
+use rand::Rng;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
@@ -61,14 +60,14 @@ const MAX_CODE_DIGITS: u32 = 9;
 /// being moved between rows: seal a user's TOTP secret with that user's id as
 /// `aad` and the blob is worthless in anybody else's row.
 pub fn seal(key: &[u8; 32], aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>> {
-    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
+    let cipher = XChaCha20Poly1305::new(&Key::from(*key));
 
     let mut nonce = [0u8; NONCE_LEN];
     rand::rng().fill_bytes(&mut nonce);
 
     let ciphertext = cipher
         .encrypt(
-            XNonce::from_slice(&nonce),
+            &XNonce::from(nonce),
             Payload {
                 msg: plaintext,
                 aad,
@@ -93,11 +92,13 @@ pub fn open(key: &[u8; 32], aad: &[u8], sealed: &[u8]) -> Result<Vec<u8>> {
         return Err(Error::internal("sealed value is truncated"));
     }
     let (nonce, ciphertext) = sealed.split_at(NONCE_LEN);
+    let nonce =
+        XNonce::try_from(nonce).map_err(|_| Error::internal("sealed value is truncated"))?;
 
-    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
+    let cipher = XChaCha20Poly1305::new(&Key::from(*key));
     cipher
         .decrypt(
-            XNonce::from_slice(nonce),
+            &nonce,
             Payload {
                 msg: ciphertext,
                 aad,
@@ -112,9 +113,8 @@ pub fn open(key: &[u8; 32], aad: &[u8], sealed: &[u8]) -> Result<Vec<u8>> {
 /// later parameter change does not invalidate existing hashes: old hashes still
 /// verify against their own recorded cost, and can be re-hashed on next login.
 pub fn hash_password(pw: &str) -> Result<String> {
-    let salt = SaltString::generate(&mut OsRng);
     Argon2::default()
-        .hash_password(pw.as_bytes(), &salt)
+        .hash_password(pw.as_bytes())
         .map(|h| h.to_string())
         .map_err(|e| Error::internal(format!("password hash failed: {e}")))
 }
@@ -125,12 +125,9 @@ pub fn hash_password(pw: &str) -> Result<String> {
 /// is no third answer to give a login form, and the comparison inside Argon2 is
 /// constant time, so a caller cannot learn anything from how long this took.
 pub fn verify_password(pw: &str, hash: &str) -> bool {
-    match PasswordHash::new(hash) {
-        Ok(parsed) => Argon2::default()
-            .verify_password(pw.as_bytes(), &parsed)
-            .is_ok(),
-        Err(_) => false,
-    }
+    Argon2::default()
+        .verify_password(pw.as_bytes(), hash)
+        .is_ok()
 }
 
 /// A decimal code of `digits` digits, drawn uniformly from the CSPRNG.
@@ -179,8 +176,8 @@ fn uniform_below(draw: u32, space: u32) -> Option<u32> {
 /// The parts are separated, so `("ab", "c")` and `("a", "bc")` never collide.
 pub fn keyed_digest(key: &[u8; 32], parts: &[&str]) -> String {
     type HmacSha256 = Hmac<Sha256>;
-    let mut mac =
-        <HmacSha256 as Mac>::new_from_slice(key).expect("hmac-sha256 accepts a key of any length");
+    let mut mac = <HmacSha256 as hmac::KeyInit>::new_from_slice(key)
+        .expect("hmac-sha256 accepts a key of any length");
     for (i, part) in parts.iter().enumerate() {
         if i > 0 {
             mac.update(FIELD_SEP);
@@ -268,14 +265,14 @@ pub fn derive_key(secret_key_base: &str, purpose: &str) -> [u8; 32] {
     type HmacSha256 = Hmac<Sha256>;
 
     // Extract: compress whatever entropy the operator's secret has into a PRK.
-    let mut extract = <HmacSha256 as Mac>::new_from_slice(HKDF_SALT)
+    let mut extract = <HmacSha256 as hmac::KeyInit>::new_from_slice(HKDF_SALT)
         .expect("hmac-sha256 accepts a key of any length");
     extract.update(secret_key_base.as_bytes());
     let prk = extract.finalize().into_bytes();
 
     // Expand: bind the PRK to this one purpose.
-    let mut expand =
-        <HmacSha256 as Mac>::new_from_slice(&prk).expect("hmac-sha256 accepts a key of any length");
+    let mut expand = <HmacSha256 as hmac::KeyInit>::new_from_slice(&prk)
+        .expect("hmac-sha256 accepts a key of any length");
     expand.update(purpose.as_bytes());
     expand.update(&[0x01]);
     let okm = expand.finalize().into_bytes();

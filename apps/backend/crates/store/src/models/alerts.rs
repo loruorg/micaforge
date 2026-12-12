@@ -12,6 +12,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -70,10 +71,10 @@ pub async fn create_alert(
     config: &Json,
     channels: &Json,
 ) -> Result<Alert> {
-    let row = sqlx::query_as::<_, Alert>(&format!(
+    let row = sqlx::query_as::<_, Alert>(AssertSqlSafe(format!(
         "INSERT INTO alerts (id, site_id, kind, config, channels)
          VALUES ($1, $2, $3, $4, $5) RETURNING {ALERT_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(kind)
@@ -86,18 +87,20 @@ pub async fn create_alert(
 
 /// Fetch an alert by primary key.
 pub async fn get_alert(pool: &PgPool, id: Uuid) -> Result<Alert> {
-    let row = sqlx::query_as::<_, Alert>(&format!("SELECT {ALERT_COLS} FROM alerts WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, Alert>(AssertSqlSafe(format!(
+        "SELECT {ALERT_COLS} FROM alerts WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "alert")
 }
 
 /// Every alert on a site.
 pub async fn list_alerts(pool: &PgPool, site_id: Uuid) -> Result<Vec<Alert>> {
-    let rows = sqlx::query_as::<_, Alert>(&format!(
+    let rows = sqlx::query_as::<_, Alert>(AssertSqlSafe(format!(
         "SELECT {ALERT_COLS} FROM alerts WHERE site_id = $1 ORDER BY id DESC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -106,9 +109,9 @@ pub async fn list_alerts(pool: &PgPool, site_id: Uuid) -> Result<Vec<Alert>> {
 
 /// Every alert on the install, for the worker's evaluation sweep.
 pub async fn list_all_alerts(pool: &PgPool) -> Result<Vec<Alert>> {
-    let rows = sqlx::query_as::<_, Alert>(&format!(
+    let rows = sqlx::query_as::<_, Alert>(AssertSqlSafe(format!(
         "SELECT {ALERT_COLS} FROM alerts ORDER BY site_id, id"
-    ))
+    )))
     .fetch_all(pool)
     .await?;
     Ok(rows)
@@ -122,10 +125,10 @@ pub async fn update_alert(
     config: &Json,
     channels: &Json,
 ) -> Result<Alert> {
-    let row = sqlx::query_as::<_, Alert>(&format!(
+    let row = sqlx::query_as::<_, Alert>(AssertSqlSafe(format!(
         "UPDATE alerts SET kind = $2, config = $3, channels = $4
          WHERE id = $1 RETURNING {ALERT_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(kind)
     .bind(config)
@@ -216,10 +219,10 @@ pub async fn create_report(
     channels: &Json,
     next_run_at: Option<DateTime<Utc>>,
 ) -> Result<Report> {
-    let row = sqlx::query_as::<_, Report>(&format!(
+    let row = sqlx::query_as::<_, Report>(AssertSqlSafe(format!(
         "INSERT INTO reports (id, site_id, cadence, recipients, channels, next_run_at)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING {REPORT_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(cadence)
@@ -233,19 +236,20 @@ pub async fn create_report(
 
 /// Fetch a report by primary key.
 pub async fn get_report(pool: &PgPool, id: Uuid) -> Result<Report> {
-    let row =
-        sqlx::query_as::<_, Report>(&format!("SELECT {REPORT_COLS} FROM reports WHERE id = $1"))
-            .bind(id)
-            .fetch_optional(pool)
-            .await?;
+    let row = sqlx::query_as::<_, Report>(AssertSqlSafe(format!(
+        "SELECT {REPORT_COLS} FROM reports WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "report")
 }
 
 /// Every report on a site.
 pub async fn list_reports(pool: &PgPool, site_id: Uuid) -> Result<Vec<Report>> {
-    let rows = sqlx::query_as::<_, Report>(&format!(
+    let rows = sqlx::query_as::<_, Report>(AssertSqlSafe(format!(
         "SELECT {REPORT_COLS} FROM reports WHERE site_id = $1 ORDER BY cadence ASC, id DESC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -254,11 +258,11 @@ pub async fn list_reports(pool: &PgPool, site_id: Uuid) -> Result<Vec<Report>> {
 
 /// Reports whose schedule has come due at `now`.
 pub async fn due_reports(pool: &PgPool, now: DateTime<Utc>) -> Result<Vec<Report>> {
-    let rows = sqlx::query_as::<_, Report>(&format!(
+    let rows = sqlx::query_as::<_, Report>(AssertSqlSafe(format!(
         "SELECT {REPORT_COLS} FROM reports
          WHERE next_run_at IS NOT NULL AND next_run_at <= $1
          ORDER BY next_run_at ASC"
-    ))
+    )))
     .bind(now)
     .fetch_all(pool)
     .await?;
@@ -273,10 +277,10 @@ pub async fn update_report(
     recipients: &Json,
     channels: &Json,
 ) -> Result<Report> {
-    let row = sqlx::query_as::<_, Report>(&format!(
+    let row = sqlx::query_as::<_, Report>(AssertSqlSafe(format!(
         "UPDATE reports SET cadence = $2, recipients = $3, channels = $4
          WHERE id = $1 RETURNING {REPORT_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(cadence)
     .bind(recipients)

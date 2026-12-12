@@ -85,7 +85,7 @@ async fn the_mcp_reports_read_a_live_store() {
             ..failed(call(10, "search", "claude-ai", "dd", 5000), "TypeError")
         },
     ];
-    let mut insert = ch.client().insert::<McpCallRow>("mcp_calls").unwrap();
+    let mut insert = ch.client().insert::<McpCallRow>("mcp_calls").await.unwrap();
     for row in &rows {
         insert.write(row).await.unwrap();
     }

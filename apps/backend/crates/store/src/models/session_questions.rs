@@ -17,6 +17,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -93,10 +94,10 @@ pub async fn create(
     question: &str,
     scope: &Json,
 ) -> Result<SessionQuestion> {
-    let row = sqlx::query_as::<_, SessionQuestion>(&format!(
+    let row = sqlx::query_as::<_, SessionQuestion>(AssertSqlSafe(format!(
         "INSERT INTO ai_session_questions (id, site_id, user_id, question, scope)
          VALUES ($1, $2, $3, $4, $5) RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(user_id)
@@ -171,9 +172,9 @@ async fn close_stale(pool: &PgPool, user_id: Uuid) -> Result<()> {
 /// One question, only if `user_id` asked it.
 pub async fn get(pool: &PgPool, id: Uuid, user_id: Uuid) -> Result<SessionQuestion> {
     close_stale(pool, user_id).await?;
-    let row = sqlx::query_as::<_, SessionQuestion>(&format!(
+    let row = sqlx::query_as::<_, SessionQuestion>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM ai_session_questions WHERE id = $1 AND user_id = $2"
-    ))
+    )))
     .bind(id)
     .bind(user_id)
     .fetch_optional(pool)

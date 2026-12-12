@@ -16,6 +16,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -64,10 +65,10 @@ pub async fn create(
     provider: &str,
     secret_sealed: Option<&[u8]>,
 ) -> Result<Integration> {
-    let row = sqlx::query_as::<_, Integration>(&format!(
+    let row = sqlx::query_as::<_, Integration>(AssertSqlSafe(format!(
         "INSERT INTO revenue_integrations (id, site_id, provider, secret_sealed)
          VALUES ($1, $2, $3, $4) RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(provider)
@@ -79,9 +80,9 @@ pub async fn create(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Integration> {
-    let row = sqlx::query_as::<_, Integration>(&format!(
+    let row = sqlx::query_as::<_, Integration>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM revenue_integrations WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -90,9 +91,9 @@ pub async fn get(pool: &PgPool, id: Uuid) -> Result<Integration> {
 
 /// A site's integration for one provider, if it has one.
 pub async fn find(pool: &PgPool, site_id: Uuid, provider: &str) -> Result<Option<Integration>> {
-    let row = sqlx::query_as::<_, Integration>(&format!(
+    let row = sqlx::query_as::<_, Integration>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM revenue_integrations WHERE site_id = $1 AND provider = $2"
-    ))
+    )))
     .bind(site_id)
     .bind(provider)
     .fetch_optional(pool)
@@ -102,9 +103,9 @@ pub async fn find(pool: &PgPool, site_id: Uuid, provider: &str) -> Result<Option
 
 /// Every integration of a site.
 pub async fn list_for_site(pool: &PgPool, site_id: Uuid) -> Result<Vec<Integration>> {
-    let rows = sqlx::query_as::<_, Integration>(&format!(
+    let rows = sqlx::query_as::<_, Integration>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM revenue_integrations WHERE site_id = $1 ORDER BY provider"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -118,11 +119,11 @@ pub async fn update(
     secret_sealed: Option<&[u8]>,
     enabled: Option<bool>,
 ) -> Result<Integration> {
-    let row = sqlx::query_as::<_, Integration>(&format!(
+    let row = sqlx::query_as::<_, Integration>(AssertSqlSafe(format!(
         "UPDATE revenue_integrations
          SET secret_sealed = coalesce($2, secret_sealed), enabled = coalesce($3, enabled)
          WHERE id = $1 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(secret_sealed)
     .bind(enabled)

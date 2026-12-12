@@ -1438,7 +1438,7 @@ pub(crate) mod harness {
                 .expect("set MICAFORGE_TEST_REDIS_URL to run this test");
             let database = format!("mf_test_{}", crypto::numeric_code(9));
             let admin = micaforge_store::pg::connect(&admin_url).await.unwrap();
-            sqlx::query(&format!("CREATE DATABASE {database}"))
+            sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
                 .execute(&admin)
                 .await
                 .unwrap();
@@ -1484,10 +1484,10 @@ pub(crate) mod harness {
         pub(crate) async fn finish(self) {
             self.st.pg.close().await;
             let admin = micaforge_store::pg::connect(&self.admin_url).await.unwrap();
-            let _ = sqlx::query(&format!(
+            let _ = sqlx::query(sqlx::AssertSqlSafe(format!(
                 "DROP DATABASE IF EXISTS {} WITH (FORCE)",
                 self.database
-            ))
+            )))
             .execute(&admin)
             .await;
         }

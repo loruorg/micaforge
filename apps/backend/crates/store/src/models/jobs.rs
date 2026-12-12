@@ -19,6 +19,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -85,10 +86,10 @@ pub async fn enqueue(
     payload: &Json,
     run_at: DateTime<Utc>,
 ) -> Result<Job> {
-    let row = sqlx::query_as::<_, Job>(&format!(
+    let row = sqlx::query_as::<_, Job>(AssertSqlSafe(format!(
         "INSERT INTO jobs (id, kind, payload, run_at, attempts, status)
          VALUES ($1, $2, $3, $4, 0, 'pending') RETURNING {COLS}"
-    ))
+    )))
     .bind(micaforge_core::new_id())
     .bind(kind)
     .bind(payload)
@@ -147,7 +148,7 @@ pub async fn claim_next(pool: &PgPool, worker_id: &str, kinds: &[String]) -> Res
         return Ok(None);
     }
 
-    let row = sqlx::query_as::<_, Job>(&format!(
+    let row = sqlx::query_as::<_, Job>(AssertSqlSafe(format!(
         "UPDATE jobs SET status = 'running', locked_by = $1, locked_at = now(), attempts = attempts + 1
          WHERE id = (
              SELECT id FROM jobs
@@ -157,7 +158,7 @@ pub async fn claim_next(pool: &PgPool, worker_id: &str, kinds: &[String]) -> Res
              LIMIT 1
          )
          RETURNING {COLS}"
-    ))
+    )))
     .bind(worker_id)
     .bind(kinds)
     .fetch_optional(pool)
@@ -167,10 +168,12 @@ pub async fn claim_next(pool: &PgPool, worker_id: &str, kinds: &[String]) -> Res
 
 /// Fetch one job.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Job> {
-    let row = sqlx::query_as::<_, Job>(&format!("SELECT {COLS} FROM jobs WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, Job>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM jobs WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "job")
 }
 
@@ -247,7 +250,7 @@ pub async fn fail(pool: &PgPool, id: Uuid, error: &str) -> Result<()> {
 /// Returns the rows it touched, with their new status, so the caller can
 /// reschedule a recurring job that this parked as `failed`.
 pub async fn reap_stale(pool: &PgPool, stale_after_secs: i64) -> Result<Vec<Job>> {
-    let rows = sqlx::query_as::<_, Job>(&format!(
+    let rows = sqlx::query_as::<_, Job>(AssertSqlSafe(format!(
         "UPDATE jobs SET
             status = CASE WHEN attempts >= $2 THEN 'failed' ELSE 'pending' END,
             locked_by = NULL,
@@ -256,7 +259,7 @@ pub async fn reap_stale(pool: &PgPool, stale_after_secs: i64) -> Result<Vec<Job>
            AND locked_at IS NOT NULL
            AND locked_at < now() - make_interval(secs => $1::double precision)
          RETURNING {COLS}"
-    ))
+    )))
     .bind(stale_after_secs.max(1) as f64)
     .bind(MAX_ATTEMPTS)
     .fetch_all(pool)
@@ -276,9 +279,9 @@ pub async fn due_count(pool: &PgPool) -> Result<i64> {
 
 /// Jobs in one status, newest first. The admin queue view.
 pub async fn list_by_status(pool: &PgPool, status: &str, limit: i64) -> Result<Vec<Job>> {
-    let rows = sqlx::query_as::<_, Job>(&format!(
+    let rows = sqlx::query_as::<_, Job>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM jobs WHERE status = $1 ORDER BY run_at DESC LIMIT $2"
-    ))
+    )))
     .bind(status)
     .bind(crate::models::clamp_limit(Some(limit)))
     .fetch_all(pool)

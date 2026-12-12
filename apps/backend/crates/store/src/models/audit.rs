@@ -13,6 +13,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::pg::PgPool;
@@ -116,7 +117,7 @@ pub async fn insert(pool: &PgPool, event: &AuditEvent) -> Result<()> {
 /// The action filter is `starts_with` for a prefix ending in `.`, not `LIKE`,
 /// so a `%` or `_` in the caller's text is a character and never a wildcard.
 pub async fn list(pool: &PgPool, q: &AuditQuery) -> Result<Vec<AuditEvent>> {
-    let rows = sqlx::query_as::<_, AuditEvent>(&format!(
+    let rows = sqlx::query_as::<_, AuditEvent>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM audit_events a
          WHERE (a.org_id = $1
                 OR (a.org_id IS NULL AND a.actor_kind = 'user'
@@ -132,7 +133,7 @@ pub async fn list(pool: &PgPool, q: &AuditQuery) -> Result<Vec<AuditEvent>> {
            AND ($8::uuid IS NULL OR a.id < $8)
          ORDER BY a.id DESC
          LIMIT $9"
-    ))
+    )))
     .bind(q.org_id)
     .bind(q.actor_id)
     .bind(&q.action)

@@ -6,6 +6,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -91,7 +92,7 @@ pub async fn create(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Annotation> {
-    let row = sqlx::query_as::<_, Annotation>(&format!("{SELECT} WHERE a.id = $1"))
+    let row = sqlx::query_as::<_, Annotation>(AssertSqlSafe(format!("{SELECT} WHERE a.id = $1")))
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -106,11 +107,11 @@ pub async fn list_in(
     end: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<Annotation>> {
-    let rows = sqlx::query_as::<_, Annotation>(&format!(
+    let rows = sqlx::query_as::<_, Annotation>(AssertSqlSafe(format!(
         "{SELECT} WHERE a.site_id = $1 AND a.starts_at < $3
            AND COALESCE(a.ends_at, a.starts_at) >= $2
          ORDER BY a.starts_at, a.id LIMIT $4"
-    ))
+    )))
     .bind(site_id)
     .bind(start)
     .bind(end)

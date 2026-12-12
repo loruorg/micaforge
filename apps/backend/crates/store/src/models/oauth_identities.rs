@@ -7,6 +7,7 @@
 
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::pg::PgPool;
@@ -34,9 +35,9 @@ const COLS: &str = "provider, subject, user_id, email::text AS email, created_at
 
 /// The identity for one provider subject.
 pub async fn find(pool: &PgPool, provider: &str, subject: &str) -> Result<Option<Identity>> {
-    let row = sqlx::query_as::<_, Identity>(&format!(
+    let row = sqlx::query_as::<_, Identity>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM oauth_identities WHERE provider = $1 AND subject = $2"
-    ))
+    )))
     .bind(provider)
     .bind(subject)
     .fetch_optional(pool)
@@ -56,11 +57,11 @@ pub async fn link(
     user_id: Uuid,
     email: &str,
 ) -> Result<Identity> {
-    let row = sqlx::query_as::<_, Identity>(&format!(
+    let row = sqlx::query_as::<_, Identity>(AssertSqlSafe(format!(
         "INSERT INTO oauth_identities (provider, subject, user_id, email, last_used_at)
          VALUES ($1, $2, $3, $4, now())
          RETURNING {COLS}"
-    ))
+    )))
     .bind(provider)
     .bind(subject)
     .bind(user_id)
@@ -86,9 +87,9 @@ pub async fn touch(pool: &PgPool, provider: &str, subject: &str, email: &str) ->
 
 /// Every identity linked to one account.
 pub async fn list_for_user(pool: &PgPool, user_id: Uuid) -> Result<Vec<Identity>> {
-    let rows = sqlx::query_as::<_, Identity>(&format!(
+    let rows = sqlx::query_as::<_, Identity>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM oauth_identities WHERE user_id = $1 ORDER BY provider ASC"
-    ))
+    )))
     .bind(user_id)
     .fetch_all(pool)
     .await?;

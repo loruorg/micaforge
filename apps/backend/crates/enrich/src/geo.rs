@@ -197,32 +197,28 @@ impl Geo {
         }
 
         if let Some(reader) = &self.city {
-            if let Ok(Some(record)) = reader.lookup::<geoip2::City>(ip) {
-                if let Some(country) = record.country.as_ref().and_then(|c| c.iso_code) {
+            if let Some(record) = decode::<geoip2::City>(reader, ip) {
+                if let Some(country) = record.country.iso_code {
                     location.country = country.to_ascii_uppercase();
                 }
-                if let Some(subdivision) = record.subdivisions.as_ref().and_then(|s| s.first()) {
+                if let Some(subdivision) = record.subdivisions.first() {
                     let region = match subdivision.iso_code {
                         Some(code) if !location.country.is_empty() => {
                             format!("{}-{}", location.country, code)
                         }
                         Some(code) => code.to_string(),
-                        None => english_name(subdivision.names.as_ref()),
+                        None => english_name(&subdivision.names),
                     };
                     location.region = region;
                 }
-                if let Some(city) = record.city.as_ref() {
-                    location.city = english_name(city.names.as_ref());
-                }
-                if let Some(position) = record.location.as_ref() {
-                    location.lat = position.latitude.unwrap_or(0.0) as f32;
-                    location.lon = position.longitude.unwrap_or(0.0) as f32;
-                }
+                location.city = english_name(&record.city.names);
+                location.lat = record.location.latitude.unwrap_or(0.0) as f32;
+                location.lon = record.location.longitude.unwrap_or(0.0) as f32;
             }
         }
 
         if let Some(reader) = &self.asn {
-            if let Ok(Some(record)) = reader.lookup::<geoip2::Asn>(ip) {
+            if let Some(record) = decode::<geoip2::Asn>(reader, ip) {
                 location.asn = record.autonomous_system_number.unwrap_or(0);
                 if let Some(org) = record.autonomous_system_organization {
                     location.asn_org = org.to_string();
@@ -275,11 +271,13 @@ fn open_one(path: Option<&str>, label: &str, warned: &Once) -> Option<Reader<Vec
 }
 
 /// MaxMind ships a name per language; English is the one the dashboard renders.
-fn english_name(names: Option<&std::collections::BTreeMap<&str, &str>>) -> String {
-    names
-        .and_then(|n| n.get("en"))
-        .map(|n| (*n).to_string())
-        .unwrap_or_default()
+fn english_name(names: &geoip2::Names<'_>) -> String {
+    names.english.unwrap_or_default().to_string()
+}
+
+/// The record for `ip`, or `None` when the database has none or it does not decode.
+fn decode<'a, T: serde::Deserialize<'a>>(reader: &'a Reader<Vec<u8>>, ip: IpAddr) -> Option<T> {
+    reader.lookup(ip).ok()?.decode().ok()?
 }
 
 /// Is this an address that could have come from the public internet?

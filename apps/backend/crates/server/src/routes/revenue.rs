@@ -50,7 +50,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use chrono::{DateTime, TimeZone, Utc};
 use chrono_tz::Tz;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use micaforge_core::{crypto, new_id, Error, Result};
 use micaforge_query::exec::fetch_all;
 use micaforge_query::sql::{bucket_millis, fmt_ts, Param};
@@ -201,7 +201,7 @@ fn verify(
         return Err(SignatureError::Stale);
     }
 
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(secret.as_bytes())
+    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.as_bytes())
         .map_err(|_| SignatureError::Mismatch)?;
     mac.update(raw_time.as_bytes());
     mac.update(&[joiner]);
@@ -1529,7 +1529,7 @@ mod tests {
 
     /// Sign the way Stripe documents: hex HMAC-SHA256 over `"<t>.<body>"`.
     fn stripe_header(secret: &str, t: i64, body: &[u8]) -> String {
-        let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(secret.as_bytes()).unwrap();
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.as_bytes()).unwrap();
         mac.update(format!("{t}.").as_bytes());
         mac.update(body);
         format!("t={t},v1={}", hex::encode(mac.finalize().into_bytes()))
@@ -1537,7 +1537,7 @@ mod tests {
 
     /// Sign the way Paddle documents: hex HMAC-SHA256 over `"<ts>:<body>"`.
     fn paddle_header(secret: &str, ts: i64, body: &[u8]) -> String {
-        let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(secret.as_bytes()).unwrap();
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.as_bytes()).unwrap();
         mac.update(format!("{ts}:").as_bytes());
         mac.update(body);
         format!("ts={ts};h1={}", hex::encode(mac.finalize().into_bytes()))

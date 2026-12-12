@@ -19,6 +19,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::{Error, Result};
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -154,11 +155,11 @@ pub async fn create(
     name: &str,
     timezone: &str,
 ) -> Result<Site> {
-    let row = sqlx::query_as::<_, Site>(&format!(
+    let row = sqlx::query_as::<_, Site>(AssertSqlSafe(format!(
         "INSERT INTO sites (id, org_id, domain, name, timezone, \"public\", created_at, settings)
          VALUES ($1, $2, $3, $4, $5, false, now(), '{{}}'::jsonb)
          RETURNING {SITE_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(org_id)
     .bind(domain.trim().to_lowercase())
@@ -171,10 +172,12 @@ pub async fn create(
 
 /// Fetch by UUID.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Site> {
-    let row = sqlx::query_as::<_, Site>(&format!("SELECT {SITE_COLS} FROM sites WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, Site>(AssertSqlSafe(format!(
+        "SELECT {SITE_COLS} FROM sites WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "site")
 }
 
@@ -184,29 +187,31 @@ pub async fn get(pool: &PgPool, id: Uuid) -> Result<Site> {
 /// arrives as `?site=1` comes through here exactly once, and everything after it
 /// works in UUIDs.
 pub async fn get_by_site_id(pool: &PgPool, site_id: u16) -> Result<Site> {
-    let row =
-        sqlx::query_as::<_, Site>(&format!("SELECT {SITE_COLS} FROM sites WHERE site_id = $1"))
-            .bind(i32::from(site_id))
-            .fetch_optional(pool)
-            .await?;
+    let row = sqlx::query_as::<_, Site>(AssertSqlSafe(format!(
+        "SELECT {SITE_COLS} FROM sites WHERE site_id = $1"
+    )))
+    .bind(i32::from(site_id))
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "site")
 }
 
 /// Fetch by hostname, which is how the ingest path resolves a hit.
 pub async fn get_by_domain(pool: &PgPool, domain: &str) -> Result<Option<Site>> {
-    let row =
-        sqlx::query_as::<_, Site>(&format!("SELECT {SITE_COLS} FROM sites WHERE domain = $1"))
-            .bind(domain.trim().to_lowercase())
-            .fetch_optional(pool)
-            .await?;
+    let row = sqlx::query_as::<_, Site>(AssertSqlSafe(format!(
+        "SELECT {SITE_COLS} FROM sites WHERE domain = $1"
+    )))
+    .bind(domain.trim().to_lowercase())
+    .fetch_optional(pool)
+    .await?;
     Ok(row)
 }
 
 /// Every site in an organisation.
 pub async fn list_for_org(pool: &PgPool, org_id: Uuid) -> Result<Vec<Site>> {
-    let rows = sqlx::query_as::<_, Site>(&format!(
+    let rows = sqlx::query_as::<_, Site>(AssertSqlSafe(format!(
         "SELECT {SITE_COLS} FROM sites WHERE org_id = $1 ORDER BY name ASC"
-    ))
+    )))
     .bind(org_id)
     .fetch_all(pool)
     .await?;
@@ -219,13 +224,13 @@ pub async fn list_for_org(pool: &PgPool, org_id: Uuid) -> Result<Vec<Site>> {
 /// because the user is in its organisation, or because `site_access` names them
 /// directly. `DISTINCT` matters, because both can be true at once.
 pub async fn list_sites_for_user(pool: &PgPool, user_id: Uuid) -> Result<Vec<Site>> {
-    let rows = sqlx::query_as::<_, Site>(&format!(
+    let rows = sqlx::query_as::<_, Site>(AssertSqlSafe(format!(
         "SELECT DISTINCT {cols} FROM sites s
          WHERE s.org_id IN (SELECT org_id FROM org_members WHERE user_id = $1)
             OR s.id IN (SELECT site_id FROM site_access WHERE user_id = $1)
          ORDER BY s.name ASC",
         cols = prefixed(SITE_COLS, "s")
-    ))
+    )))
     .bind(user_id)
     .fetch_all(pool)
     .await?;
@@ -234,9 +239,9 @@ pub async fn list_sites_for_user(pool: &PgPool, user_id: Uuid) -> Result<Vec<Sit
 
 /// Every site on the install. Admin surface only.
 pub async fn list_all(pool: &PgPool) -> Result<Vec<Site>> {
-    let rows = sqlx::query_as::<_, Site>(&format!(
+    let rows = sqlx::query_as::<_, Site>(AssertSqlSafe(format!(
         "SELECT {SITE_COLS} FROM sites ORDER BY site_id ASC"
-    ))
+    )))
     .fetch_all(pool)
     .await?;
     Ok(rows)
@@ -251,10 +256,10 @@ pub async fn update(
     timezone: &str,
     public: bool,
 ) -> Result<Site> {
-    let row = sqlx::query_as::<_, Site>(&format!(
+    let row = sqlx::query_as::<_, Site>(AssertSqlSafe(format!(
         "UPDATE sites SET name = $2, domain = $3, timezone = $4, \"public\" = $5
          WHERE id = $1 RETURNING {SITE_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(name.trim())
     .bind(domain.trim().to_lowercase())
@@ -267,9 +272,9 @@ pub async fn update(
 
 /// Replace the settings document.
 pub async fn update_settings(pool: &PgPool, id: Uuid, settings: &Json) -> Result<Site> {
-    let row = sqlx::query_as::<_, Site>(&format!(
+    let row = sqlx::query_as::<_, Site>(AssertSqlSafe(format!(
         "UPDATE sites SET settings = $2 WHERE id = $1 RETURNING {SITE_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(settings)
     .fetch_optional(pool)
@@ -309,9 +314,9 @@ pub async fn delete(pool: &PgPool, id: Uuid) -> Result<()> {
 
 /// A site's replay settings, or `None` when nobody has set them (replay off).
 pub async fn get_replay(pool: &PgPool, id: Uuid) -> Result<Option<SiteReplay>> {
-    let row = sqlx::query_as::<_, SiteReplay>(&format!(
+    let row = sqlx::query_as::<_, SiteReplay>(AssertSqlSafe(format!(
         "SELECT {REPLAY_COLS} FROM site_replay WHERE site_id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -320,10 +325,10 @@ pub async fn get_replay(pool: &PgPool, id: Uuid) -> Result<Option<SiteReplay>> {
 
 /// The same, by the numeric id a hit carries. For the ingest path's cache.
 pub async fn get_replay_by_site_id(pool: &PgPool, site_id: u16) -> Result<Option<SiteReplay>> {
-    let row = sqlx::query_as::<_, SiteReplay>(&format!(
+    let row = sqlx::query_as::<_, SiteReplay>(AssertSqlSafe(format!(
         "SELECT {cols} FROM site_replay r JOIN sites s ON s.id = r.site_id WHERE s.site_id = $1",
         cols = prefixed(REPLAY_COLS, "r"),
-    ))
+    )))
     .bind(i32::from(site_id))
     .fetch_optional(pool)
     .await?;
@@ -340,7 +345,7 @@ pub async fn set_replay(
     mask_text: bool,
     updated_by: Option<Uuid>,
 ) -> Result<SiteReplay> {
-    let row = sqlx::query_as::<_, SiteReplay>(&format!(
+    let row = sqlx::query_as::<_, SiteReplay>(AssertSqlSafe(format!(
         "INSERT INTO site_replay (site_id, enabled, sample_rate, mask_text, updated_by, updated_at)
          VALUES ($1, $2, $3, $4, $5, now())
          ON CONFLICT (site_id) DO UPDATE SET
@@ -350,7 +355,7 @@ pub async fn set_replay(
              updated_by = EXCLUDED.updated_by,
              updated_at = EXCLUDED.updated_at
          RETURNING {REPLAY_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(enabled)
     .bind(sample_rate)
@@ -372,11 +377,11 @@ pub async fn grant_access(
     user_id: Uuid,
     role: &str,
 ) -> Result<SiteAccess> {
-    let row = sqlx::query_as::<_, SiteAccess>(&format!(
+    let row = sqlx::query_as::<_, SiteAccess>(AssertSqlSafe(format!(
         "INSERT INTO site_access (site_id, user_id, role) VALUES ($1, $2, $3)
          ON CONFLICT (site_id, user_id) DO UPDATE SET role = EXCLUDED.role
          RETURNING {ACCESS_COLS}"
-    ))
+    )))
     .bind(site_id)
     .bind(user_id)
     .bind(role)
@@ -387,9 +392,9 @@ pub async fn grant_access(
 
 /// The override for one user on one site, if there is one.
 pub async fn get_access(pool: &PgPool, site_id: Uuid, user_id: Uuid) -> Result<Option<SiteAccess>> {
-    let row = sqlx::query_as::<_, SiteAccess>(&format!(
+    let row = sqlx::query_as::<_, SiteAccess>(AssertSqlSafe(format!(
         "SELECT {ACCESS_COLS} FROM site_access WHERE site_id = $1 AND user_id = $2"
-    ))
+    )))
     .bind(site_id)
     .bind(user_id)
     .fetch_optional(pool)
@@ -399,9 +404,9 @@ pub async fn get_access(pool: &PgPool, site_id: Uuid, user_id: Uuid) -> Result<O
 
 /// Every override on a site.
 pub async fn list_access(pool: &PgPool, site_id: Uuid) -> Result<Vec<SiteAccess>> {
-    let rows = sqlx::query_as::<_, SiteAccess>(&format!(
+    let rows = sqlx::query_as::<_, SiteAccess>(AssertSqlSafe(format!(
         "SELECT {ACCESS_COLS} FROM site_access WHERE site_id = $1"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -432,11 +437,11 @@ pub async fn create_share_link(
     expires_at: Option<DateTime<Utc>>,
     scopes: &Json,
 ) -> Result<ShareLink> {
-    let row = sqlx::query_as::<_, ShareLink>(&format!(
+    let row = sqlx::query_as::<_, ShareLink>(AssertSqlSafe(format!(
         "INSERT INTO share_links (id, site_id, slug, password_hash, expires_at, scopes)
          VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING {SHARE_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(slug.trim())
@@ -455,9 +460,9 @@ pub async fn create_share_link(
 /// `not_found` as a slug that never existed: telling a visitor that a link used
 /// to exist is information about the site that they have no claim to.
 pub async fn get_share_link_by_slug(pool: &PgPool, slug: &str) -> Result<ShareLink> {
-    let row = sqlx::query_as::<_, ShareLink>(&format!(
+    let row = sqlx::query_as::<_, ShareLink>(AssertSqlSafe(format!(
         "SELECT {SHARE_COLS} FROM share_links WHERE slug = $1"
-    ))
+    )))
     .bind(slug.trim())
     .fetch_optional(pool)
     .await?;
@@ -471,9 +476,9 @@ pub async fn get_share_link_by_slug(pool: &PgPool, slug: &str) -> Result<ShareLi
 
 /// Every link on a site, including expired ones, for the settings screen.
 pub async fn list_share_links(pool: &PgPool, site_id: Uuid) -> Result<Vec<ShareLink>> {
-    let rows = sqlx::query_as::<_, ShareLink>(&format!(
+    let rows = sqlx::query_as::<_, ShareLink>(AssertSqlSafe(format!(
         "SELECT {SHARE_COLS} FROM share_links WHERE site_id = $1 ORDER BY id DESC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;

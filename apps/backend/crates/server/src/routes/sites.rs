@@ -34,6 +34,7 @@ use micaforge_store::models::{orgs, sites};
 use micaforge_store::pg::PgPool;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::audit::{self, Entry};
@@ -992,9 +993,9 @@ const SHARE_COLS: &str = "id, site_id, slug, password_hash, expires_at, scopes";
 
 /// One link by id, expired or not.
 async fn load_share_link(pg: &PgPool, id: Uuid) -> Result<Option<sites::ShareLink>> {
-    let link = sqlx::query_as::<_, sites::ShareLink>(&format!(
+    let link = sqlx::query_as::<_, sites::ShareLink>(AssertSqlSafe(format!(
         "SELECT {SHARE_COLS} FROM share_links WHERE id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pg)
     .await?;
@@ -1008,9 +1009,9 @@ async fn load_share_link(pg: &PgPool, id: Uuid) -> Result<Option<sites::ShareLin
 /// rather than "nothing is here". Every caller checks `is_live` itself before
 /// it publishes anything.
 async fn load_share_link_by_slug(pg: &PgPool, slug: &str) -> Result<Option<sites::ShareLink>> {
-    let link = sqlx::query_as::<_, sites::ShareLink>(&format!(
+    let link = sqlx::query_as::<_, sites::ShareLink>(AssertSqlSafe(format!(
         "SELECT {SHARE_COLS} FROM share_links WHERE slug = $1"
-    ))
+    )))
     .bind(slug.trim())
     .fetch_optional(pg)
     .await?;
@@ -1113,10 +1114,10 @@ async fn update_share(
         None => link.scopes.clone(),
     };
 
-    let updated = sqlx::query_as::<_, sites::ShareLink>(&format!(
+    let updated = sqlx::query_as::<_, sites::ShareLink>(AssertSqlSafe(format!(
         "UPDATE share_links SET password_hash = $2, expires_at = $3, scopes = $4
          WHERE id = $1 RETURNING {SHARE_COLS}"
-    ))
+    )))
     .bind(link.id)
     .bind(password_hash.as_deref())
     .bind(expires_at)

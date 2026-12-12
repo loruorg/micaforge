@@ -396,7 +396,7 @@ mod tests {
         use micaforge_store::ch::EventRow;
 
         let ch = live_clickhouse().await;
-        let mut insert = ch.client().insert::<EventRow>("events").unwrap();
+        let mut insert = ch.client().insert::<EventRow>("events").await.unwrap();
         for site_id in [5u16, 5, 6] {
             insert
                 .write(&EventRow {

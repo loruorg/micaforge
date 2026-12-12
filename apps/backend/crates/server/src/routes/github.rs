@@ -72,7 +72,7 @@ use axum::{Json, Router};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use chrono::Utc;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use micaforge_core::{crypto, new_id, Config, Error, Result};
 use micaforge_store::models::github::{
     self as store, Delivery, Event, Installation, InstallationFields, LinkOptions, LinkRepo,
@@ -166,7 +166,7 @@ pub struct InstallState {
 /// `base64url(json) . base64url(hmac-sha256(key, base64url(json)))`.
 pub fn sign_state(key: &[u8; 32], state: &InstallState) -> Result<String> {
     let payload = URL_SAFE_NO_PAD.encode(serde_json::to_vec(state)?);
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key)
+    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(key)
         .map_err(|_| Error::internal("the state key was refused"))?;
     mac.update(payload.as_bytes());
     let tag = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
@@ -178,7 +178,7 @@ pub fn sign_state(key: &[u8; 32], state: &InstallState) -> Result<String> {
 pub fn read_state(key: &[u8; 32], token: &str, now: i64) -> Option<InstallState> {
     let (payload, tag) = token.split_once('.')?;
     let tag = URL_SAFE_NO_PAD.decode(tag).ok()?;
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key).ok()?;
+    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(key).ok()?;
     mac.update(payload.as_bytes());
     mac.verify_slice(&tag).ok()?;
     let state: InstallState =
@@ -1014,7 +1014,7 @@ mod live {
 
     use axum::body::Body;
     use axum::http::Request;
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     use micaforge_core::{new_id, Config};
     use micaforge_store::models::github::{
         self as store, InstallationFields, LinkOptions, LinkRepo,
@@ -1028,7 +1028,7 @@ mod live {
     const SECRET: &str = "It's a Secret to Everybody";
 
     fn signed(event: &str, delivery: &str, body: &[u8], secret: &str) -> Request<Body> {
-        let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(secret.as_bytes()).unwrap();
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.as_bytes()).unwrap();
         mac.update(body);
         let signature = format!("sha256={}", hex::encode(mac.finalize().into_bytes()));
         Request::post("/api/github/webhook")
@@ -1054,7 +1054,7 @@ mod live {
         serde_json::from_str(raw).unwrap()
     }
 
-    async fn count(h: &Harness, sql: &str) -> i64 {
+    async fn count(h: &Harness, sql: &'static str) -> i64 {
         sqlx::query_scalar(sql).fetch_one(&h.st.pg).await.unwrap()
     }
 

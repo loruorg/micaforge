@@ -8,6 +8,7 @@
 
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -39,10 +40,10 @@ pub async fn create(
     filters: &Json,
     shared: bool,
 ) -> Result<Segment> {
-    let row = sqlx::query_as::<_, Segment>(&format!(
+    let row = sqlx::query_as::<_, Segment>(AssertSqlSafe(format!(
         "INSERT INTO segments (id, site_id, name, filters, shared)
          VALUES ($1, $2, $3, $4, $5) RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(site_id)
     .bind(name.trim())
@@ -55,18 +56,20 @@ pub async fn create(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Segment> {
-    let row = sqlx::query_as::<_, Segment>(&format!("SELECT {COLS} FROM segments WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, Segment>(AssertSqlSafe(format!(
+        "SELECT {COLS} FROM segments WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "segment")
 }
 
 /// Every segment on a site.
 pub async fn list(pool: &PgPool, site_id: Uuid) -> Result<Vec<Segment>> {
-    let rows = sqlx::query_as::<_, Segment>(&format!(
+    let rows = sqlx::query_as::<_, Segment>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM segments WHERE site_id = $1 ORDER BY name ASC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -75,9 +78,9 @@ pub async fn list(pool: &PgPool, site_id: Uuid) -> Result<Vec<Segment>> {
 
 /// Only the segments everyone on the site can use.
 pub async fn list_shared(pool: &PgPool, site_id: Uuid) -> Result<Vec<Segment>> {
-    let rows = sqlx::query_as::<_, Segment>(&format!(
+    let rows = sqlx::query_as::<_, Segment>(AssertSqlSafe(format!(
         "SELECT {COLS} FROM segments WHERE site_id = $1 AND shared = true ORDER BY name ASC"
-    ))
+    )))
     .bind(site_id)
     .fetch_all(pool)
     .await?;
@@ -92,10 +95,10 @@ pub async fn update(
     filters: &Json,
     shared: bool,
 ) -> Result<Segment> {
-    let row = sqlx::query_as::<_, Segment>(&format!(
+    let row = sqlx::query_as::<_, Segment>(AssertSqlSafe(format!(
         "UPDATE segments SET name = $2, filters = $3, shared = $4
          WHERE id = $1 RETURNING {COLS}"
-    ))
+    )))
     .bind(id)
     .bind(name.trim())
     .bind(filters)

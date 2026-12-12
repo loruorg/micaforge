@@ -9,6 +9,7 @@
 use chrono::{DateTime, Utc};
 use micaforge_core::Result;
 use serde_json::Value as Json;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::models::or_missing;
@@ -135,12 +136,12 @@ pub async fn create(
     created_by: Option<Uuid>,
     f: &LinkFields,
 ) -> Result<Link> {
-    let row = sqlx::query_as::<_, Link>(&format!(
+    let row = sqlx::query_as::<_, Link>(AssertSqlSafe(format!(
         "INSERT INTO links (id, org_id, site_id, folder_id, slug, target_url, utm, title,
              description, image_url, ios_url, android_url, deep_link, expires_at, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          RETURNING {LINK_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(org_id)
     .bind(site_id)
@@ -163,10 +164,12 @@ pub async fn create(
 
 /// Fetch by primary key.
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Link> {
-    let row = sqlx::query_as::<_, Link>(&format!("SELECT {LINK_COLS} FROM links WHERE id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, Link>(AssertSqlSafe(format!(
+        "SELECT {LINK_COLS} FROM links WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     or_missing(row, "link")
 }
 
@@ -184,7 +187,7 @@ pub struct Resolved {
 /// The redirect's lookup: one indexed read, with the site's numeric id joined
 /// in so a click costs no second query. `None` for a slug nobody holds.
 pub async fn get_by_slug(pool: &PgPool, slug: &str) -> Result<Option<Resolved>> {
-    let row = sqlx::query_as::<_, Resolved>(&format!(
+    let row = sqlx::query_as::<_, Resolved>(AssertSqlSafe(format!(
         "SELECT {cols}, s.site_id AS site_number
          FROM links l LEFT JOIN sites s ON s.id = l.site_id
          WHERE l.slug = $1",
@@ -193,7 +196,7 @@ pub async fn get_by_slug(pool: &PgPool, slug: &str) -> Result<Option<Resolved>> 
             .map(|c| format!("l.{}", c.trim()))
             .collect::<Vec<_>>()
             .join(", "),
-    ))
+    )))
     .bind(slug)
     .fetch_optional(pool)
     .await?;
@@ -238,7 +241,7 @@ pub async fn list(
         .filter(|s| !s.is_empty())
         .map(|s| format!("%{}%", escape_like(s)));
 
-    let rows = sqlx::query_as::<_, Link>(&format!(
+    let rows = sqlx::query_as::<_, Link>(AssertSqlSafe(format!(
         "SELECT {LINK_COLS} FROM links
          WHERE (($1 AND site_id = $2) OR (NOT $1 AND org_id = $2 AND site_id IS NULL))
            AND ($3 = 'any' OR ($3 = 'none' AND folder_id IS NULL)
@@ -247,7 +250,7 @@ pub async fn list(
                 OR coalesce(title, '') ILIKE $5)
          ORDER BY created_at DESC, id DESC
          LIMIT $6"
-    ))
+    )))
     .bind(by_site)
     .bind(scope_id)
     .bind(folder_mode)
@@ -261,12 +264,12 @@ pub async fn list(
 
 /// Replace the operator's fields.
 pub async fn update(pool: &PgPool, id: Uuid, f: &LinkFields) -> Result<Link> {
-    let row = sqlx::query_as::<_, Link>(&format!(
+    let row = sqlx::query_as::<_, Link>(AssertSqlSafe(format!(
         "UPDATE links SET slug = $2, folder_id = $3, target_url = $4, utm = $5, title = $6,
              description = $7, image_url = $8, ios_url = $9, android_url = $10,
              deep_link = $11, expires_at = $12, updated_at = now()
          WHERE id = $1 RETURNING {LINK_COLS}"
-    ))
+    )))
     .bind(id)
     .bind(&f.slug)
     .bind(f.folder_id)
@@ -314,18 +317,19 @@ pub async fn create_folder(pool: &PgPool, id: Uuid, org_id: Uuid, name: &str) ->
 
 /// Fetch a folder.
 pub async fn get_folder(pool: &PgPool, id: Uuid) -> Result<Folder> {
-    let row = sqlx::query_as::<_, Folder>(&format!("{FOLDER_SELECT} WHERE f.id = $1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row =
+        sqlx::query_as::<_, Folder>(AssertSqlSafe(format!("{FOLDER_SELECT} WHERE f.id = $1")))
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
     or_missing(row, "folder")
 }
 
 /// An organisation's folders, by name.
 pub async fn list_folders(pool: &PgPool, org_id: Uuid) -> Result<Vec<Folder>> {
-    let rows = sqlx::query_as::<_, Folder>(&format!(
+    let rows = sqlx::query_as::<_, Folder>(AssertSqlSafe(format!(
         "{FOLDER_SELECT} WHERE f.org_id = $1 ORDER BY lower(f.name), f.id"
-    ))
+    )))
     .bind(org_id)
     .fetch_all(pool)
     .await?;

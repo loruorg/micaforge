@@ -14,6 +14,7 @@ use chrono::{Duration, Utc};
 use micaforge_core::new_id;
 use micaforge_store::models::{error_states, imports, log_drains};
 use micaforge_store::pg;
+use sqlx::AssertSqlSafe;
 
 #[tokio::test]
 #[ignore = "needs a Postgres server"]
@@ -22,7 +23,7 @@ async fn the_new_models_round_trip_on_a_live_database() {
         .expect("set MICAFORGE_TEST_DATABASE_URL to run this test");
     let database = format!("mf_live_models_{}", std::process::id());
     let admin = pg::connect(&admin_url).await.unwrap();
-    sqlx::query(&format!("CREATE DATABASE {database}"))
+    sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {database}")))
         .execute(&admin)
         .await
         .unwrap();
@@ -133,7 +134,9 @@ async fn the_new_models_round_trip_on_a_live_database() {
     assert!(log_drains::find(&pool, drain).await.unwrap().is_none());
 
     pool.close().await;
-    let _ = sqlx::query(&format!("DROP DATABASE IF EXISTS {database} WITH (FORCE)"))
-        .execute(&admin)
-        .await;
+    let _ = sqlx::query(AssertSqlSafe(format!(
+        "DROP DATABASE IF EXISTS {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await;
 }

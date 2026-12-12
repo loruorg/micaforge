@@ -82,7 +82,7 @@ use axum::routing::get;
 use axum::Router;
 use chrono::{DateTime, TimeZone, Utc};
 use flate2::read::GzDecoder;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{json, Map, Value as Json};
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
@@ -487,7 +487,7 @@ fn open_delivery<'a>(key: &[u8], body: &'a [u8], signature: &str) -> Opened<'a> 
 /// mismatch of the same cost.
 fn signature_matches(key: &[u8], body: &[u8], header_value: &str) -> bool {
     let provided = hex::decode(header_value.trim()).unwrap_or_default();
-    let Ok(mut mac) = <Hmac<Sha1> as Mac>::new_from_slice(key) else {
+    let Ok(mut mac) = <Hmac<Sha1> as KeyInit>::new_from_slice(key) else {
         return false;
     };
     mac.update(body);
@@ -901,7 +901,7 @@ mod tests {
     }
 
     fn sign(key: &str, body: &[u8]) -> String {
-        let mut mac = <Hmac<Sha1> as Mac>::new_from_slice(key.as_bytes()).unwrap();
+        let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(key.as_bytes()).unwrap();
         mac.update(body);
         hex::encode(mac.finalize().into_bytes())
     }
