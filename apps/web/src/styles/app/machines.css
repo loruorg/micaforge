@@ -14,16 +14,6 @@
 /* ── the screen ─────────────────────────────────────────────────────────── */
 
 .mf-wedge {
-  /* Five steps of the AI orange, darkest first, for breakdowns of AI
-     operators. Blue means people everywhere in the product, so these screens
-     never chart an AI breakdown on the blue categorical ramp. The steps differ
-     by lightness, so the series also separate in greyscale. */
-  --mf-ai-ramp-1: color-mix(in oklab, var(--mf-accent-ink) 70%, var(--mf-ink-strong));
-  --mf-ai-ramp-2: var(--mf-accent-ink);
-  --mf-ai-ramp-3: var(--mf-accent);
-  --mf-ai-ramp-4: color-mix(in oklab, var(--mf-accent) 66%, var(--mf-ground-2));
-  --mf-ai-ramp-5: color-mix(in oklab, var(--mf-accent) 44%, var(--mf-ground-2));
-
   display: flex;
   flex-direction: column;
   gap: var(--mf-6);

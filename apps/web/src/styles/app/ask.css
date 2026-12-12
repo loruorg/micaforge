@@ -57,20 +57,17 @@
 }
 .mf-ask-bar__sep { color: var(--mf-ink-3); }
 
-/* The AI badge: orange ink on white with a soft orange edge. The only orange
-   on this screen, and it carries the word "AI", not a colour alone. */
+/* The AI label: the word "AI" in orange ink, no box around it. The only
+   orange on these screens. */
 .mf-ask-badge {
   display: inline-flex;
   align-items: center;
-  flex: none;
-  padding: 0 5px;
-  font-size: var(--mf-t-2xs);
+  font-family: var(--mf-font-ui);
+  font-size: var(--mf-t-xs);
   font-weight: 600;
   line-height: 16px;
   color: var(--mf-accent-ink);
-  background: var(--mf-ground-2);
-  border: 1px solid color-mix(in oklab, var(--mf-accent) 30%, var(--mf-ground-2));
-  border-radius: 4px;
+  vertical-align: middle;
 }
 
 /* A link in running text: ink, underlined, never orange or blue. */

@@ -568,10 +568,8 @@
 }
 .mfb-sankey__col {
   font-family: var(--mf-font-ui);
-  font-size: var(--mf-t-2xs);
+  font-size: var(--mf-t-xs);
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   fill: var(--mf-ink-3);
 }
 .mfb-sankey__link { transition: opacity var(--mf-dur-1) linear; cursor: pointer; }

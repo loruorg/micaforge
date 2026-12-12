@@ -459,7 +459,7 @@ export function Empty({
     <div className="mf-empty">
       {/* A flat, empty chart: the plain picture of no data. */}
       <svg className="mf-empty__paper" viewBox="0 0 120 48" aria-hidden="true">
-        <rect x="0.5" y="0.5" width="119" height="47" rx="7.5" fill="var(--mf-ground-2)" stroke="var(--mf-rule)" />
+        <rect x="0" y="0" width="120" height="48" rx="8" fill="var(--mf-ground-3)" />
         <path d="M14 14h92M14 24h92" stroke="var(--mf-rule-minor)" strokeWidth="1" />
         <path d="M14 34h92" stroke="var(--mf-rule-major)" strokeWidth="1" />
         <path d="M14 33.5h92" stroke="var(--mf-ink-3)" strokeWidth="1.5" strokeDasharray="3 4" strokeLinecap="round" />

@@ -134,10 +134,8 @@
   /* A small section label. */
   .mfs-rack__head {
     font-family: var(--mf-font-ui);
-    font-size: var(--mf-t-2xs);
+    font-size: var(--mf-t-xs);
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--mf-ink-3);
   }
   .mfs-rack__foot {

@@ -135,21 +135,16 @@
 .mf-ins-change[data-tone="warn"] { color: var(--mf-danger); }
 .mf-ins-change[data-tone="flat"] { color: var(--mf-ink-3); }
 
-/* Text an AI model wrote, or a metric that counts AI: orange-ink text on white
-   with a light orange edge. The only orange on these screens. */
+/* The AI label: the word "AI" in orange ink, no box around it. The only
+   orange on these screens. */
 .mf-ins-ai {
   display: inline-flex;
   align-items: center;
-  padding: 0 5px;
   font-family: var(--mf-font-ui);
-  font-size: var(--mf-t-2xs);
+  font-size: var(--mf-t-xs);
   font-weight: 600;
   line-height: 16px;
-  letter-spacing: 0.02em;
   color: var(--mf-accent-ink);
-  background: var(--mf-ground-2);
-  border: 1px solid color-mix(in oklab, var(--mf-accent) 26%, var(--mf-ground-2));
-  border-radius: 4px;
   vertical-align: middle;
 }
 .mf-ins-titled { display: inline-flex; align-items: center; gap: var(--mf-2); }

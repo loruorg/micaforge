@@ -497,13 +497,10 @@
 }
 .mf-mon-notice__status { font-weight: 600; color: var(--mf-ink); }
 .mf-mon-notice__auto {
-  padding: 0 6px;
-  font-size: var(--mf-t-2xs);
+  font-size: var(--mf-t-xs);
   font-weight: 500;
   line-height: 18px;
-  color: var(--mf-ink-2);
-  border: 1px solid var(--mf-rule-strong);
-  border-radius: var(--mf-r-pill);
+  color: var(--mf-ink-3);
 }
 .mf-mon-notice__acts { display: flex; flex-wrap: wrap; gap: var(--mf-2); }
 .mf-mon-notice .mf-mon-confirm { margin: var(--mf-3) 0 0; }
