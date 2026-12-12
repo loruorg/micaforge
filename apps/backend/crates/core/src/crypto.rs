@@ -452,6 +452,53 @@ mod tests {
         assert_ne!(token_hash("mfg_example"), token_hash("mfg_examplf"));
     }
 
+    // Values written by the previous crate versions (chacha20poly1305 0.10,
+    // argon2 0.5, hmac 0.12, sha2 0.10). Installs hold values like these in
+    // Postgres, so an upgrade must still read every one of them.
+    const OLD_BASE: &str = "a-secret-key-base-of-adequate-length";
+
+    #[test]
+    fn a_blob_sealed_by_an_earlier_release_still_opens() {
+        let key = derive_key(OLD_BASE, "totp");
+        let sealed = hex::decode(
+            "3c69979103eb7a5c3c8d7826ee70cf51d73438fcbdebd3513df8a562eb741b9e\
+             584feae818140d7a7fdc53c00dd5cd0c1c4a81ec4c26b1d4",
+        )
+        .unwrap();
+        assert_eq!(open(&key, b"user-1", &sealed).unwrap(), b"JBSWY3DPEHPK3PXP");
+        assert!(open(&key, b"user-2", &sealed).is_err());
+    }
+
+    #[test]
+    fn a_password_hashed_by_an_earlier_release_still_verifies() {
+        let hash = "$argon2id$v=19$m=19456,t=2,p=1$9BoPUVym4lWkz0o7wG6R5Q$\
+                    eEYxLx0ONWuuHIyQumqPkANEqQB2PvClvbKSFirrRgc";
+        assert!(verify_password("correct horse battery staple", hash));
+        assert!(!verify_password("correct horse battery stapl", hash));
+    }
+
+    #[test]
+    fn digests_match_an_earlier_release() {
+        let key = derive_key(OLD_BASE, "totp");
+        assert_eq!(
+            hex::encode(key),
+            "9f3432a230737af940453a37cee108a9b92138ebaef65881a43bc9b5c8fe4fb5"
+        );
+        let code_key = derive_key(OLD_BASE, "sign-in-code");
+        assert_eq!(
+            keyed_digest(&code_key, &["ada@example.com", "123456"]),
+            "45a102285d73d84143c4412b399f93e8064722641e2c0942eac560b7e756ad19"
+        );
+        assert_eq!(
+            visitor_hash(b"day-salt", 1, "203.0.113.7", "Mozilla/5.0"),
+            "384906d0cfc69d29"
+        );
+        assert_eq!(
+            token_hash("mfg_example"),
+            "b3c6c3a05764dbfc9496145d29387c2afb9147bcf236d5125d2d92d3a3072808"
+        );
+    }
+
     #[test]
     fn derived_keys_are_purpose_separated_and_deterministic() {
         let base = "a-secret-key-base-of-adequate-length";
