@@ -1,0 +1,43 @@
+{
+  "name": "@micaforge/mcp",
+  "version": "0.1.0",
+  "description": "Use the Micaforge MCP server from a client that speaks only stdio: a dependency-free bridge to /api/mcp",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://github.com/loruorg/micaforge/tree/main/packages/mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/loruorg/micaforge.git",
+    "directory": "packages/mcp"
+  },
+  "keywords": [
+    "analytics",
+    "mcp",
+    "model-context-protocol",
+    "stdio",
+    "ai-agents",
+    "micaforge"
+  ],
+  "exports": {
+    ".": "./src/bridge.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "micaforge-mcp": "./bin/micaforge-mcp.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
