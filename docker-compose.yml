@@ -129,6 +129,9 @@ services:
       # see /docs/dashboard/short-links). Empty is the default for both.
       MICAFORGE_REGION: ${MICAFORGE_REGION:-}
       MICAFORGE_LINKS_HOST: ${MICAFORGE_LINKS_HOST:-}
+      # A site id that records the calls to this install's own /api/mcp in
+      # its MCP server analytics. Empty records nothing.
+      MICAFORGE_MCP_SELF_SITE: ${MICAFORGE_MCP_SELF_SITE:-}
 
       # -- the edge ----------------------------------------------------
       # Caddy writes the visitor address it resolved into X-Real-IP and
