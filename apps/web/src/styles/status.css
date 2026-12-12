@@ -13,21 +13,24 @@
        ninety-day row reads in greyscale.
 
    The page owner's accent colour arrives as data in two custom properties set
-   on the frame: `--mf-status-accent` for the top rule, and `--mf-status-link`
-   for link text, which the island only sets when the accent reads on white.
-   Without them both fall back to ink. The accent never marks a state.
+   on the frame: `--mf-status-accent` for the brand bar across the top, and
+   `--mf-status-link` for link text, which the island only sets when the accent
+   reads on white.
+   Without them there is no bar and links are ink. The accent never marks a
+   state.
 
    global.css (tokens, the font, the base rules) is already on the page through
    the Base layout; this sheet adds only the page's own classes, namespaced
    `mf-status-`. Unlayered, so it wins over the base layer without a fight.
    ========================================================================= */
 
+/* The brand bar shows only when the owner has set an accent: with none, the
+   page has no line across its top at all. */
 .mf-status-frame {
-  --mf-status-accent: var(--mf-ink-strong);
   --mf-status-link: var(--mf-ink);
   min-height: 100dvh;
   background: var(--mf-ground);
-  border-top: 4px solid var(--mf-status-accent);
+  border-top: 4px solid var(--mf-status-accent, transparent);
 }
 
 .mf-status {
@@ -66,7 +69,6 @@
 .mf-status-head__title {
   font-size: var(--mf-t-xl);
   font-weight: 650;
-  letter-spacing: -0.03em;
   line-height: 1.15;
   color: var(--mf-ink-strong);
 }
@@ -80,22 +82,19 @@
   gap: var(--mf-4);
   padding: var(--mf-5);
   background: var(--mf-ground-2);
-  border: 1px solid var(--mf-rule);
-  border-left-width: 4px;
   border-radius: var(--mf-r-md);
   box-shadow: var(--mf-shadow-xs);
   color: var(--mf-ink-3);
 }
-.mf-status-banner[data-overall="operational"] { color: var(--mf-success); border-left-color: var(--mf-success); background: var(--mf-success-wash); }
-.mf-status-banner[data-overall="degraded"] { color: var(--mf-danger); border-left-color: var(--mf-danger); background: var(--mf-danger-wash); }
-.mf-status-banner[data-overall="outage"] { color: var(--mf-danger-deep); border-left-color: var(--mf-danger-deep); background: var(--mf-danger-wash); }
-.mf-status-banner[data-overall="maintenance"] { color: var(--mf-ink-2); border-left-color: var(--mf-ink-2); background: var(--mf-ground-3); }
-.mf-status-banner[data-overall="unknown"] { color: var(--mf-ink-3); border-left-color: var(--mf-rule-strong); }
+/* The tone agrees with the shape and the sentence; it is never the only cue. */
+.mf-status-banner[data-overall="operational"] { color: var(--mf-success); background: var(--mf-success-wash); box-shadow: none; }
+.mf-status-banner[data-overall="degraded"] { color: var(--mf-danger); background: var(--mf-danger-wash); box-shadow: none; }
+.mf-status-banner[data-overall="outage"] { color: var(--mf-danger-deep); background: var(--mf-danger-wash); box-shadow: none; }
+.mf-status-banner[data-overall="maintenance"] { color: var(--mf-ink-2); background: var(--mf-ground-3); box-shadow: none; }
 
 .mf-status-banner__word {
   font-size: var(--mf-t-lg);
   font-weight: 600;
-  letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--mf-ink-strong);
 }
@@ -126,7 +125,6 @@
   gap: var(--mf-2);
   padding: var(--mf-4) var(--mf-5);
   background: var(--mf-ground-2);
-  border: 1px solid var(--mf-rule);
   border-radius: var(--mf-r-md);
   box-shadow: var(--mf-shadow-xs);
 }
@@ -144,21 +142,20 @@
   display: flex;
   flex-direction: column;
   gap: var(--mf-3);
-  margin: var(--mf-2) 0 0 4px;
+  margin: var(--mf-2) 0 0;
   padding: 0 0 0 var(--mf-4);
   list-style: none;
-  border-left: 2px solid var(--mf-rule);
 }
 .mf-status-timeline__item { position: relative; }
+/* One dot per update, in the order they were posted. */
 .mf-status-timeline__item::before {
   content: "";
   position: absolute;
-  top: 5px;
-  left: calc(-1 * var(--mf-4) - 6px);
-  width: 10px;
-  height: 10px;
-  background: var(--mf-ground-2);
-  border: 2px solid var(--mf-rule-strong);
+  top: 6px;
+  left: calc(-1 * var(--mf-4));
+  width: 6px;
+  height: 6px;
+  background: var(--mf-ink-3);
   border-radius: 50%;
 }
 .mf-status-timeline__head {
@@ -178,24 +175,27 @@
   overflow-wrap: anywhere;
 }
 
-/* ── systems and their ninety days ───────────────────────────────────────── */
+/* ── systems and their ninety days ─────────────────────────────────────────
+   Each system is its own panel, so two systems are told apart by space and
+   not by a rule between them. */
 
 .mf-status-systems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-2);
   margin: 0;
   padding: 0;
   list-style: none;
-  background: var(--mf-ground-2);
-  border: 1px solid var(--mf-rule);
-  border-radius: var(--mf-r-md);
-  box-shadow: var(--mf-shadow-xs);
 }
 .mf-status-system {
   display: flex;
   flex-direction: column;
   gap: var(--mf-2);
   padding: var(--mf-4) var(--mf-5);
+  background: var(--mf-ground-2);
+  border-radius: var(--mf-r-md);
+  box-shadow: var(--mf-shadow-xs);
 }
-.mf-status-system + .mf-status-system { border-top: 1px solid var(--mf-rule); }
 .mf-status-system__head {
   display: flex;
   flex-wrap: wrap;
@@ -284,15 +284,14 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--mf-2);
-  padding-top: var(--mf-5);
-  border-top: 1px solid var(--mf-rule);
+  padding-top: var(--mf-4);
 }
 .mf-status-link {
   font-size: var(--mf-t-sm);
   font-weight: 500;
   color: var(--mf-status-link);
   text-decoration: underline;
-  text-decoration-color: var(--mf-status-accent);
+  text-decoration-color: var(--mf-status-accent, var(--mf-rule-strong));
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
@@ -313,7 +312,6 @@
   max-width: 28ch;
   font-size: var(--mf-t-xl);
   font-weight: 650;
-  letter-spacing: -0.03em;
   line-height: 1.15;
   color: var(--mf-ink-strong);
 }
@@ -326,15 +324,15 @@
   font: inherit;
   font-size: var(--mf-t-sm);
   font-weight: 500;
-  color: var(--mf-ground-2);
+  color: var(--mf-on-ink);
   background: var(--mf-ink-strong);
-  border: 1px solid var(--mf-ink-strong);
+  border: 0;
   border-radius: var(--mf-r-sm);
-  box-shadow: var(--mf-shadow-xs);
   cursor: pointer;
-  transition: background-color var(--mf-dur-1) linear;
+  transition: background-color var(--mf-dur-1) ease, transform var(--mf-dur-1) var(--mf-ease-out);
 }
-.mf-status-button:hover { background: var(--mf-ink); }
+.mf-status-button:hover { background: var(--mf-ink-hover); }
+.mf-status-button:active { transform: scale(0.97); }
 
 /* ── phone width ─────────────────────────────────────────────────────────── */
 

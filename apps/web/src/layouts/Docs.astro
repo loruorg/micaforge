@@ -2,11 +2,9 @@
 /**
  * READ MODE: the shell every written page is read in.
  *
- * The article column is a sheet of the instrument's own paper: pin-fed down the left
- * edge, square-cornered, edged by its own colour. Everything around it is the bench.
- * Wayfinding sits on both sides of the sheet and never on top of it: the manual's index
- * to the left, the page's own depth scale to the right, so the column itself holds
- * nothing but the writing.
+ * The article sits on a white panel on the light page. Wayfinding sits on both sides
+ * of it and never on top of it: the manual's index to the left, the page's own
+ * outline to the right, so the column itself holds nothing but the writing.
  *
  * The same shell carries the manual, the log and the argument. Only the left column
  * changes, and any page may replace it through the `index` slot.
@@ -109,9 +107,7 @@ const SOURCE = "https://github.com/loruorg/micaforge";
           <a class="doc-bar__out" href="/app/">Sign in</a>
         </div>
       </div>
-      <span class="doc-bar__pen" aria-hidden="true"></span>
     </header>
-
 
     <div class="doc-body" data-rail={String(rail)} data-index={String(index)}>
       {
@@ -124,7 +120,7 @@ const SOURCE = "https://github.com/loruorg/micaforge";
         )
       }
 
-      <main class="doc-sheet mf-panel mf-panel--feed" id="main">
+      <main class="doc-sheet mf-panel" id="main">
         {
           heading && (
             <header class="doc-sheet__head">

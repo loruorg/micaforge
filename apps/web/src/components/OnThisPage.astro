@@ -2,10 +2,8 @@
 /**
  * "On this page", built from the document's own headings.
  *
- * The marks to the left of each entry are a depth scale, not decoration: a long tick is
- * a section, a short one a subsection, so the shape of the page is readable before a
- * word of it is. The pen mark moves to whichever section is under the reader; colour
- * is never the only cue, because the tick's length already carries the depth.
+ * A subsection is indented under its section. The script marks whichever section is
+ * under the reader.
  */
 interface Heading {
   depth: number;
@@ -33,8 +31,7 @@ const marks = headings.filter((h) => h.depth === 2 || h.depth === 3);
         {marks.map((h) => (
           <li class="doc-rail__item" data-depth={h.depth}>
             <a class="doc-rail__link" href={`#${h.slug}`}>
-              <span class="doc-rail__tick" aria-hidden="true" />
-              <span class="doc-rail__text">{h.text}</span>
+              {h.text}
             </a>
           </li>
         ))}
@@ -44,7 +41,7 @@ const marks = headings.filter((h) => h.depth === 2 || h.depth === 3);
 }
 
 <script>
-  // The pen follows the reader. Every entry is in the document and legible before this
+  // The mark follows the reader. Every entry is in the document and legible before this
   // runs; all it does is mark which section is currently under the reading line.
   const rail = document.querySelector(".doc-rail");
   if (rail) {
