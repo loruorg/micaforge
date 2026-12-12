@@ -146,7 +146,7 @@ export function AccountSettings() {
       key: "ip",
       head: "Address hash",
       width: "18%",
-      render: (s) => <span className="mf-data">{(s.ip_hash || "").slice(0, 12) || "—"}</span>,
+      render: (s) => <span className="mf-data">{(s.ip_hash || "").slice(0, 12) || "–"}</span>,
     },
     {
       key: "exp",

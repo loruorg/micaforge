@@ -148,7 +148,7 @@ export function LinksScreen() {
 
   const filtered = folder !== "all" || query.length > 0;
   const folderName = (id: string | null) =>
-    id ? (folderList.find((f) => f.id === id)?.name ?? "—") : "No folder";
+    id ? (folderList.find((f) => f.id === id)?.name ?? "–") : "No folder";
 
   const columns: Column<Link>[] = [
     {

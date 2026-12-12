@@ -437,7 +437,7 @@ export function ShareScreen() {
 
   const gapReading = gap.data
     ? gapRatio(gap.data.agent_fetches, gap.data.answer_arrivals)
-    : "—";
+    : "–";
 
   return (
     <div className="mf-share">
@@ -476,32 +476,32 @@ export function ShareScreen() {
                   {
                     key: "visitors",
                     label: "Readers",
-                    value: overview.isPending ? "—" : num(overview.data?.visitors ?? 0),
+                    value: overview.isPending ? "–" : num(overview.data?.visitors ?? 0),
                     delta: overview.data ? delta(overview.data.visitors, before?.visitors) : null,
                   },
                   {
                     key: "sessions",
                     label: "Sessions",
-                    value: overview.isPending ? "—" : num(overview.data?.sessions ?? 0),
+                    value: overview.isPending ? "–" : num(overview.data?.sessions ?? 0),
                     delta: overview.data ? delta(overview.data.sessions, before?.sessions) : null,
                   },
                   {
                     key: "pageviews",
                     label: "Pageviews",
-                    value: overview.isPending ? "—" : num(overview.data?.pageviews ?? 0),
+                    value: overview.isPending ? "–" : num(overview.data?.pageviews ?? 0),
                     delta: overview.data ? delta(overview.data.pageviews, before?.pageviews) : null,
                   },
                   {
                     key: "bounce",
                     label: "Bounce rate",
-                    value: overview.isPending ? "—" : pct((overview.data?.bounce_rate ?? 0) / 100),
+                    value: overview.isPending ? "–" : pct((overview.data?.bounce_rate ?? 0) / 100),
                     delta: overview.data ? delta(overview.data.bounce_rate, before?.bounce_rate) : null,
                     inverse: true,
                   },
                   {
                     key: "duration",
                     label: "Time on site",
-                    value: overview.isPending ? "—" : duration(overview.data?.avg_duration_s ?? 0),
+                    value: overview.isPending ? "–" : duration(overview.data?.avg_duration_s ?? 0),
                     delta: overview.data ? delta(overview.data.avg_duration_s, before?.avg_duration_s) : null,
                   },
                 ]}
@@ -550,19 +550,19 @@ export function ShareScreen() {
                     {
                       key: "taken",
                       label: "Agent fetches",
-                      value: gap.isPending ? "—" : num(gap.data?.agent_fetches ?? 0),
+                      value: gap.isPending ? "–" : num(gap.data?.agent_fetches ?? 0),
                       note: "pages taken by machines",
                     },
                     {
                       key: "back",
                       label: "Answer arrivals",
-                      value: gap.isPending ? "—" : num(gap.data?.answer_arrivals ?? 0),
+                      value: gap.isPending ? "–" : num(gap.data?.answer_arrivals ?? 0),
                       note: "readers sent back",
                     },
                     {
                       key: "ratio",
                       label: "Taken per arrival",
-                      value: gap.isPending ? "—" : gapReading,
+                      value: gap.isPending ? "–" : gapReading,
                       note: "the gap",
                     },
                   ]}
@@ -652,23 +652,23 @@ export function ShareScreen() {
                     {
                       key: "fetches",
                       label: "Fetches",
-                      value: agents.isPending ? "—" : num(agents.data?.fetches ?? 0),
+                      value: agents.isPending ? "–" : num(agents.data?.fetches ?? 0),
                     },
                     {
                       key: "agents",
                       label: "Agents named",
-                      value: agents.isPending ? "—" : num(agents.data?.unique_agents ?? 0),
+                      value: agents.isPending ? "–" : num(agents.data?.unique_agents ?? 0),
                     },
                     {
                       key: "verified",
                       label: "Verified",
-                      value: agents.isPending ? "—" : pct(agents.data?.verified_pct ?? 0),
+                      value: agents.isPending ? "–" : pct(agents.data?.verified_pct ?? 0),
                       note: "matched a published range",
                     },
                     {
                       key: "paths",
                       label: "Pages taken",
-                      value: agents.isPending ? "—" : num(agents.data?.unique_paths ?? 0),
+                      value: agents.isPending ? "–" : num(agents.data?.unique_paths ?? 0),
                     },
                   ]}
                 />

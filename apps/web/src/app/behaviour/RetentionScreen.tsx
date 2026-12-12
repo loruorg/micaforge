@@ -130,23 +130,23 @@ export function RetentionScreen() {
               key: "cohorts",
               label: `${unit === "week" ? "Weekly" : "Monthly"} cohorts`,
               /* An em dash is "not loaded yet"; a measured nothing is 0. */
-              value: payload ? num(cohorts.length) : "—",
+              value: payload ? num(cohorts.length) : "–",
             },
             {
               key: "people",
               label: "People measured",
-              value: payload ? num(people) : "—",
+              value: payload ? num(people) : "–",
             },
             {
               key: "first",
               label: `Held at ${unitWord} 1`,
-              value: firstReturn == null ? "—" : pct(firstReturn, 1),
+              value: firstReturn == null ? "–" : pct(firstReturn, 1),
               note: "across cohorts",
             },
             {
               key: "last",
               label: lastIndex > 1 ? `Held at ${unitWord} ${lastIndex}` : "Longest period",
-              value: lastReturn == null ? "—" : pct(lastReturn, 1),
+              value: lastReturn == null ? "–" : pct(lastReturn, 1),
               note: lastIndex > 1 ? "across cohorts" : undefined,
             },
           ]}

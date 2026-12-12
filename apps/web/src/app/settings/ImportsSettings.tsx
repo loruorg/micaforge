@@ -263,7 +263,7 @@ export function ImportsSettings() {
       head: "Rows",
       numeric: true,
       width: "12%",
-      render: (r) => <span className="mf-data">{typeof r.rows === "number" ? num(r.rows) : "—"}</span>,
+      render: (r) => <span className="mf-data">{typeof r.rows === "number" ? num(r.rows) : "–"}</span>,
     },
     {
       key: "started",

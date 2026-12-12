@@ -500,7 +500,7 @@ export function ExperimentResults({
       key: "rate",
       head: "Rate",
       numeric: true,
-      render: (a) => <span className="mf-data">{a.exposed > 0 ? pct(a.ci.p, 2) : "—"}</span>,
+      render: (a) => <span className="mf-data">{a.exposed > 0 ? pct(a.ci.p, 2) : "–"}</span>,
     },
     {
       key: "ci",
@@ -508,7 +508,7 @@ export function ExperimentResults({
       numeric: true,
       render: (a) => (
         <span className="mf-data">
-          {a.exposed > 0 ? `${pct(a.ci.lo, 2)} – ${pct(a.ci.hi, 2)}` : "—"}
+          {a.exposed > 0 ? `${pct(a.ci.lo, 2)} – ${pct(a.ci.hi, 2)}` : "–"}
         </span>
       ),
     },
@@ -524,7 +524,7 @@ export function ExperimentResults({
             {pts(a.diff.p)} <span className="mf-bn-res__ci">({pts(a.diff.lo)} to {pts(a.diff.hi)})</span>
           </span>
         ) : (
-          <span className="mf-data">—</span>
+          <span className="mf-data">–</span>
         ),
     },
   ];

@@ -224,12 +224,12 @@ export function FunnelsScreen() {
                 {
                   key: "rate",
                   label: "Completion rate",
-                  value: payload ? pct(payload.conversion_rate, 1) : "—",
+                  value: payload ? pct(payload.conversion_rate, 1) : "–",
                 },
                 {
                   key: "worst",
                   label: "Steepest drop",
-                  value: worst ? pct(worst.drop_off, 1) : "—",
+                  value: worst ? pct(worst.drop_off, 1) : "–",
                   note: worst ? `into ${worst.label}` : undefined,
                 },
               ]}
@@ -443,7 +443,7 @@ function StepSessions({
     {
       key: "where",
       head: "From",
-      render: (r) => `${r.country || "—"} · ${r.device_type || "—"}`,
+      render: (r) => `${r.country || "–"} · ${r.device_type || "–"}`,
     },
     {
       key: "views",

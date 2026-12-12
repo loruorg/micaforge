@@ -125,7 +125,7 @@ export function EventsScreen() {
               key: "rate",
               label: "Per session",
               value:
-                payload?.per_session == null ? "—" : payload.per_session.toFixed(2),
+                payload?.per_session == null ? "–" : payload.per_session.toFixed(2),
             },
           ]}
         />
