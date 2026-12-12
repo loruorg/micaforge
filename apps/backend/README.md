@@ -178,7 +178,7 @@ the root `Dockerfile`: a Node stage builds `mf.js` and the web app, a cargo-chef
 stage builds this workspace (dependencies are compiled from a recipe of the
 manifests and the lockfile in a layer of their own, so an ordinary code change
 rebuilds this workspace's crates and not the four hundred beneath them), and the
-runtime stage is `debian:bookworm-slim` with the binary, the tracker,
+runtime stage is `debian:trixie-slim` with the binary, the tracker,
 `ca-certificates` and `curl`, running as uid 10001.
 
 ```sh

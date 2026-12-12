@@ -19,9 +19,9 @@
 # The build context is the repository root. See .dockerignore for what is kept
 # out of it.
 
-ARG NODE_IMAGE=node:24-bookworm-slim
-ARG RUST_IMAGE=rust:1-slim-bookworm
-ARG RUNTIME_IMAGE=debian:bookworm-slim
+ARG NODE_IMAGE=node:24-trixie-slim
+ARG RUST_IMAGE=rust:1-slim-trixie
+ARG RUNTIME_IMAGE=debian:trixie-slim
 ARG CADDY_IMAGE=caddy:2.11-alpine
 
 # ---------------------------------------------------------------------------
