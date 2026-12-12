@@ -33,7 +33,8 @@ const common = {
   legalComments: "none",
   logLevel: "warning",
   platform: "browser",
-  target: ["es2020", "chrome80", "firefox78", "safari14", "edge88"],
+  // Safari 14.1, not 14.0: esbuild cannot lower destructuring for Safari 14.0.
+  target: ["es2020", "chrome80", "firefox78", "safari14.1", "edge88"],
 };
 
 await build({

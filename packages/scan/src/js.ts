@@ -144,6 +144,8 @@ export function parseScript(
       allowUndeclaredExports: true,
       startLine: origin.line,
       startColumn: origin.column,
+      // Node offsets stay offsets into `code`; only lines and columns move.
+      startIndex: 0,
       plugins: plugins(typescript, jsx),
     }) as unknown as Node;
   } catch (error) {
@@ -162,7 +164,13 @@ export function parseScript(
  * the place to report them.
  */
 export function parseFragment(code: string, origin: Origin, typescript: boolean): Node | null {
-  const options = { errorRecovery: true, startLine: origin.line, startColumn: origin.column, plugins: plugins(typescript, false) };
+  const options = {
+    errorRecovery: true,
+    startLine: origin.line,
+    startColumn: origin.column,
+    startIndex: 0,
+    plugins: plugins(typescript, false),
+  };
   try {
     return parseExpression(code, options) as unknown as Node;
   } catch {

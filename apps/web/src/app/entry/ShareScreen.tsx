@@ -14,7 +14,7 @@
  * see the note on setShareKey below. The server decides what each panel may
  * read; the gating here only avoids asking for what it will refuse.
  */
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -284,7 +284,7 @@ export function ShareScreen() {
   }
 
   if (locked) {
-    const submit = (e: FormEvent) => {
+    const submit = (e: SubmitEvent) => {
       e.preventDefault();
       if (unlock.isPending) return;
       if (!password) {

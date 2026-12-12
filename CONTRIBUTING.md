@@ -21,7 +21,7 @@ Two rules follow from that:
 
 ## Getting set up
 
-You need Node 22 or newer, pnpm 11, a recent stable Rust toolchain, and Docker
+You need Node 22.23+ or 24.15+, pnpm 12, a recent stable Rust toolchain, and Docker
 with the Compose v2 plugin.
 
 ```sh
