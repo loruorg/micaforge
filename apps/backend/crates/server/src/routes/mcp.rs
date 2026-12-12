@@ -12,16 +12,27 @@
 //!
 //! JSON-RPC 2.0 over a single HTTP POST (the Streamable HTTP transport without
 //! server-sent streams). The protocol revision is negotiated in `initialize`
-//! from [`SUPPORTED_VERSIONS`]. Three methods carry the protocol —
-//! `initialize`, `tools/list`, `tools/call` — plus `ping`. Batches are
-//! accepted, and a notification (a member with no `id`) is answered with no
-//! response, which is what JSON-RPC requires. `tools/call` is a request in MCP
-//! and never a notification, so a call sent without an `id` is not performed.
+//! from [`SUPPORTED_VERSIONS`], and a later request whose
+//! `MCP-Protocol-Version` header names a revision this server does not speak
+//! is refused with `400`. The methods: `initialize`, `ping`, `tools/list`,
+//! `tools/call`, `prompts/list`, `prompts/get` ([`super::mcp_prompts`]),
+//! `resources/list`, `resources/templates/list` and `resources/read`
+//! ([`super::mcp_resources`]). Batches are accepted, and a notification (a
+//! member with no `id`) is answered with no response, which is what JSON-RPC
+//! requires. `tools/call` is a request in MCP and never a notification, so a
+//! call sent without an `id` is not performed.
 //!
-//! `initialize` answers with an `Mcp-Session-Id` header. The session holds one
-//! thing, the client's own name from `clientInfo`, so a report an agent sends
-//! with `submit_feedback` says which client sent it. A client that never sends
-//! the header back loses only that.
+//! `initialize` answers with an `Mcp-Session-Id` header, and
+//! `DELETE /api/mcp` with that header ends the session. What a session holds
+//! and who reads it is in [`super::mcp_session`]. Every `tools/call`,
+//! `prompts/get` and `resources/read` is measured into `mcp_calls` when the
+//! install names a site for it ([`super::mcp_meter`]).
+//!
+//! ## Tools
+//!
+//! Every tool has a `title` and the four behaviour hints, and a result carries
+//! its JSON as `structuredContent` beside the text ([`super::mcp_shape`]).
+//! Tools whose answer has a fixed shape declare an `outputSchema`.
 //!
 //! ## Adding tools
 //!
@@ -31,15 +42,20 @@
 //! for a name it does not own). Registering it is one line in
 //! [`extension_tools`] and one in [`call_extension`].
 //!
-//! ## Errors are JSON-RPC objects, not HTTP statuses
+//! ## Errors: tool results for the model, JSON-RPC objects for the rest
 //!
-//! Once a request has been parsed, every failure — an unknown tool, a bad time
-//! range, a site the caller may not read, a store that would not answer — comes
-//! back as `{"jsonrpc":"2.0","id":…,"error":{…}}` with HTTP 200. An MCP client
-//! that receives a naked 4xx has to guess which of its batched calls failed and
-//! generally just reports "the server is broken". The one exception is
-//! authentication, which is a property of the transport rather than of any
-//! request in it and is answered with the ordinary `401` envelope.
+//! A failure the model can fix by changing its call (a bad dimension, a
+//! malformed filter, a site it cannot read, a missing scope) is a tool result
+//! with `isError: true` and a sentence that says how to fix it, because the
+//! model reads tool results and clients often hide protocol errors from it.
+//! Every other failure after parsing (an unknown tool or method, a store that
+//! would not answer) comes back as `{"jsonrpc":"2.0","id":…,"error":{…}}` with
+//! HTTP 200. An MCP client that receives a naked 4xx has to guess which of its
+//! batched calls failed and generally just reports "the server is broken". The
+//! exceptions are authentication, which is a property of the transport rather
+//! than of any request in it and is answered with the ordinary `401` envelope,
+//! and an unsupported `MCP-Protocol-Version` header, which the specification
+//! answers with `400`.
 //!
 //! Error text is filtered the same way the HTTP layer filters it: driver and
 //! upstream messages carry query fragments and host names, so
@@ -79,39 +95,28 @@ use micaforge_core::{
 use micaforge_query::{agents_q, gap, stats};
 use micaforge_store::models::sites::{self, Site};
 use serde_json::{json, Map, Value};
+use std::sync::OnceLock;
 use uuid::Uuid;
 
 use super::agents::{agent_envelope, json_body};
+use super::{mcp_meter, mcp_prompts, mcp_resources, mcp_session, mcp_shape};
 use crate::error::ApiError;
 use crate::extract::{AuthMethod, AuthUser, KeyGrant};
 use crate::state::AppState;
 
 /// The protocol revisions this server speaks, newest first.
-pub const SUPPORTED_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
+pub const SUPPORTED_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-/// How long an MCP session's client name is remembered.
-const SESSION_TTL: u32 = 24 * 60 * 60;
+pub use super::mcp_session::{client_name, via};
 
-tokio::task_local! {
-    /// The MCP client's own name, for the call being served.
-    static MCP_CLIENT: Option<String>;
-}
-
-/// The calling MCP client's `clientInfo.name`, when its session is known.
-pub fn client_name() -> Option<String> {
-    MCP_CLIENT.try_with(Clone::clone).ok().flatten()
-}
-
-/// How an audit label names the MCP side of a change: the client's own name
-/// when its session gave one, `MCP` otherwise. `None` outside an MCP call,
-/// so a change made through the HTTP API keeps its plain label.
-pub fn via() -> Option<String> {
-    MCP_CLIENT
-        .try_with(|client| match client {
-            Some(name) => format!("{name} (MCP)"),
-            None => "MCP".to_string(),
-        })
-        .ok()
+/// The revision to answer a client that asked for `asked`: its own when this
+/// server speaks it, otherwise the newest this server does; the client decides
+/// whether it can work with that.
+pub(crate) fn negotiate(asked: Option<&str>) -> &'static str {
+    asked
+        .and_then(|v| SUPPORTED_VERSIONS.iter().find(|s| **s == v))
+        .copied()
+        .unwrap_or(SUPPORTED_VERSIONS[0])
 }
 
 /// The tools of the other areas, appended after this module's own.
@@ -131,6 +136,11 @@ fn extension_tools() -> Vec<Value> {
     tools.extend(super::mcp_search::tools());
     tools.extend(super::mcp_github::tools());
     tools.extend(super::mcp_servers::tools());
+    tools.extend(super::mcp_report::tools());
+    tools.extend(super::mcp_funnel::tools());
+    tools.extend(super::mcp_realtime::tools());
+    tools.extend(super::mcp_site::tools());
+    tools.extend(super::mcp_behaviour::tools());
     tools
 }
 
@@ -179,7 +189,7 @@ const MAX_TOOL_ROWS: u32 = 1_000;
 ///
 /// Absolute path, merged at the root. See the note on [`super::agents::router`].
 pub fn router() -> Router<AppState> {
-    Router::new().route("/api/mcp", post(handle))
+    Router::new().route("/api/mcp", post(handle).delete(end_session))
 }
 
 // ---------------------------------------------------------------------------
@@ -196,6 +206,8 @@ const METHOD_NOT_FOUND: i64 = -32601;
 const INVALID_PARAMS: i64 = -32602;
 /// Ours, not the caller's.
 const INTERNAL_ERROR: i64 = -32603;
+/// `resources/read` of a URI this server does not have, as MCP numbers it.
+const RESOURCE_NOT_FOUND: i64 = -32002;
 
 // The `-32000..-32099` block is reserved for server-defined errors. These mirror
 // the HTTP statuses the same failures get on the REST surface, so a client that
@@ -233,6 +245,28 @@ impl RpcError {
             message: message.into(),
             data: None,
         }
+    }
+
+    /// The failure's class for the measurement: the Micaforge code when one
+    /// is behind it, the JSON-RPC name of the code otherwise. Never the message.
+    fn class(&self) -> String {
+        if let Some(code) = self
+            .data
+            .as_ref()
+            .and_then(|d| d.get("code"))
+            .and_then(Value::as_str)
+        {
+            return code.to_string();
+        }
+        match self.code {
+            PARSE_ERROR => "parse_error",
+            INVALID_REQUEST => "invalid_request",
+            METHOD_NOT_FOUND => "method_not_found",
+            INVALID_PARAMS => "invalid_params",
+            RESOURCE_NOT_FOUND => "resource_not_found",
+            _ => "internal_error",
+        }
+        .to_string()
     }
 }
 
@@ -311,20 +345,28 @@ async fn handle(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, ApiError> {
-    let auth = match auth {
+    let auth = match program(&st, auth, &headers)? {
         Ok(auth) => auth,
-        Err(e) if e.status() == StatusCode::UNAUTHORIZED => return Ok(challenge(&st)),
-        Err(e) => return Err(e),
+        Err(challenge) => return Ok(challenge),
     };
-    if require_credential(&headers).is_err() || !is_program(&auth) {
-        return Ok(challenge(&st));
-    }
-    // `AuthUser` carries a grant for a key and for an OAuth token, and the
-    // checks above pass only for those, so this is never `None` in practice.
-    // It is checked rather than assumed: a grantless caller here would be
-    // reading with a person's whole authority.
-    if auth.key.is_none() {
-        return Ok(challenge(&st));
+
+    // After `initialize`, a client names the revision it speaks on every
+    // request. One this server does not speak is refused, as the
+    // specification asks, rather than answered in a dialect it cannot read.
+    let protocol_header = header_text(&headers, "mcp-protocol-version");
+    if let Some(version) = protocol_header.as_deref() {
+        if !SUPPORTED_VERSIONS.contains(&version) {
+            let err = RpcError::protocol(
+                INVALID_REQUEST,
+                format!(
+                    "MCP-Protocol-Version `{version}` is not one this server speaks: {}",
+                    SUPPORTED_VERSIONS.join(", ")
+                ),
+            );
+            let mut response = json_response(rpc_fail(Value::Null, &err));
+            *response.status_mut() = StatusCode::BAD_REQUEST;
+            return Ok(response);
+        }
     }
 
     let Ok(payload) = serde_json::from_slice::<Value>(&body) else {
@@ -332,39 +374,27 @@ async fn handle(
         return Ok(json_response(rpc_fail(Value::Null, &err)));
     };
 
-    // A session the client was given by `initialize`, and the name it
-    // registered there. Unknown or absent is no session, not an error.
-    let session = headers
-        .get("mcp-session-id")
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|v| !v.is_empty() && v.len() <= 128)
-        .map(str::to_string);
-    let mut client = match session.as_deref() {
-        Some(id) => st
-            .kv
-            .get_json::<String>(&session_key(id))
-            .await
-            .unwrap_or(None),
-        None => None,
+    // A session the client was given by `initialize`, and what it registered
+    // there. Unknown or absent is no session, not an error.
+    let mut caller = mcp_session::Caller {
+        protocol_header,
+        ..mcp_session::Caller::default()
     };
-    let opened = match first_initialize(&payload) {
-        Some(name) => {
-            let id = micaforge_core::crypto::random_token(24);
-            if let Err(e) = st
-                .kv
-                .set_json(&session_key(&id), &name, Some(SESSION_TTL))
-                .await
-            {
-                tracing::warn!(error = %e, "could not store an mcp session");
-            }
-            client = Some(name);
+    if let Some(id) = mcp_session::clean_id(header_text(&headers, "mcp-session-id").as_deref()) {
+        caller.client = mcp_session::load(&st, &id).await;
+        caller.session_hash = mcp_session::digest(&st, &id);
+    }
+    let opened = match mcp_session::from_initialize(&payload, negotiate) {
+        Some(facts) => {
+            let id = mcp_session::open(&st, &facts).await;
+            caller.session_hash = mcp_session::digest(&st, &id);
+            caller.client = Some(facts);
             Some(id)
         }
         None => None,
     };
 
-    let mut response = MCP_CLIENT.scope(client, answer(&st, &auth, payload)).await;
+    let mut response = mcp_session::scope(caller, answer(&st, &auth, payload)).await;
     if let Some(id) = opened {
         if let Ok(value) = HeaderValue::from_str(&id) {
             response.headers_mut().insert("mcp-session-id", value);
@@ -373,30 +403,55 @@ async fn handle(
     Ok(response)
 }
 
-/// The Valkey key an MCP session's client name lives under.
-fn session_key(id: &str) -> String {
-    format!("mf:mcp:session:{}", micaforge_core::crypto::token_hash(id))
+/// `DELETE /api/mcp`: end the session the `Mcp-Session-Id` header names.
+async fn end_session(
+    State(st): State<AppState>,
+    auth: std::result::Result<AuthUser, ApiError>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    if let Err(challenge) = program(&st, auth, &headers)? {
+        return Ok(challenge);
+    }
+    match mcp_session::clean_id(header_text(&headers, "mcp-session-id").as_deref()) {
+        Some(id) => {
+            mcp_session::close(&st, &id).await;
+            Ok(StatusCode::NO_CONTENT.into_response())
+        }
+        None => Ok(StatusCode::BAD_REQUEST.into_response()),
+    }
 }
 
-/// The client name of an `initialize` request in the payload, if there is one.
-fn first_initialize(payload: &Value) -> Option<String> {
-    let items: Vec<&Value> = match payload {
-        Value::Array(items) => items.iter().collect(),
-        one => vec![one],
+/// The caller when it is a program holding a key or an OAuth token; the `401`
+/// challenge otherwise. An authentication failure other than a missing or bad
+/// credential (a store that is down) is the outer error.
+fn program(
+    st: &AppState,
+    auth: std::result::Result<AuthUser, ApiError>,
+    headers: &HeaderMap,
+) -> Result<std::result::Result<AuthUser, Response>, ApiError> {
+    let auth = match auth {
+        Ok(auth) => auth,
+        Err(e) if e.status() == StatusCode::UNAUTHORIZED => return Ok(Err(challenge(st))),
+        Err(e) => return Err(e),
     };
-    items
-        .into_iter()
-        .find(|item| item.get("method").and_then(Value::as_str) == Some("initialize"))
-        .map(|item| {
-            item.pointer("/params/clientInfo/name")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|n| !n.is_empty())
-                .unwrap_or("unnamed MCP client")
-                .chars()
-                .take(80)
-                .collect()
-        })
+    // `AuthUser` carries a grant for a key and for an OAuth token, and the
+    // first two checks pass only for those, so the third never fails in
+    // practice. It is checked rather than assumed: a grantless caller here
+    // would be reading with a person's whole authority.
+    if require_credential(headers).is_err() || !is_program(&auth) || auth.key.is_none() {
+        return Ok(Err(challenge(st)));
+    }
+    Ok(Ok(auth))
+}
+
+/// A trimmed, non-empty header value.
+fn header_text(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string)
 }
 
 /// The `401` that tells an MCP client where to get a token.
@@ -479,17 +534,49 @@ async fn dispatch(st: &AppState, auth: &AuthUser, item: &Value) -> Option<Value>
     };
 
     let params = item.get("params").cloned().unwrap_or(Value::Null);
+    let started = mcp_meter::start(method);
 
+    // The Micaforge code behind an `isError` tool result, for the measurement.
+    let mut tool_error: Option<&'static str> = None;
     let outcome = match method {
         "initialize" => Ok(initialize_result(&params)),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({ "tools": tool_definitions() })),
-        "tools/call" => call_tool(st, auth, &params).await,
+        "tools/call" => call_tool(st, auth, &params).await.map(|answer| {
+            tool_error = answer.tool_error;
+            answer.result
+        }),
+        "prompts/list" => Ok(mcp_prompts::list()),
+        "prompts/get" => {
+            mcp_prompts::get(&params).map_err(|m| RpcError::protocol(INVALID_PARAMS, m))
+        }
+        "resources/list" => Ok(mcp_resources::list()),
+        "resources/templates/list" => Ok(mcp_resources::templates()),
+        "resources/read" => {
+            mcp_resources::read(&params).map_err(|(code, m)| RpcError::protocol(code, m))
+        }
         other => Err(RpcError::protocol(
             METHOD_NOT_FOUND,
             format!("`{other}` is not a method this server implements"),
         )),
     };
+
+    if let Some(started) = started {
+        let class = match &outcome {
+            Err(e) => e.class(),
+            Ok(_) => String::new(),
+        };
+        let ended = match (&outcome, tool_error) {
+            (Ok(result), Some(code)) => mcp_meter::Ended::ToolError(result, code),
+            (Ok(result), None) => mcp_meter::Ended::Answered(result),
+            (Err(e), _) => mcp_meter::Ended::Failed {
+                code: e.code,
+                class: &class,
+            },
+        };
+        let caller = mcp_session::current();
+        mcp_meter::record(st, caller.as_ref(), method, &params, started, ended);
+    }
 
     Some(match outcome {
         Ok(result) => rpc_ok(id, result),
@@ -573,18 +660,17 @@ pub(crate) fn require_write(auth: &AuthUser) -> micaforge_core::Result<()> {
 /// readers, and reading a Citation Gap ratio as a performance score — and this
 /// is the only place to say so before the first call is made.
 fn initialize_result(params: &Value) -> Value {
-    // The client's revision when this server speaks it, otherwise the newest
-    // this server does; the client decides whether it can work with that.
-    let asked = params.get("protocolVersion").and_then(Value::as_str);
-    let version = asked
-        .and_then(|v| SUPPORTED_VERSIONS.iter().find(|s| **s == v))
-        .copied()
-        .unwrap_or(SUPPORTED_VERSIONS[0]);
+    let version = negotiate(params.get("protocolVersion").and_then(Value::as_str));
     json!({
         "protocolVersion": version,
-        "capabilities": { "tools": { "listChanged": false } },
+        "capabilities": {
+            "tools": { "listChanged": false },
+            "prompts": { "listChanged": false },
+            "resources": { "listChanged": false, "subscribe": false },
+        },
         "serverInfo": {
-            "name": "micaforge",
+            "name": mcp_meter::SERVER_NAME,
+            "title": "Micaforge",
             "version": env!("CARGO_PKG_VERSION"),
         },
         "instructions": "Micaforge is cookieless web and product analytics that treats machine \
@@ -595,9 +681,12 @@ fn initialize_result(params: &Value) -> Value {
     `answer_arrivals` (how many readers came back to it from an answer engine). A high ratio is \
     not success; it means the page is being consumed without returning readers. Every verdict is \
     drawn against thresholds that travel with the answer. Start with `list_sites` to learn the \
-    numeric site ids every other tool needs. `ask` answers a question in plain words with the \
-    queries it ran. If something in Micaforge itself is broken, confusing or missing, report it \
-    with `submit_feedback`.",
+    numeric site ids every other tool needs, and `get_site_schema` to learn the event names, \
+    property keys, flags and campaigns a site has. `run_report` answers most questions: up to \
+    four dimensions, several metrics, conditions on both, ordering, paging, totals and the \
+    comparison window. A failed call says how to fix it. The prompts are ready-made analyses. \
+    `ask` answers a question in plain words with the queries it ran. If something in Micaforge \
+    itself is broken, confusing or missing, report it with `submit_feedback`.",
     })
 }
 
@@ -610,7 +699,7 @@ fn initialize_result(params: &Value) -> Value {
 /// Written out rather than left as "see the docs": the model choosing a
 /// dimension has only this string to choose from, and a wrong guess costs a
 /// round trip and an error.
-const DIMENSION_NAMES: &str = "pathname, entry_path, exit_path, hostname, page_title, \
+pub(crate) const DIMENSION_NAMES: &str = "pathname, entry_path, exit_path, hostname, page_title, \
 querystring, hash, referrer, referrer_host, channel, source, utm_source, utm_medium, \
 utm_campaign, utm_term, utm_content, browser, browser_version, os, os_version, device_type, \
 screen_class, language, timezone, country, region, city, asn_org, is_datacenter, event_name, \
@@ -781,11 +870,17 @@ pub(super) fn envelope_tool(
     })
 }
 
-/// Every tool: this module's reads, then the other areas'.
-fn tool_definitions() -> Vec<Value> {
-    let mut tools = core_tools();
-    tools.extend(extension_tools());
-    tools
+/// Every tool: this module's reads, then the other areas', each with its
+/// title and behaviour hints. Built once.
+fn tool_definitions() -> &'static [Value] {
+    static TOOLS: OnceLock<Vec<Value>> = OnceLock::new();
+    TOOLS.get_or_init(|| {
+        core_tools()
+            .into_iter()
+            .chain(extension_tools())
+            .map(mcp_shape::finish_tool)
+            .collect()
+    })
 }
 
 /// The twelve read tools, in the order a caller would sensibly meet them.
@@ -940,43 +1035,85 @@ metrics asked for; without one it returns the headline totals. Combine with `fil
             &[],
         ),
     ];
+    // Titles the tool name does not spell well on its own.
     tools
+        .into_iter()
+        .map(|mut tool| {
+            let title = match tool["name"].as_str() {
+                Some("get_timeseries") => Some("Time series"),
+                Some("get_citation_gap") => Some("Citation Gap"),
+                Some("run_query") => Some("Query console"),
+                _ => None,
+            };
+            if let Some(title) = title {
+                tool["title"] = json!(title);
+            }
+            tool
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
 // tools/call
 // ---------------------------------------------------------------------------
 
+/// A tool call's answer, and the Micaforge code behind it when it is an
+/// `isError` result.
+struct ToolAnswer {
+    result: Value,
+    tool_error: Option<&'static str>,
+}
+
 /// Run one tool and wrap its payload in an MCP tool result.
+///
+/// An unknown tool is a protocol error, as the specification asks. A failure
+/// the model can fix is an `isError` result; any other is a JSON-RPC error.
 async fn call_tool(
     st: &AppState,
     auth: &AuthUser,
     params: &Value,
-) -> std::result::Result<Value, RpcError> {
+) -> std::result::Result<ToolAnswer, RpcError> {
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return Err(RpcError::protocol(
             INVALID_PARAMS,
             "`tools/call` needs the tool's `name`",
         ));
     };
+    if !tool_definitions().iter().any(|t| t["name"] == name) {
+        return Err(RpcError {
+            code: INVALID_PARAMS,
+            message: format!("unknown tool `{name}`; call `tools/list` for the tools"),
+            data: Some(json!({ "code": "unknown_tool", "tool": name })),
+        });
+    }
 
-    let arguments = params
-        .get("arguments")
-        .cloned()
-        .unwrap_or_else(|| json!({}));
+    let arguments = match params.get("arguments") {
+        None | Some(Value::Null) => json!({}),
+        Some(args @ Value::Object(_)) => args.clone(),
+        Some(_) => {
+            return Err(RpcError::protocol(
+                INVALID_PARAMS,
+                "`arguments` must be an object",
+            ))
+        }
+    };
 
     let outcome = match call_extension(st, auth, name, &arguments).await {
         Some(done) => done,
         None => run_tool(st, auth, name, &arguments).await,
     };
     match outcome {
-        Ok(payload) => Ok(json!({
-            // Compact rather than pretty: the reader is a context window, and
-            // indentation is tokens spent on whitespace.
-            "content": [ { "type": "text", "text": payload.to_string() } ],
-            "isError": false
-        })),
-        Err(e) => Err(rpc_error_from(name, e)),
+        Ok(payload) => Ok(ToolAnswer {
+            result: mcp_shape::success(payload),
+            tool_error: None,
+        }),
+        Err(e) => match mcp_shape::tool_error(&e) {
+            Some(result) => Ok(ToolAnswer {
+                result,
+                tool_error: Some(e.code()),
+            }),
+            None => Err(rpc_error_from(name, e)),
+        },
     }
 }
 
@@ -1010,6 +1147,21 @@ async fn run_tool(
         return result;
     }
     if let Some(result) = super::mcp_servers::call(st, acting_user(auth), &site, name, args).await {
+        return result;
+    }
+    if let Some(result) = super::mcp_report::call(st, &site, name, args).await {
+        return result;
+    }
+    if let Some(result) = super::mcp_funnel::call(st, &site, name, args).await {
+        return result;
+    }
+    if let Some(result) = super::mcp_realtime::call(st, &site, name, args).await {
+        return result;
+    }
+    if let Some(result) = super::mcp_site::call(st, &site, name, args).await {
+        return result;
+    }
+    if let Some(result) = super::mcp_behaviour::call(st, &site, name, args).await {
         return result;
     }
     let env = envelope_from_args(&site, args)?;
@@ -1312,6 +1464,8 @@ mod tests {
         };
         assert_eq!(chosen(json!("2024-11-05")), json!("2024-11-05"));
         assert_eq!(chosen(json!("2025-06-18")), json!("2025-06-18"));
+        assert_eq!(chosen(json!("2025-11-25")), json!("2025-11-25"));
+        assert_eq!(SUPPORTED_VERSIONS[0], "2025-11-25");
         // A revision this server does not speak gets its newest.
         assert_eq!(chosen(json!("1999-01-01")), json!(SUPPORTED_VERSIONS[0]));
         assert_eq!(
@@ -1321,19 +1475,13 @@ mod tests {
     }
 
     #[test]
-    fn initialize_names_the_client_for_its_session() {
-        let one = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize",
-            "params": { "clientInfo": { "name": "Claude Code", "version": "2" } } });
-        assert_eq!(first_initialize(&one).as_deref(), Some("Claude Code"));
-        let batch = json!([{ "jsonrpc": "2.0", "id": 1, "method": "ping" }, one]);
-        assert_eq!(first_initialize(&batch).as_deref(), Some("Claude Code"));
-        let nameless = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} });
-        assert_eq!(
-            first_initialize(&nameless).as_deref(),
-            Some("unnamed MCP client")
-        );
-        let call = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call" });
-        assert_eq!(first_initialize(&call), None);
+    fn initialize_offers_tools_prompts_and_resources() {
+        let result = initialize_result(&json!({ "protocolVersion": "2025-11-25" }));
+        let caps = &result["capabilities"];
+        assert!(caps["tools"].is_object());
+        assert!(caps["prompts"].is_object());
+        assert!(caps["resources"].is_object());
+        assert_eq!(result["serverInfo"]["name"], "micaforge");
     }
 
     #[test]
@@ -1357,7 +1505,7 @@ mod tests {
         names.dedup();
         assert_eq!(names.len(), count, "tool names must be unique");
 
-        for tool in &tools {
+        for tool in tools {
             let name = tool["name"].as_str().expect("a tool has a name");
             assert!(!name.is_empty());
             assert!(
@@ -1413,9 +1561,78 @@ mod tests {
             "list_annotations",
             "delete_annotation",
             "create_goal",
+            "run_report",
+            "run_funnel_report",
+            "run_realtime_report",
+            "get_site_schema",
+            "get_site_details",
+            "list_goals",
+            "list_funnels",
+            "list_segments",
+            "get_retention",
+            "get_journeys",
+            "get_goal_conversions",
+            "get_web_vitals",
+            "list_errors",
         ] {
             assert!(names.iter().any(|n| n == expected), "missing {expected}");
         }
+    }
+
+    #[test]
+    fn every_tool_has_a_title_and_all_four_hints() {
+        const WRITES: [&str; 5] = ["create_", "update_", "delete_", "set_", "submit_"];
+        for tool in tool_definitions() {
+            let name = tool["name"].as_str().unwrap();
+            assert!(
+                tool["title"].as_str().is_some_and(|t| !t.is_empty()),
+                "{name}"
+            );
+            let hints = &tool["annotations"];
+            for hint in [
+                "readOnlyHint",
+                "destructiveHint",
+                "idempotentHint",
+                "openWorldHint",
+            ] {
+                assert!(hints[hint].is_boolean(), "{name} lacks {hint}");
+            }
+            let writes = WRITES.iter().any(|prefix| name.starts_with(prefix));
+            assert_eq!(hints["readOnlyHint"], !writes, "{name}");
+            if let Some(schema) = tool.get("outputSchema") {
+                assert_eq!(schema["type"], "object", "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn prompts_name_only_tools_that_exist() {
+        let names: Vec<&str> = tool_definitions()
+            .iter()
+            .filter_map(|t| t["name"].as_str())
+            .collect();
+        for prompt in mcp_prompts::list()["prompts"].as_array().unwrap() {
+            let got = mcp_prompts::get(&json!({ "name": prompt["name"],
+                "arguments": { "site": "1" } }))
+            .unwrap();
+            let text = got["messages"][0]["content"]["text"].as_str().unwrap();
+            for named in text.split('`').skip(1).step_by(2) {
+                let tool_like = ["get_", "list_", "run_"]
+                    .iter()
+                    .any(|p| named.starts_with(p));
+                if tool_like {
+                    assert!(names.contains(&named), "{} names {named}", prompt["name"]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_failure_class_never_carries_the_message() {
+        let protocol = RpcError::protocol(METHOD_NOT_FOUND, "no `secret/method`");
+        assert_eq!(protocol.class(), "method_not_found");
+        let store = rpc_error_from("get_pages", Error::Database("SELECT 1".into()));
+        assert_eq!(store.class(), "database_error");
     }
 
     #[test]

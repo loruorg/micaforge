@@ -148,45 +148,47 @@ struct McpPayload {
 }
 
 /// One call on the wire. Every field is optional so a call missing one is
-/// judged by [`row_of`] rather than refused by the decoder.
+/// judged by [`row_of`] rather than refused by the decoder. The MCP endpoint's
+/// own measurement ([`super::mcp_meter`]) builds one too, so its rows pass
+/// the same cleaning.
 #[derive(Debug, Default, Deserialize)]
-struct WireCall {
+pub(crate) struct WireCall {
     #[serde(default)]
-    timestamp: String,
+    pub(crate) timestamp: String,
     #[serde(default)]
-    server_name: String,
+    pub(crate) server_name: String,
     #[serde(default)]
-    server_version: String,
+    pub(crate) server_version: String,
     #[serde(default)]
-    method: String,
+    pub(crate) method: String,
     #[serde(default)]
-    name: String,
+    pub(crate) name: String,
     #[serde(default)]
-    client_name: String,
+    pub(crate) client_name: String,
     #[serde(default)]
-    client_version: String,
+    pub(crate) client_version: String,
     #[serde(default)]
-    protocol_version: String,
+    pub(crate) protocol_version: String,
     #[serde(default)]
-    transport: String,
+    pub(crate) transport: String,
     #[serde(default)]
-    session_hash: String,
+    pub(crate) session_hash: String,
     #[serde(default)]
-    duration_ms: Option<f64>,
+    pub(crate) duration_ms: Option<f64>,
     #[serde(default)]
-    status: String,
+    pub(crate) status: String,
     #[serde(default)]
-    error_type: String,
+    pub(crate) error_type: String,
     #[serde(default)]
-    error_code: Option<i64>,
+    pub(crate) error_code: Option<i64>,
     #[serde(default)]
-    arg_bytes: Option<f64>,
+    pub(crate) arg_bytes: Option<f64>,
     #[serde(default)]
-    result_bytes: Option<f64>,
+    pub(crate) result_bytes: Option<f64>,
     #[serde(default)]
-    arguments: Option<Value>,
+    pub(crate) arguments: Option<Value>,
     #[serde(default)]
-    sdk_version: String,
+    pub(crate) sdk_version: String,
 }
 
 /// `POST /api/log/mcp` — one signed batch of MCP calls.
@@ -270,7 +272,7 @@ async fn collect(State(state): State<AppState>, req: Request) -> Response {
 /// The only reasons to refuse are a method the wrapper does not measure and
 /// a status that is not one of the three; everything else is cleaned rather
 /// than refused, because a call with an odd client name is still a call.
-fn row_of(site_id: u16, call: WireCall, now: DateTime<Utc>) -> Option<McpCallRow> {
+pub(crate) fn row_of(site_id: u16, call: WireCall, now: DateTime<Utc>) -> Option<McpCallRow> {
     let method = call.method.trim();
     if !METHODS.contains(&method) {
         return None;

@@ -113,6 +113,21 @@ pub(crate) mod mcp_search;
 pub mod github;
 pub mod mcp_github;
 pub(crate) mod mcp_servers;
+// The MCP protocol around the tools: sessions, measurement, result shapes,
+// prompts and resources; then the report, funnel, realtime, site and
+// behaviour tools.
+pub(crate) mod mcp_behaviour;
+pub(crate) mod mcp_funnel;
+pub(crate) mod mcp_meter;
+pub(crate) mod mcp_prompts;
+pub(crate) mod mcp_realtime;
+pub(crate) mod mcp_report;
+pub(crate) mod mcp_resources;
+pub(crate) mod mcp_session;
+pub(crate) mod mcp_shape;
+pub(crate) mod mcp_site;
+// The multi-dimension report; `run_report` is its second door.
+pub mod report;
 
 /// The whole application, still waiting for its state.
 ///
@@ -173,6 +188,8 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(github::router())
         // MCP server analytics: the reads. The intake is in `collection`.
         .merge(model_context::router())
+        // The multi-dimension report.
+        .merge(report::router())
         .layer(axum::middleware::from_fn(crate::extract::key_scope))
         // The caller's address and user agent, for the audit log.
         .layer(axum::middleware::from_fn(crate::audit::capture))
@@ -278,6 +295,7 @@ pub(crate) mod tests {
             stripe: None,
             search_console: None,
             github_app: None,
+            mcp_self_site: None,
         }
     }
 
@@ -295,7 +313,6 @@ pub(crate) mod tests {
 
     /// The groups must cover every module exactly once.
     ///
-            mcp_self_site: None,
     /// Adding a module to `mod` and forgetting to merge it is a silent `404` on
     /// a whole area of the product; merging it into two groups is a panic. This
     /// counts the merges in the source of `router` itself, so it fails the
@@ -310,7 +327,7 @@ pub(crate) mod tests {
             .filter_map(|rest| rest.strip_suffix(';'))
             .filter(|module| !module.starts_with("mcp_"))
             .collect();
-        assert_eq!(declared.len(), 45, "a module was added or removed");
+        assert_eq!(declared.len(), 46, "a module was added or removed");
 
         for module in declared {
             // Preceded by `(` or a space, so `auth` is not counted inside `oauth`.
