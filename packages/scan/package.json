@@ -46,7 +46,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@babel/parser": "^8.1.6"
+    "@babel/parser": "^8.1.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
