@@ -135,6 +135,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 # also mounts infra/caddy/Caddyfile over it, so an operator can edit the proxy
 # without a rebuild.
 FROM ${CADDY_IMAGE} AS web
+# The Caddy image is rebuilt less often than Alpine ships security fixes (zlib
+# and OpenSSL, for instance), so the image takes them when it is built.
+RUN apk upgrade --no-cache
 COPY infra/caddy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=web-build /src/apps/web/dist /srv
 
