@@ -16,9 +16,9 @@ Svelte, and a feature-flag client.
 - **MIT.** The server is AGPL-3.0. The parts you embed are not, so embedding them does
   not reach into your own code.
 
-**Status: pre-release.** There is no tagged release and no hosted service. The payload
-and the option names below are settled in `docs/CONTRACT.md` and are what the server is
-built against, but nothing here has run in production yet.
+**Status: pre-release.** There is no tagged release yet. The hosted service at
+[micaforge.com](https://micaforge.com) runs the main branch. The payload and the option
+names below are settled in `docs/CONTRACT.md` and are what the server is built against.
 
 ---
 
