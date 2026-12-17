@@ -307,12 +307,21 @@ async fn checkout_ref(
             .get(header::USER_AGENT)
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default();
-        let visitor = micaforge_enrich::visitor_id(&salt, site_id, &ip.to_string(), user_agent);
-        let session = st
-            .kv
-            .session_for(site_id, &visitor)
-            .await?
-            .unwrap_or_default();
+        let digest = micaforge_enrich::visitor_id(
+            &salt,
+            site_id,
+            &micaforge_enrich::identity::digest_address(ip),
+            user_agent,
+        );
+        let open = st.kv.session_for(site_id, &digest).await?.and_then(|raw| {
+            micaforge_enrich::identity::OpenVisit::parse(&raw, Utc::now().timestamp())
+        });
+        // After a mid-visit address change the visit keeps its first digest.
+        let visitor = open
+            .as_ref()
+            .and_then(|o| o.visitor.clone())
+            .unwrap_or(digest);
+        let session = open.map(|o| o.session).unwrap_or_default();
         mint_ref(
             &st.cfg.derive_key(REF_PURPOSE),
             &CheckoutRef {

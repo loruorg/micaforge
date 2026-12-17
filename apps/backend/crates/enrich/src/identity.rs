@@ -19,6 +19,8 @@
 //! there to be exactly one implementation. This module re-exports it and adds
 //! the session identity around it.
 
+use std::net::IpAddr;
+
 use uuid::Uuid;
 
 /// Inactivity gap that ends a session, in seconds.
@@ -47,6 +49,72 @@ const ALPHABET: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 /// of a visitor id in the system shares one implementation.
 pub fn visitor_id(salt: &[u8], site_id: u16, ip: &str, ua: &str) -> String {
     micaforge_core::crypto::visitor_hash(salt, site_id, ip, ua)
+}
+
+/// The address text the visitor digest reads: the /64 prefix for IPv6, the
+/// whole address for IPv4.
+///
+/// Privacy extensions give a device a new IPv6 interface id several times a
+/// day, inside the same /64. A household or a phone keeps the prefix, so the
+/// visit does not split when the low bits change.
+pub fn digest_address(ip: IpAddr) -> String {
+    match ip {
+        IpAddr::V4(v4) => v4.to_string(),
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => v4.to_string(),
+            None => {
+                let s = v6.segments();
+                format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+            }
+        },
+    }
+}
+
+/// A visitor's open session, as kept in Valkey under the visitor digest:
+/// `session.last_seen[.visitor]`.
+///
+/// `last_seen` (unix seconds) decides whether the session is still open, so
+/// the key can outlive the window and a late report from an open tab can still
+/// find its session. `visitor` is set when this digest joined a visit that
+/// began under another one (the address changed mid-visit); rows then carry
+/// that first digest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenVisit {
+    /// The session id.
+    pub session: String,
+    /// Last activity, unix seconds.
+    pub last_seen: i64,
+    /// The digest the visit started under, when it was not this one.
+    pub visitor: Option<String>,
+}
+
+impl OpenVisit {
+    /// Parse a stored value. A bare id, from before this format, is live at
+    /// `now`.
+    pub fn parse(raw: &str, now: i64) -> Option<OpenVisit> {
+        let mut parts = raw.splitn(3, '.');
+        let session = parts.next().filter(|s| !s.is_empty())?.to_string();
+        let last_seen = parts.next().and_then(|t| t.parse().ok()).unwrap_or(now);
+        let visitor = parts.next().filter(|v| !v.is_empty()).map(str::to_string);
+        Some(OpenVisit {
+            session,
+            last_seen,
+            visitor,
+        })
+    }
+
+    /// The stored form.
+    pub fn encode(&self) -> String {
+        match &self.visitor {
+            Some(v) => format!("{}.{}.{v}", self.session, self.last_seen),
+            None => format!("{}.{}", self.session, self.last_seen),
+        }
+    }
+
+    /// True while the last activity is inside [`SESSION_WINDOW_SECS`].
+    pub fn is_live(&self, now: i64) -> bool {
+        now - self.last_seen < i64::from(SESSION_WINDOW_SECS)
+    }
 }
 
 /// A fresh session id: 26 lowercase Crockford base32 characters.
@@ -124,5 +192,38 @@ mod tests {
         assert_ne!(a, tomorrow, "the salt rotation must break the link");
         assert_ne!(a, other_site, "one person is two visitors across two sites");
         assert_eq!(a.len(), 16);
+    }
+
+    #[test]
+    fn ipv6_digests_read_the_prefix() {
+        let a: IpAddr = "2001:db8:1:2:aaaa:bbbb:cccc:dddd".parse().unwrap();
+        let b: IpAddr = "2001:db8:1:2:1111:2222:3333:4444".parse().unwrap();
+        let other: IpAddr = "2001:db8:1:3::1".parse().unwrap();
+        assert_eq!(digest_address(a), digest_address(b));
+        assert_ne!(digest_address(a), digest_address(other));
+        let v4: IpAddr = "203.0.113.7".parse().unwrap();
+        assert_eq!(digest_address(v4), "203.0.113.7");
+        let mapped: IpAddr = "::ffff:203.0.113.7".parse().unwrap();
+        assert_eq!(digest_address(mapped), "203.0.113.7");
+    }
+
+    #[test]
+    fn open_visits_round_trip_and_close_after_the_window() {
+        let s = OpenVisit {
+            session: "abc".into(),
+            last_seen: 1_000,
+            visitor: None,
+        };
+        assert_eq!(OpenVisit::parse(&s.encode(), 0), Some(s.clone()));
+        assert!(s.is_live(1_000 + 1_799));
+        assert!(!s.is_live(1_000 + 1_800));
+        let joined = OpenVisit {
+            visitor: Some("v1".into()),
+            ..s
+        };
+        assert_eq!(OpenVisit::parse(&joined.encode(), 0), Some(joined));
+        let old = OpenVisit::parse("abc", 50).unwrap();
+        assert_eq!((old.last_seen, old.visitor), (50, None));
+        assert_eq!(OpenVisit::parse("", 0), None);
     }
 }

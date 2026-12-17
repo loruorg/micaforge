@@ -63,7 +63,9 @@ use url::Url;
 use uuid::Uuid;
 
 use micaforge_agents::verify::normalize_ip;
-use micaforge_agents::{catalog::AgentDef, policy, robots, Classification, HeaderView, LlmsTxt};
+use micaforge_agents::{
+    catalog::AgentDef, policy, robots, BotClass, BotSignals, Classification, HeaderView, LlmsTxt,
+};
 use micaforge_core::{crypto, EventKind};
 use micaforge_enrich::{geo::Location, identity, referrer, ua, url_norm};
 use micaforge_store::ch::{
@@ -77,6 +79,7 @@ use crate::middleware::{LogGate, LIMITER_BUDGET};
 use crate::state::AppState;
 
 mod replay;
+mod visit;
 pub(crate) use replay::forget as forget_replay_switch;
 
 // ---------------------------------------------------------------------------
@@ -111,6 +114,10 @@ const EDGE_SITE_LIMIT_PER_MIN: u32 = 6_000;
 
 /// The rate-limit window.
 const RATE_WINDOW_SECS: u32 = 60;
+
+/// Pageviews one visitor digest may send in a minute before the rest are filed
+/// as a bot (`burst:pageviews`). Far above reading speed.
+const PAGEVIEW_BURST_PER_MIN: u32 = 30;
 
 /// How long a resolved site is held in process before it is read again.
 ///
@@ -241,7 +248,7 @@ async fn track(State(state): State<AppState>, req: Request) -> Response {
         Err(_) => return no_content(),
     };
 
-    match ingest_one(&state, payload, &ctx).await {
+    match ingest_one(&state, payload, &ctx, true).await {
         Verdict::Denied => forbidden(),
         _ => no_content(),
     }
@@ -271,7 +278,7 @@ async fn track_batch(State(state): State<AppState>, req: Request) -> Response {
     let mut accepted = 0usize;
     let mut denied = 0usize;
     for payload in payloads.into_iter().take(MAX_BATCH_ROWS) {
-        match ingest_one(&state, payload, &ctx).await {
+        match ingest_one(&state, payload, &ctx, false).await {
             Verdict::Denied => denied += 1,
             _ => accepted += 1,
         }
@@ -304,7 +311,7 @@ async fn pixel(State(state): State<AppState>, req: Request) -> Response {
     };
 
     if let Some(payload) = payload_from_query(&query) {
-        let _ = ingest_one(&state, payload, &ctx).await;
+        let _ = ingest_one(&state, payload, &ctx, false).await;
     }
     gif()
 }
@@ -324,7 +331,10 @@ enum Verdict {
 }
 
 /// Resolve, authorise, classify, enrich and queue one browser payload.
-async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx) -> Verdict {
+///
+/// `beacon` is true on `POST /api/track`, where the payload came from the
+/// tracker running in a page, so a missing screen or time zone is evidence.
+async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx, beacon: bool) -> Verdict {
     let site_id = match u16::try_from(p.s) {
         Ok(id) if id > 0 => id,
         _ => return Verdict::Denied,
@@ -386,17 +396,46 @@ async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx) -> Verdict {
         return Verdict::Accepted;
     }
 
+    let mut location = locate(state, ctx);
     let headers = HeaderView {
         automation: p.a,
+        datacenter: location.is_datacenter,
+        no_screen: beacon && (p.w.unwrap_or(0) == 0 || p.h.unwrap_or(0) == 0),
+        no_timezone: beacon && p.tz.as_deref().unwrap_or_default().is_empty(),
         ..ctx.header_view()
     };
-    let classification = micaforge_agents::classify(&ctx.user_agent, &headers, Some(&ctx.ip_text));
+    let mut classification =
+        micaforge_agents::classify(&ctx.user_agent, &headers, Some(&ctx.ip_text));
+
+    let kind = p.kind();
+    let visitor = identity::visitor_id(
+        &salt,
+        site_id,
+        &identity::digest_address(ctx.ip),
+        &ctx.user_agent,
+    );
+    // No person reads thirty pages a minute. Keyed on the visitor digest, not
+    // the address, so a carrier NAT full of people is not one fast reader.
+    if classification.is_human()
+        && kind == Some(EventKind::Pageview)
+        && !allow_n(
+            state,
+            &format!("pv:{site_id}:{visitor}"),
+            PAGEVIEW_BURST_PER_MIN,
+        )
+        .await
+    {
+        classification = Classification::SuspectedBot(BotSignals {
+            score: 100,
+            reasons: vec!["burst:pageviews".to_string()],
+            ..BotSignals::default()
+        });
+    }
 
     // A beacon is JavaScript, and no crawler runs JavaScript. Named or not, a
-    // non-human hit on this route is a spoof or a headless run, so it is
-    // recorded as suspected rather than as a genuine agent fetch.
+    // non-human hit on this route is a spoof, a headless run or an AI agent in
+    // a browser, so it is recorded in `bot_events`, never as an agent fetch.
     if !classification.is_human() {
-        let location = locate(state, ctx);
         let realtime_member = ip_hash.clone();
         let mut row = BotEventRow {
             site_id,
@@ -411,34 +450,72 @@ async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx) -> Verdict {
             ..BotEventRow::default()
         };
         apply_location(&location, &mut row.asn, &mut row.asn_org, &mut row.country);
+        let mut is_agent = false;
         match &classification {
             Classification::Agent(def) => {
                 row.agent_id = def.slug.to_string();
                 row.reasons = format!("js_beacon_agent_ua:{}", def.slug);
                 row.score = 100;
+                row.class = BotClass::Spoof.as_str().to_string();
             }
             Classification::SuspectedBot(signals) => {
                 row.reasons = clamp(&signals.reasons_joined(), MAX_TEXT);
                 row.score = signals.score;
+                row.class = signals.class.as_str().to_string();
+                row.agent_id = signals.agent.unwrap_or_default().to_string();
+                is_agent = signals.class == BotClass::AiAgent;
             }
             Classification::Human => {}
         }
         state.writer.push_bot(row);
-        let _ = state
-            .kv
-            .bump_realtime(site_id, &realtime_member, true)
-            .await;
+        // Realtime counts people and AI agents. A suspected bot is neither.
+        if is_agent {
+            let _ = state
+                .kv
+                .bump_realtime(site_id, &realtime_member, true)
+                .await;
+        }
         return Verdict::Accepted;
     }
 
-    let Some(kind) = p.kind() else {
+    let Some(kind) = kind else {
         // An unknown `t` is dropped rather than counted as a pageview. A typo in
         // an integration must not silently inflate the headline number.
         return Verdict::Accepted;
     };
 
-    let visitor = identity::visitor_id(&salt, site_id, &ctx.ip_text, &ctx.user_agent);
-    let (session, entry_path) = session_for(state, site_id, &visitor, &pathname).await;
+    let link = (kind == EventKind::Pageview).then(|| {
+        let from_path = if p.k == 1 {
+            None
+        } else {
+            visit::same_site_from(p.r.as_deref(), &hostname)
+                .map(|path| url_norm::normalise_path(&path, site.trailing_slash))
+        };
+        let is_nav = p.k == 1 || from_path.is_some();
+        let link = visit::NavLink::new(
+            &salt,
+            site_id,
+            &ctx.user_agent,
+            location.asn,
+            (p.w.unwrap_or(0), p.h.unwrap_or(0)),
+            p.tz.as_deref().unwrap_or_default(),
+            p.l.as_deref().unwrap_or_default(),
+            from_path,
+        );
+        (link, is_nav)
+    });
+    let nav = link.as_ref().filter(|(_, is_nav)| *is_nav).map(|(l, _)| l);
+    let Some(placed) = visit::place(state, site_id, &visitor, kind, &pathname, nav).await else {
+        return Verdict::Accepted;
+    };
+    if let Some((link, _)) = &link {
+        visit::remember_page(state, site_id, link, &placed, &pathname).await;
+    }
+
+    // Where the person is: the device's time zone beats a VPN exit.
+    if let Some(tz) = p.tz.as_deref() {
+        location.place_by_timezone(tz);
+    }
 
     let mut row = build_event_row(
         &site,
@@ -451,18 +528,21 @@ async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx) -> Verdict {
         ctx.sec_ch_ua.as_deref(),
         ctx.sec_ch_ua_platform.as_deref(),
         ctx.sec_ch_ua_mobile.as_deref(),
-        &locate(state, ctx),
+        &location,
     );
-    row.visitor_id = visitor.clone();
-    row.session_id = session;
-    row.entry_path = entry_path;
+    row.visitor_id = placed.visitor.clone();
+    row.session_id = placed.session;
+    row.entry_path = placed.entry_path;
 
     if kind == EventKind::Error {
         mirror_error(state, &row);
     }
 
     state.writer.push_event(row);
-    let _ = state.kv.bump_realtime(site_id, &visitor, false).await;
+    let _ = state
+        .kv
+        .bump_realtime(site_id, &placed.visitor, false)
+        .await;
     Verdict::Accepted
 }
 
@@ -896,6 +976,11 @@ async fn record_agent_hit(
                     .map(|s| clamp(&s.reasons_joined(), MAX_TEXT))
                     .unwrap_or_else(|| "reported_as_agent_hit".to_string()),
                 score: signals.map(|s| s.score).unwrap_or(0),
+                class: signals
+                    .map(|s| s.class)
+                    .unwrap_or_default()
+                    .as_str()
+                    .to_string(),
                 ..BotEventRow::default()
             };
             apply_location(&location, &mut row.asn, &mut row.asn_org, &mut row.country);
@@ -1085,6 +1170,11 @@ async fn ingest_edge_event(
                 .map(|s| clamp(&s.reasons_joined(), MAX_TEXT))
                 .unwrap_or_default(),
             score: signals.map(|s| s.score).unwrap_or(0),
+            class: signals
+                .map(|s| s.class)
+                .unwrap_or_default()
+                .as_str()
+                .to_string(),
             ..BotEventRow::default()
         };
         apply_location(&location, &mut row.asn, &mut row.asn_org, &mut row.country);
@@ -1093,8 +1183,12 @@ async fn ingest_edge_event(
     }
 
     let payload = event.as_payload(site.site_id);
-    let visitor = identity::visitor_id(salt, site.site_id, &ip_text, &user_agent);
-    let (session, entry_path) = session_for(state, site.site_id, &visitor, &pathname).await;
+    let digest_address = ip.map(identity::digest_address).unwrap_or_default();
+    let visitor = identity::visitor_id(salt, site.site_id, &digest_address, &user_agent);
+    let Some(placed) = visit::place(state, site.site_id, &visitor, kind, &pathname, None).await
+    else {
+        return true;
+    };
 
     let mut row = build_event_row(
         site,
@@ -1109,9 +1203,9 @@ async fn ingest_edge_event(
         None,
         &location,
     );
-    row.visitor_id = visitor.clone();
-    row.session_id = session;
-    row.entry_path = entry_path;
+    row.visitor_id = placed.visitor.clone();
+    row.session_id = placed.session;
+    row.entry_path = placed.entry_path;
     // The one intake whose clock is believed: the batch is signed with the
     // site's key, so the time it reports is the site's own claim.
     row.timestamp = event.timestamp_utc();
@@ -1120,7 +1214,10 @@ async fn ingest_edge_event(
         mirror_error(state, &row);
     }
     state.writer.push_event(row);
-    let _ = state.kv.bump_realtime(site.site_id, &visitor, false).await;
+    let _ = state
+        .kv
+        .bump_realtime(site.site_id, &placed.visitor, false)
+        .await;
     true
 }
 
@@ -1391,7 +1488,7 @@ impl RequestCtx {
             sec_ch_ua: self.sec_ch_ua.as_deref(),
             from: self.from.as_deref(),
             signature_agent: self.signature_agent.as_deref(),
-            automation: 0,
+            ..HeaderView::empty()
         }
     }
 }
@@ -1958,57 +2055,6 @@ fn ip_digest(salt: &[u8], site_id: u16, ip_text: &str) -> String {
     crypto::visitor_hash(salt, site_id, ip_text, "")
 }
 
-/// Continue this visitor's session, or open a new one.
-///
-/// Returns the session id and the path the session started on. The entry path is
-/// carried on every row (`docs/CONTRACT.md` §1.1) so the session rollup never
-/// has to join a table to itself, and it is remembered in Redis beside the
-/// session because that is the only place the first hit of a session still
-/// exists by the time the second one arrives.
-async fn session_for(
-    state: &AppState,
-    site_id: u16,
-    visitor: &str,
-    pathname: &str,
-) -> (String, String) {
-    let entry_key = format!("mf:entry:{site_id}:{visitor}");
-
-    match state.kv.session_for(site_id, visitor).await {
-        Ok(Some(session)) => {
-            let entry = state
-                .kv
-                .get_json::<String>(&entry_key)
-                .await
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| pathname.to_string());
-            // Push the inactivity window forward; a session ends when the
-            // visitor stops, not after a fixed length.
-            let _ = state
-                .kv
-                .set_session(site_id, visitor, &session, identity::SESSION_WINDOW_SECS)
-                .await;
-            (session, entry)
-        }
-        _ => {
-            let session = identity::new_session_id();
-            let _ = state
-                .kv
-                .set_session(site_id, visitor, &session, identity::SESSION_WINDOW_SECS)
-                .await;
-            let _ = state
-                .kv
-                .set_json(
-                    &entry_key,
-                    &pathname.to_string(),
-                    Some(identity::SESSION_WINDOW_SECS),
-                )
-                .await;
-            (session, pathname.to_string())
-        }
-    }
-}
-
 /// The answer-engine lookup `micaforge-enrich` takes as a callback.
 ///
 /// The split exists so the enrichment crate never depends on the agent catalog.
@@ -2088,6 +2134,10 @@ struct Payload {
     /// Browser automation the tracker saw, as the §4 bitmask. 0 when absent.
     #[serde(default, deserialize_with = "flexible_u32")]
     a: u32,
+    /// `1` when the tracker sent this pageview for a navigation inside the
+    /// page (history API), not a page load.
+    #[serde(default, deserialize_with = "flexible_u32")]
+    k: u32,
 
     /// Page title. Not sent by the browser tracker, which has no room for it;
     /// filled in by the server SDKs, which do.

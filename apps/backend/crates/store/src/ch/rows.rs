@@ -434,6 +434,9 @@ pub struct BotEventRow {
     pub reasons: String,
     /// Confidence that this was not a person, 0-100.
     pub score: u8,
+    /// What kind of client: `crawler`, `monitor`, `preview`, `tool`,
+    /// `automation`, `spoof`, `ai_agent` or `suspect`.
+    pub class: String,
 }
 
 impl Default for BotEventRow {
@@ -460,6 +463,7 @@ impl Default for BotEventRow {
             conditional: 0,
             reasons: String::new(),
             score: 0,
+            class: "suspect".to_string(),
         }
     }
 }
@@ -628,7 +632,8 @@ mod tests {
         assert_eq!(EventRow::COLUMN_NAMES.len(), 61);
         assert_eq!(EventRow::COLUMN_NAMES[60], "sample_rate");
         assert_eq!(AgentEventRow::COLUMN_NAMES.len(), 22);
-        assert_eq!(BotEventRow::COLUMN_NAMES.len(), 21);
+        assert_eq!(BotEventRow::COLUMN_NAMES.len(), 22);
+        assert_eq!(BotEventRow::COLUMN_NAMES[21], "class");
         // `type` is a Rust keyword, so the field is renamed for serde and the
         // column name has to survive that.
         assert!(ReplayRow::COLUMN_NAMES.contains(&"type"));

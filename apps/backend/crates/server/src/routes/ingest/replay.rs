@@ -165,7 +165,15 @@ pub(super) async fn ingest(State(state): State<AppState>, req: Request) -> Respo
     };
     let site = &visit.site;
 
-    let Ok(Some(session)) = state.kv.session_for(site.site_id, &visit.visitor).await else {
+    let Some(session) = state
+        .kv
+        .session_for(site.site_id, &visit.visitor)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|raw| identity::OpenVisit::parse(&raw, Utc::now().timestamp()))
+        .map(|open| open.session)
+    else {
         return no_content();
     };
 
@@ -292,7 +300,12 @@ async fn admit(
         return Gate::Refuse;
     }
 
-    let visitor = identity::visitor_id(&salt, site_id, &ctx.ip_text, &ctx.user_agent);
+    let visitor = identity::visitor_id(
+        &salt,
+        site_id,
+        &identity::digest_address(ctx.ip),
+        &ctx.user_agent,
+    );
     if !in_sample(&visitor, switch.rate()) {
         return Gate::Refuse;
     }

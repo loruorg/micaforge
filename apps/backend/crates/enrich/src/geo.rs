@@ -67,6 +67,30 @@ pub struct Location {
     pub is_datacenter: bool,
 }
 
+impl Location {
+    /// Correct the country with the browser's time zone.
+    ///
+    /// A person behind a VPN, a proxy or a relay gets the exit's country from
+    /// the address. The time zone their own device reports is the better
+    /// answer to where they are. When the zone belongs to one country and that
+    /// country differs, it wins, and the region, city and coordinates (all
+    /// about the exit) are cleared. A zone no single country owns (`UTC`)
+    /// changes nothing.
+    pub fn place_by_timezone(&mut self, zone: &str) {
+        let Some(country) = crate::tz_country::country_for_zone(zone) else {
+            return;
+        };
+        if self.country == country {
+            return;
+        }
+        self.country = country.to_string();
+        self.region.clear();
+        self.city.clear();
+        self.lat = 0.0;
+        self.lon = 0.0;
+    }
+}
+
 /// Organisation-name fragments that mean "rented compute", lowercase.
 ///
 /// Matched as substrings of the ASN organisation, which is why the entries are
@@ -362,5 +386,44 @@ mod tests {
             "MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA"
         ));
         assert!(!is_datacenter_org("Vodafone Portugal"));
+    }
+
+    #[test]
+    fn the_time_zone_corrects_a_vpn_exit_country() {
+        let mut loc = Location {
+            country: "US".into(),
+            region: "US-CA".into(),
+            city: "Los Angeles".into(),
+            lat: 34.0,
+            lon: -118.2,
+            asn: 1,
+            ..Location::default()
+        };
+        loc.place_by_timezone("Asia/Shanghai");
+        assert_eq!(loc.country, "CN");
+        assert!(loc.region.is_empty() && loc.city.is_empty());
+        assert_eq!((loc.lat, loc.lon, loc.asn), (0.0, 0.0, 1));
+
+        let mut same = Location {
+            country: "CN".into(),
+            city: "Beijing".into(),
+            ..Location::default()
+        };
+        same.place_by_timezone("Asia/Shanghai");
+        assert_eq!(same.city, "Beijing", "a matching zone keeps the city");
+
+        let mut utc = Location {
+            country: "DE".into(),
+            ..Location::default()
+        };
+        utc.place_by_timezone("UTC");
+        assert_eq!(utc.country, "DE");
+
+        let mut none = Location::default();
+        none.place_by_timezone("Europe/Lisbon");
+        assert_eq!(
+            none.country, "PT",
+            "no database: the zone is the only answer"
+        );
     }
 }

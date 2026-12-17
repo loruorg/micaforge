@@ -225,6 +225,7 @@ const BOT_EVENTS: TableDef = TableDef {
         ("conditional", "UInt8 DEFAULT 0"),
         ("reasons", "String DEFAULT ''"),
         ("score", "UInt8 DEFAULT 0"),
+        ("class", "LowCardinality(String) DEFAULT 'suspect'"),
     ],
     engine: "MergeTree",
     partition_by: Some("toYYYYMM(timestamp)"),
