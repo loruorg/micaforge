@@ -36,7 +36,9 @@ attribute too.
 
 ## Who is recorded
 
-- **People only.** A visit the bot check does not call human is never recorded.
+- **People only.** A visit the bot check does not call human is never recorded. This is the
+  same check that files hits: once one hit of the visit is filed as a bot, the rest of the
+  visit is not recorded for 30 minutes.
 - **A share of visitors.** **Visitors recorded** is a percent, 100 by default. The server
   draws it from the visitor hash, so it holds for every page a visitor opens that day and is
   drawn again the next day. Nothing is stored to make it.
