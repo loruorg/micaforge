@@ -27,7 +27,7 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(page["t"], "pageview")
         XCTAssertEqual(page["u"], "https://example.com/ios/order-history")
         XCTAssertEqual(page["title"], "Order history")
-        XCTAssertEqual(page["v"], "0.1.0")
+        XCTAssertEqual(page["v"], .string(Engine.version))
         XCTAssertEqual(page["l"], "en-GB")
         XCTAssertEqual(page["tz"], "Europe/Lisbon")
         XCTAssertEqual(page["w"], 1512)

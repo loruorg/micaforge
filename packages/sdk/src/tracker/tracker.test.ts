@@ -17,6 +17,7 @@ import {
   isExcluded,
   isOutboundUrl,
   maskUrl,
+  VERSION,
 } from "../core.js";
 import { readScriptConfig } from "./index.js";
 import type { TrackerConfig } from "../types.js";
@@ -182,7 +183,7 @@ describe("payload construction", () => {
       s: 1,
       t: "pageview",
       u: "https://example.com/docs/x?a=1",
-      v: "0.1.0",
+      v: VERSION,
       r: "https://chatgpt.com/",
       w: 1512,
       h: 982,

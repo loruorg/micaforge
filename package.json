@@ -1,5 +1,6 @@
 {
   "name": "micaforge",
+  "version": "1.0.0",
   "description": "Micaforge — open-source, cookieless analytics that treats machine readers as a first-class audience",
   "license": "AGPL-3.0-only",
   "private": true,

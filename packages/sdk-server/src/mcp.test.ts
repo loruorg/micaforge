@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { hashSessionId, MCP_PATH, Micaforge, SIGNATURE_HEADER, toWireMcpCall } from "./index.js";
+import { hashSessionId, MCP_PATH, Micaforge, SIGNATURE_HEADER, toWireMcpCall, VERSION } from "./index.js";
 import { instrumentMcpServer, redact, transportName } from "./mcp.js";
 import type { McpPayload, WireMcpCall } from "./types.js";
 
@@ -130,7 +130,7 @@ describe("instrumentMcpServer()", () => {
       server_version: "1.2.0",
       arg_bytes: JSON.stringify({ query: "rust" }).length,
       result_bytes: JSON.stringify({ content: [{ type: "text", text: "found 3 pages" }] }).length,
-      sdk_version: "sdk-server/0.1.0",
+      sdk_version: `sdk-server/${VERSION}`,
     });
     expect(row?.session_hash).toMatch(/^[0-9a-f]{32}$/);
     expect(row).not.toHaveProperty("arguments");

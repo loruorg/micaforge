@@ -22,9 +22,9 @@ import WatchKit
 /// fixed, browser-shaped string that carries the platform in parentheses, the way the
 /// server's parser expects, and never the app's name:
 ///
-/// - iPhone: `Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Micaforge-Swift/0.1.0`
-/// - iPad: `Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) Micaforge-Swift/0.1.0`
-/// - Mac: `Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Micaforge-Swift/0.1.0`
+/// - iPhone: `Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Micaforge-Swift/1.0.0`
+/// - iPad: `Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) Micaforge-Swift/1.0.0`
+/// - Mac: `Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Micaforge-Swift/1.0.0`
 /// - Apple TV, Apple Watch and Vision Pro name themselves (`Apple TV; tvOS 17.5`), which
 ///   the server reads as a television, a wearable and a desktop-class device.
 ///

@@ -14,7 +14,7 @@ import { dirname, resolve } from "node:path";
 import { formatReport, generateTypes, scan, tally, type Format } from "./index.js";
 
 /** The package version, printed by `--version`. */
-export const VERSION = "0.1.0";
+export const VERSION = "1.0.0";
 
 /** What the command can touch. */
 export interface Io {

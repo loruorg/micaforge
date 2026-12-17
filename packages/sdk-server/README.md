@@ -546,7 +546,7 @@ tables they land in.
       "hostname": "docs.example.com",
       "pathname": "/pricing",
       "referrer": "https://www.perplexity.ai/",
-      "sdk_version": "0.1.0",
+      "sdk_version": "1.0.0",
       "user_agent": "Mozilla/5.0 (X11; Linux x86_64) Chrome/128.0",
       "ip": "198.51.100.4"
     }

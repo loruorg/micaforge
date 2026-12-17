@@ -10,6 +10,7 @@ import {
   signBody,
   toWireAgentEvent,
   toWireEvent,
+  VERSION,
 } from "./index.js";
 import type { EdgePayload } from "./types.js";
 
@@ -158,7 +159,7 @@ describe("toWireEvent()", () => {
       props: { plan: "pro" },
       revenue: 19.5,
       currency: "EUR",
-      sdk_version: "0.1.0",
+      sdk_version: VERSION,
       user_agent: CHROME,
       ip: "203.0.113.9",
     });

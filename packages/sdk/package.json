@@ -1,6 +1,6 @@
 {
   "name": "@micaforge/sdk",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Micaforge browser tracker and typed SDK — cookieless analytics that counts machine readers as a first-class audience",
   "license": "MIT",
   "type": "module",

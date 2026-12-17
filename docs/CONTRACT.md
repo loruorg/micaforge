@@ -791,7 +791,7 @@ every text).
 has no page address; the screen's name rides in `title`, the page-title key the batch
 route already reads from SDKs. No other key is added. The request's user agent is a fixed
 browser-shaped string naming the platform (`Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like
-Mac OS X) Micaforge-Swift/0.1.0`), never the app's name.
+Mac OS X) Micaforge-Swift/1.0.0`), never the app's name.
 
 ---
 

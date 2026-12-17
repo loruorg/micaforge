@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { main, type Io } from "../src/cli.js";
+import { main, VERSION, type Io } from "../src/cli.js";
 import type { ScanReport } from "../src/model.js";
 
 const fixtures = fileURLToPath(new URL("./fixtures", import.meta.url));
@@ -129,6 +129,6 @@ describe("micaforge-scan", () => {
     expect(await run(["--types"])).toMatchObject({ code: 2, stderr: expect.stringContaining("--types needs a value") });
     expect(await run(["no-such-dir"])).toMatchObject({ code: 2, stderr: expect.stringContaining("is not a directory") });
     expect((await run(["--help"])).stdout).toContain("micaforge-scan [directory] [options]");
-    expect((await run(["-v"])).stdout).toBe("0.1.0\n");
+    expect((await run(["-v"])).stdout).toBe(`${VERSION}\n`);
   });
 });

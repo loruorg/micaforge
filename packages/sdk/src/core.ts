@@ -29,7 +29,7 @@ import type {
 declare const __MF_VERSION__: string;
 
 /** The `v` field on every payload (`sdk_version`). */
-export const VERSION = typeof __MF_VERSION__ != "undefined" ? __MF_VERSION__ : "0.1.0";
+export const VERSION = typeof __MF_VERSION__ != "undefined" ? __MF_VERSION__ : "1.0.0";
 
 /** The only key this SDK ever writes to storage. */
 export const OPT_OUT_KEY = "mf-opt-out";

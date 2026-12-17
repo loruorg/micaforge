@@ -107,7 +107,7 @@ The server stamps each hit with the time it arrives. An event recorded offline i
 therefore counted when it is delivered, not when it happened.
 
 The request's user agent names the platform (`Mozilla/5.0 (iPhone; CPU iPhone OS 17_5
-like Mac OS X) Micaforge-Swift/0.1.0`) and never your app's name, so the server reads the
+like Mac OS X) Micaforge-Swift/1.0.0`) and never your app's name, so the server reads the
 right OS and device type and no app name is ever mistaken for a crawler.
 
 ## Options

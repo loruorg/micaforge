@@ -208,7 +208,7 @@ setup.
 ```sh
 MICAFORGE_IMAGE=micaforge            # or ghcr.io/loruorg/micaforge
 MICAFORGE_WEB_IMAGE=micaforge-web    # or ghcr.io/loruorg/micaforge-web
-MICAFORGE_VERSION=local              # or a release, such as 0.1.0
+MICAFORGE_VERSION=local              # or a release, such as 1.0.0
 POSTGRES_IMAGE=postgres:17-alpine
 CLICKHOUSE_IMAGE=clickhouse/clickhouse-server:26.8-alpine
 VALKEY_IMAGE=valkey/valkey:9-alpine
@@ -217,7 +217,7 @@ HTTPS_PORT=443
 ```
 
 With bare image names the server and web images are built from your checkout. With a
-registry path they are pulled, at `MICAFORGE_VERSION`. `./install.sh --version 0.1.0` sets
+registry path they are pulled, at `MICAFORGE_VERSION`. `./install.sh --version 1.0.0` sets
 all three for you.
 
 The stores are pinned to a major version (Postgres, Valkey) or an LTS line (ClickHouse), so

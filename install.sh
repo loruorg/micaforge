@@ -82,7 +82,7 @@ Options:
                       emails and share links, and makes Caddy trust the proxy's
                       X-Forwarded-For. Default: http://localhost.
   --version <tag>     Run the published images for this release instead of
-                      building from this checkout, for example --version 0.1.0.
+                      building from this checkout, for example --version 1.0.0.
   -y, --yes           Do not prompt. Requires --email, and either --domain or
                       --no-tls.
   --force             Overwrite an existing .env with fresh secrets. This
@@ -134,7 +134,7 @@ while [ $# -gt 0 ]; do
 		shift
 		;;
 	--version)
-		[ $# -ge 2 ] || die "--version needs a value." "Pass a release tag, for example: --version 0.1.0"
+		[ $# -ge 2 ] || die "--version needs a value." "Pass a release tag, for example: --version 1.0.0"
 		VERSION="$2"
 		shift 2
 		;;

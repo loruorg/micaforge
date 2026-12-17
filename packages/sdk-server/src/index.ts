@@ -63,7 +63,7 @@ export type {
 } from "./flag-eval.js";
 
 /** Written to `sdk_version` on every human row, so a bad release can be found later. */
-export const VERSION = "0.1.0";
+export const VERSION = "1.0.0";
 
 /** The one endpoint this package talks to. CONTRACT.md 3.3. */
 export const EDGE_PATH = "/api/log/edge";

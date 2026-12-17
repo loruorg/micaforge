@@ -24,7 +24,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import process from "node:process";
 
-const VERSION = "0.1.0";
+const VERSION = "1.0.0";
 const EDGE_PATH = "/api/log/edge";
 const SIGNATURE_HEADER = "x-micaforge-signature";
 
