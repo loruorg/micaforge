@@ -105,23 +105,28 @@ RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
 
+# `release` for every image anyone runs. CI's smoke test builds `ci`, the same
+# code without link-time optimisation (see apps/backend/Cargo.toml).
+ARG BUILD_PROFILE=release
+
 COPY --from=planner /app/recipe.json recipe.json
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    cargo chef cook --release --locked --recipe-path recipe.json
+    cargo chef cook --profile "$BUILD_PROFILE" --locked -p micaforge-server --recipe-path recipe.json
 
 COPY apps/backend/ .
 
 # `--locked` because a deployed binary should build from the resolved lockfile
 # and not from whatever the registry offers that day.
 #
-# The binary is copied out inside the same RUN as the build: `target` is a cache
-# mount, so the directory is gone the moment the mount is released. Nothing is
-# appended with `|| true`, which would swallow a failed compile and ship an image
-# with no binary in it.
+# `target` is the cooked layer above, not a cache mount: a mount would hide the
+# cooked dependencies and rebuild all of them. The build output is removed in the
+# same RUN, so this layer holds the binary and not gigabytes of objects. Nothing
+# is appended with `|| true`, which would swallow a failed compile and ship an
+# image with no binary in it.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,target=/app/target,sharing=locked \
-    cargo build --release --locked -p micaforge-server \
- && cp target/release/micaforge-server /usr/local/bin/micaforge-server
+    cargo build --profile "$BUILD_PROFILE" --locked -p micaforge-server \
+ && cp "target/$BUILD_PROFILE/micaforge-server" /usr/local/bin/micaforge-server \
+ && rm -rf target
 
 # ---------------------------------------------------------------------------
 # 2. web: Caddy with the static site inside it

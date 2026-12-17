@@ -14,6 +14,14 @@ strip = true
 lto = "thin"
 codegen-units = 1
 
+# CI's image smoke test. The release build without the whole-program
+# optimisation, which costs minutes and changes no behaviour the test checks.
+# The release workflow tests the real release images before it tags them.
+[profile.ci]
+inherits = "release"
+lto = false
+codegen-units = 16
+
 [workspace.dependencies]
 # HTTP
 axum = { version = "0.8", features = ["macros", "json", "query"] }
