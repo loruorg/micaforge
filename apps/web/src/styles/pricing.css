@@ -53,9 +53,6 @@
 }
 .pr__switch input:focus-visible + label { outline: 2px solid var(--mf-focus); outline-offset: 2px; }
 
-.pr__price--year { display: none; }
-.pr__top:has(#pr-year:checked) .pr__price--month { display: none; }
-.pr__top:has(#pr-year:checked) .pr__price--year { display: flex; }
 
 /* the four plans */
 .pr__plans {
@@ -80,7 +77,7 @@
 }
 .pr .pr__name { font-size: var(--mf-t-lg); font-weight: 600; line-height: 1.25; }
 .pr__fits {
-  min-height: 3em;
+  min-height: 4.5em;
   margin-top: var(--mf-2);
   font-size: var(--mf-t-sm);
   line-height: 1.5;
@@ -101,6 +98,9 @@
   font-feature-settings: "tnum" 1, "lnum" 1;
 }
 .pr__price span { font-size: var(--mf-t-sm); color: var(--mf-ink-3); }
+.pr__price.pr__price--year { display: none; }
+.pr__top:has(#pr-year:checked) .pr__price--month { display: none; }
+.pr__top:has(#pr-year:checked) .pr__price--year { display: flex; }
 .pr__facts {
   display: flex;
   flex-direction: column;
@@ -113,6 +113,8 @@
 }
 .pr__facts strong { font-weight: 600; color: var(--mf-ink-strong); }
 .pr__cta { margin-top: auto; justify-content: center; }
+.pr__plan:not(.pr__plan--hi) .pr__cta { background: var(--mf-ground-2); box-shadow: var(--mf-shadow-xs); }
+.pr__plan:not(.pr__plan--hi) .pr__cta:hover { background: var(--mf-rule); }
 
 .pr__more {
   margin-top: var(--mf-6);
