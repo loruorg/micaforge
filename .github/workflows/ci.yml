@@ -1,8 +1,14 @@
 # Micaforge CI.
 #
-# Five jobs, run in parallel, each one owning a piece of the repository:
-# the Rust workspace, the SDK packages, the web app, the self-hosting stack, and
-# the images plus a smoke test of the whole stack built from them.
+# Jobs run in parallel, each one owning a piece of the repository: lint for the
+# workflows, scripts and Dockerfile, the Rust workspace, the npm packages, the
+# web app, the self-hosting stack, and the images plus a smoke test of the whole
+# stack built from them.
+#
+# On a pull request a job runs only when its files changed, so a docs change
+# does not build a Rust image. A push to main runs everything. "CI result" is
+# the one check branch protection requires: it passes when every job passed or
+# was skipped.
 #
 # The stack job is the one that is easy to leave out and expensive to leave out.
 # A compose file, a Caddyfile and a ClickHouse config are code, and all three
@@ -20,8 +26,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+permissions: {}
 
 env:
   CARGO_TERM_COLOR: always
@@ -30,13 +35,117 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      rust: ${{ steps.paths.outputs.rust }}
+      node: ${{ steps.paths.outputs.node }}
+      stack: ${{ steps.paths.outputs.stack }}
+      image: ${{ steps.paths.outputs.image }}
+    steps:
+      - id: paths
+        name: Sort the changed files into jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # Main is what Dokploy deploys, so a push there tests everything.
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            printf '%s=true\n' rust node stack image >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Both names of a renamed file count.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          printf '%s\n' "$files"
+          # The Swift SDK has its own workflow.
+          files=$(grep -v '^packages/sdk-swift/' <<<"$files" || true)
+          any() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
+          # A change to this file runs every job.
+          self='^\.github/workflows/ci\.yml$'
+          root='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$'
+          {
+            echo "rust=$(any "^apps/backend/|$self")"
+            echo "node=$(any "^(apps/web|packages)/|^turbo\.json$|$root|$self")"
+            echo "stack=$(any "^(infra|scripts)/|^(docker-compose[^/]*\.yml|\.env\.example|Dockerfile|[^/]*\.sh)$|$self")"
+            echo "image=$(any "^(apps|infra)/|^packages/sdk(-server)?/|^(Dockerfile|\.dockerignore|docker-compose\.yml|\.env\.example|scripts/smoke\.sh)$|$root|$self")"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------
+  # Fast checks with no build behind them, run on every change.
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Every manifest and every version constant say the same version, so a
+      # release tag cannot find them disagreeing.
+      - name: Versions agree
+        run: node scripts/version.mjs
+
+      # actionlint runs shellcheck on every `run:` block as well.
+      - name: Workflows
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+
+      # Injection, over-broad permissions, unpinned actions, cache poisoning.
+      - name: Workflow security
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          advanced-security: false
+          annotations: true
+
+      # Pre-installed on the runner images. Asking for the version first means
+      # a missing binary fails loudly instead of skipping the check.
+      - name: Shell scripts
+        run: |
+          shellcheck --version
+          git ls-files -z '*.sh' | xargs -0 shellcheck
+
+      # Not checked: apt version pins (DL3008), which break the build each time
+      # Debian ships a security fix, and a named USER (DL3066), which the
+      # image creates with a fixed uid.
+      - name: Dockerfile
+        run: >
+          docker run --rm -i
+          hadolint/hadolint:v2.15.0@sha256:78cefa24d67e95cac4cdc388652068d0be545bd2926fcbec6f95c1a751d5da32
+          hadolint --ignore DL3008 --ignore DL3066 -
+          < Dockerfile
+
+  # ---------------------------------------------------------------------
   rust:
     name: Rust workspace
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      # Line numbers in a backtrace, without the full debug info that makes
+      # the target directory and the cache several times larger.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    defaults:
+      run:
+        working-directory: apps/backend
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install the toolchain
         run: |
@@ -45,62 +154,55 @@ jobs:
           rustup default stable
           rustc --version
 
-      # Three caches in one entry: the downloaded crates, the git checkouts of
-      # any git dependency, and the build output. Keyed on the manifests, so a
-      # dependency change invalidates it and a source change does not.
-      - name: Cache cargo
-        uses: actions/cache@v6
+      # Dependencies only, keyed on the toolchain and the lockfile. Main saves
+      # it; a pull request reads it and does not crowd it out of the cache.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            apps/backend/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('apps/backend/Cargo.lock', 'apps/backend/**/Cargo.toml') }}
-          restore-keys: |
-            cargo-${{ runner.os }}-
+          workspaces: apps/backend
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Formatting
-        working-directory: apps/backend
         run: cargo fmt --all --check
 
       - name: Clippy
-        working-directory: apps/backend
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Build
-        working-directory: apps/backend
         run: cargo build --workspace --all-targets
 
       - name: Test
-        working-directory: apps/backend
         run: cargo test --workspace --no-fail-fast
 
-      # Known advisories. The policy, and the reason for every ignore, is in
-      # apps/backend/.cargo/audit.toml.
-      - uses: taiki-e/install-action@v2
+      # Advisories, licences, duplicate and unknown sources. The policy, and the
+      # reason for every exception, is in apps/backend/deny.toml.
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: cargo-audit
+          tool: cargo-deny@0.22.3
 
-      - name: Audit dependencies
-        working-directory: apps/backend
-        run: cargo audit
+      - name: Dependency policy
+        run: cargo deny check
 
   # ---------------------------------------------------------------------
-  sdk:
-    name: SDK packages
+  packages:
+    name: npm packages
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # pnpm before setup-node: setup-node's pnpm cache needs the binary to
       # exist so it can ask it where its store is. The version comes from the
       # packageManager field in package.json.
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -109,59 +211,58 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # The build script bundles, emits the types, and then measures. It is the
-      # step that would catch a tracker that grew past its budget.
+      # Every package under packages/, in dependency order. The SDK's build
+      # bundles, emits the types and then fails over its 3 KB budget.
       - name: Build
-        run: pnpm --filter @micaforge/sdk build
+        run: pnpm --filter './packages/*' build
 
-      # Run again on its own so the number is a line in the log with its own
-      # name, rather than buried in the build output.
+      # Again on its own, so the number is a line in the log with its own name.
       - name: Size budget
         run: pnpm --filter @micaforge/sdk size
 
-      # Includes src/tracker/tracker.test.ts, which is the tracker's own suite:
-      # the queue, the transports, SPA navigation, opt-out and DNT.
-      - name: Test
-        run: pnpm --filter @micaforge/sdk test
-
       - name: Typecheck
-        run: pnpm --filter @micaforge/sdk typecheck
+        run: pnpm --filter './packages/*' typecheck
 
-      # The server SDK and the log shipper. The shipper signs what it sends, so
-      # a drift between it and the server's edge intake is a silent data loss.
-      - name: Server SDK build
-        run: pnpm --filter @micaforge/sdk-server build
+      # The tracker's own suite (queue, transports, SPA navigation, opt-out,
+      # DNT), the shipper's signing, the MCP bridge and the add-ons.
+      - name: Test
+        run: pnpm --filter './packages/*' test
 
-      - name: Server SDK test
-        run: pnpm --filter @micaforge/sdk-server test
-
-      - name: Server SDK typecheck
-        run: pnpm --filter @micaforge/sdk-server typecheck
-
-      # The add-ons: the DevTools overlay bundles the SDK, the Nuxt module wraps
-      # both SDKs and the overlay, and the scanner stands alone. pnpm builds a
-      # filtered set in dependency order, so these run after the two above.
-      - name: Add-ons build
-        run: pnpm --filter @micaforge/devtools --filter @micaforge/nuxt --filter @micaforge/scan build
-
-      - name: Add-ons test
-        run: pnpm --filter @micaforge/devtools --filter @micaforge/nuxt --filter @micaforge/scan test
-
-      - name: Add-ons typecheck
-        run: pnpm --filter @micaforge/devtools --filter @micaforge/nuxt --filter @micaforge/scan typecheck
+      # What the release would publish: each tarball, with workspace: ranges
+      # rewritten to real versions. A broken `files` list fails here, not on npm.
+      - name: Pack
+        run: |
+          dest="$RUNNER_TEMP/packs"
+          for dir in packages/*/; do
+            [ -f "$dir/package.json" ] || continue
+            (cd "$dir" && pnpm pack --pack-destination "$dest" >/dev/null)
+          done
+          ls -l "$dest"
+          for tgz in "$dest"/*.tgz; do
+            if tar -xOzf "$tgz" package/package.json | grep -q '"workspace:'; then
+              echo "::error::$(basename "$tgz") still has a workspace: range"
+              exit 1
+            fi
+          done
 
   # ---------------------------------------------------------------------
   web:
     name: Web app
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -184,18 +285,17 @@ jobs:
   # ---------------------------------------------------------------------
   stack:
     name: Self-hosting stack
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
 
     steps:
-      - uses: actions/checkout@v7
-
-      # Pre-installed on the GitHub runner images. Asking for the version first
-      # means a missing binary fails loudly instead of skipping the check.
-      - name: Shell scripts
-        run: |
-          shellcheck --version
-          shellcheck install.sh update.sh backup.sh scripts/smoke.sh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The production file is full of required variables with no defaults,
       # which is the point of it. Shell variables win over --env-file, so these
@@ -242,38 +342,49 @@ jobs:
   # Caddy exactly as an operator's install would be: the tracker must be the
   # real one, a pageview must go in through /api/track and come back out of the
   # stats API. Everything else in CI tests a part; this tests the product.
-  e2e:
+  image:
     name: Images and stack smoke test
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # The `ci` profile is the release build without link-time optimisation,
+      # which saves minutes. The release workflow smoke tests the real images.
+      # Only main writes the layer cache, so pull requests do not evict it.
       - name: Build the server image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: server
+          build-args: BUILD_PROFILE=ci
           tags: micaforge:local
           load: true
           cache-from: type=gha,scope=ci-server
-          cache-to: type=gha,mode=max,scope=ci-server
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=ci-server' || '' }}
 
       - name: Build the web image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: web
           tags: micaforge-web:local
           load: true
           cache-from: type=gha,scope=ci-web
-          cache-to: type=gha,mode=max,scope=ci-web
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=ci-web' || '' }}
 
       # The same steps install.sh takes, minus the prompts: .env from the
-      # inventory, three generated secrets, plain HTTP on port 80.
+      # inventory, three generated secrets, plain HTTP on port 80. HTTPS goes to
+      # a high port: some runners already have something on 443.
       - name: Write .env
         run: |
           cp .env.example .env
@@ -282,6 +393,7 @@ jobs:
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
             echo "CLICKHOUSE_PASSWORD=$(openssl rand -hex 24)"
             echo "ACME_EMAIL=ci@example.com"
+            echo "HTTPS_PORT=8443"
           } >>.env
 
       - name: Start the stack
@@ -297,3 +409,41 @@ jobs:
       - name: Stop
         if: always()
         run: docker compose down -v
+
+  # ---------------------------------------------------------------------
+  # A pull request that adds a dependency with a known high or critical
+  # vulnerability fails here, before the lockfile reaches main.
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  # ---------------------------------------------------------------------
+  # The check branch protection requires. A skipped job is a pass: it had
+  # nothing to test.
+  result:
+    name: CI result
+    if: always()
+    needs: [changes, lint, rust, packages, web, stack, image, dependency-review]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
