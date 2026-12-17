@@ -19,7 +19,7 @@ Proxying only the script gets you a tracker that loads and then reports to a hos
 blocker already has on its list.
 
 The tracker's plugins (web vitals, error capture, frustration signals, form submissions,
-the 404 marker, click tags) are served under the second path, at `/api/track/p/<name>.js`,
+404 pages, click tags, copies) are served under the second path, at `/api/track/p/<name>.js`,
 so the `/api/track*` rule below forwards them too. No third rule is needed.
 
 ## Caddy

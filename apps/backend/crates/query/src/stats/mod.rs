@@ -20,6 +20,7 @@
 mod behaviour;
 mod catalog;
 mod content;
+mod copies;
 mod diagnostics;
 mod frustration;
 mod overview;
@@ -38,6 +39,7 @@ pub use content::{
     breakdown, devices, locations, pages, sources, BreakdownRow, CampaignRow, ChannelRow,
     DeviceRow, Devices, GeoRow, Locations, PageRow, SourceRow, SourcesTree,
 };
+pub use copies::{copies, CopiedBlock, CopiedPage, Copies};
 pub use diagnostics::{
     error_detail, error_facets, error_groups, error_totals, errors, performance, ErrorDetail,
     ErrorFacet, ErrorFacets, ErrorGroup, ErrorNarrow, ErrorSession, ErrorTotals, PerfRating,

@@ -1,0 +1,74 @@
+---
+title: "Copies"
+description: "See which code blocks and sections people copy from your pages. The copied text is never sent."
+group: "tracking"
+order: 17
+updated: 2026-12-18
+---
+
+Turn it on with `data-copy` on the script tag:
+
+```html
+<script defer data-site="1" data-copy src="/mf.js"></script>
+```
+
+The tracker then loads the `copy` plugin. Each copy appears in the **Copied** panel on
+the **Pages** screen: the section it came from, whether it was code or text, the page, how
+many copies and how many visitors.
+
+## What counts as a copy
+
+- **A selection** that someone copies with the keyboard or the menu.
+- **A copy button.** A button that writes through `navigator.clipboard.writeText` (or
+  `write`) fires no browser event, so the plugin wraps those two calls. It reports, then
+  calls the original with the same arguments. A button that copies with
+  `document.execCommand("copy")` fires the normal event.
+
+## What is sent
+
+One `copy` event per copy, named `code` or `text`, with these properties:
+
+| Property | Value |
+|---|---|
+| `section` | The text of the nearest heading above the copied block, up to 80 characters. Empty above the first heading. |
+| `lang` | The code block's language, when its markup names one: a `language-*` or `lang-*` class, or a `data-language` attribute. |
+| `chars` | How many characters were copied. |
+
+The copied text is never sent. A copy from a form field sends only its length; the plugin
+never reads a field's value. For a copy button, the plugin compares the text the button
+copies with the code blocks near it, in the browser, to find the block. A button whose
+copy matches no block nearby counts as text.
+
+A copy is `code` when it comes from a `pre` or `code` element, or from a button that
+copied one.
+
+## Limits
+
+At most 30 copies per page view. A copy passes the same gates as every other hit:
+opt-out, `data-sample`, `data-exclude` and `data-mask`. Copies are free: they do not
+count toward a plan's events.
+
+## From the API
+
+`GET /api/stats/copies` returns the totals, the pages with their pageviews, and the blocks,
+under the standard [query envelope](/docs/api/stats-api):
+
+```json
+{
+  "copies": 42,
+  "code": 35,
+  "visitors": 30,
+  "pages": [{ "pathname": "/docs/install", "copies": 20, "code": 18, "visitors": 15, "pageviews": 400 }],
+  "blocks": [
+    {
+      "pathname": "/docs/install",
+      "section": "Install",
+      "kind": "code",
+      "lang": "bash",
+      "copies": 18,
+      "visitors": 14,
+      "median_chars": 24
+    }
+  ]
+}
+```

@@ -1,4 +1,4 @@
-//! The error, frustration, sampling and profile reports, against a live
+//! The error, frustration, copies, sampling and profile reports, against a live
 //! ClickHouse.
 //!
 //! Their unit tests check the Rust around the SQL. This checks the SQL itself:
@@ -111,6 +111,12 @@ async fn the_new_reports_read_a_live_store() {
     abandon_a.props = r#"{"form":"signup","field":"email"}"#.into();
     let mut abandon_b = event(34, "frustration", "form_abandon", "/signup", "v3", "s3");
     abandon_b.props = r#"{"form":"signup","field":"email"}"#.into();
+    let mut copy_a = event(37, "copy", "code", "/pricing", "v1", "s1");
+    copy_a.props = r#"{"section":"Install","lang":"bash","chars":20}"#.into();
+    let mut copy_b = event(36, "copy", "code", "/pricing", "v3", "s3");
+    copy_b.props = r#"{"section":"Install","lang":"bash","chars":30}"#.into();
+    let mut copy_c = event(35, "copy", "text", "/pricing", "v3", "s3");
+    copy_c.props = r#"{"section":"Plans"}"#.into();
     let mut first_call = event(33, "identify", "", "/account", "v1", "s1");
     first_call.identified_id = "u_1".into();
     first_call.props = r#"{"email":"Ana@Example.com","plan":"free"}"#.into();
@@ -130,6 +136,9 @@ async fn the_new_reports_read_a_live_store() {
         dead,
         abandon_a,
         abandon_b,
+        copy_a,
+        copy_b,
+        copy_c,
         first_call,
         second_call,
         sampled,
@@ -211,6 +220,37 @@ async fn the_new_reports_read_a_live_store() {
     assert_eq!(report.forms[0].form, "signup");
     assert_eq!(report.forms[0].abandons, 2);
     assert_eq!(report.forms[0].last_fields[0].field, "email");
+
+    // Copies.
+    let copies = stats::copies(&ch, &env).await.expect("copies read");
+    assert_eq!((copies.copies, copies.code, copies.visitors), (3, 2, 2));
+    assert_eq!(copies.pages.len(), 1);
+    assert_eq!(
+        (
+            copies.pages[0].copies,
+            copies.pages[0].code,
+            copies.pages[0].pageviews
+        ),
+        (3, 2, 3)
+    );
+    let install = &copies.blocks[0];
+    assert_eq!(
+        (
+            install.section.as_str(),
+            install.kind.as_str(),
+            install.lang.as_str(),
+            install.copies,
+            install.visitors,
+            install.median_chars,
+        ),
+        ("Install", "code", "bash", 2, 2, 25)
+    );
+    let plans = &copies.blocks[1];
+    assert_eq!(
+        (plans.kind.as_str(), plans.median_chars),
+        ("text", 0),
+        "no length is a zero, never a failed read"
+    );
 
     // Sampling.
     let sampling = stats::sampling(&ch, &env).await.expect("sampling reads");

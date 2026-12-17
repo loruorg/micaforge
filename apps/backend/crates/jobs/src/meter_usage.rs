@@ -345,6 +345,7 @@ mod tests {
             EventKind::Form,
             EventKind::Identify,
             EventKind::Frustration,
+            EventKind::Copy,
         ] {
             assert!(!free.is_metered(), "{free:?}");
         }

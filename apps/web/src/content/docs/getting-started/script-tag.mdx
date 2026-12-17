@@ -51,7 +51,7 @@ attribute reads as true, so `data-forms` and `data-forms="true"` mean the same t
 | `data-scroll` | on | Track how far down the page the reader got. |
 | `data-engagement` | on | Track time the page was actually visible. |
 | `data-exclude` | none | Comma-separated path globs that are never reported. |
-| `data-404` | off | Report a `404` when the page carries the marker element. Loads the `track404` plugin. |
+| `data-404` | off | Report a `404` when the server answered the page with status 404, or the page carries the marker element. Loads the `track404` plugin. |
 | `data-debug` | off | Log every payload, and report from localhost too. |
 | `data-sample` | everyone | Keep this percent of visitors, `0` to `100`, drawn per visitor and day. See [Sampling and masking](/docs/tracking/sampling-and-masking). |
 | `data-mask` | none | Comma-separated path globs reported as the glob itself: `/users/*` sends `/users/*`, never the id. |
@@ -62,6 +62,7 @@ attribute reads as true, so `data-forms` and `data-forms="true"` mean the same t
 | `data-tags` | off | Send a custom event for every click on a `data-track` element. See [Click tags](/docs/tracking/click-tags). |
 | `data-replay` | off | Record the session for replay, when the site has replay on. See [Session replay](/docs/tracking/session-replay). |
 | `data-replay-mask-text` | off | With `data-replay`, mask every text on the page. |
+| `data-copy` | off | Report which code blocks and sections people copy, never the text. See [Copies](/docs/tracking/copies). |
 
 ## The core and its plugins
 
@@ -71,7 +72,7 @@ build fails when it does not.
 
 Everything else is a plugin, a second small file the core appends to the page only when
 its attribute asks for it: web vitals (on by default), error capture, frustration signals,
-form submissions, the 404 marker, click tags and the session recorder. A plugin is served from
+form submissions, 404 pages, click tags, the session recorder and copies. A plugin is served from
 `/api/track/p/<name>.js` on the same host the hits go to, so a proxy that already forwards
 `/api/track` forwards the plugins too. A browser that has opted out, or that is outside
 the sample, loads none of them.
@@ -104,7 +105,10 @@ msi, deb, rpm, apk, mp3, mp4, mov, wav, webm`.
 
 ### Reporting your 404 page
 
-Set `data-404` and put the marker on the page your server renders for a miss:
+Set `data-404`. When your server answers a missing page with status 404, that is all:
+the browser tells the tracker the page's status, with no extra request. Chrome, Edge and
+Firefox report it. For Safari, and for a single-page app that draws its own "not found"
+page after a 200, also put the marker on that page:
 
 ```html
 <body data-mf-404>

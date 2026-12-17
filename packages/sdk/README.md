@@ -118,13 +118,14 @@ value: `data-forms` on its own means the same as `data-forms="true"`.
 | `data-tags` | `false` | Send a custom event for every click on an element with `data-track="name"`, with its `data-track-*` attributes as properties. Loads the `tags` plugin. |
 | `data-replay` | `false` | Record the session for replay. Loads the `replay` plugin, which records only when the site has replay turned on in its settings. See [Session replay](#session-replay). |
 | `data-replay-mask-text` | `false` | With `data-replay`, mask every text on the page. |
+| `data-copy` | `false` | Report which code blocks and sections people copy, never the text. Loads the `copy` plugin. |
 
 ### Plugins
 
 The core (`/mf.js`) stays under 3 KB. Every optional capability is a plugin, a second
 small file the core appends to the page only when its attribute asks for it, served from
 `/api/track/p/<name>.js` on the ingest host: `vitals` (on by default), `errors`,
-`frustration`, `forms`, `track404`, `tags` and `replay`. A plugin sends through the core, so it
+`frustration`, `forms`, `track404`, `tags`, `replay` and `copy`. A plugin sends through the core, so it
 passes the same opt-out, sample, exclude and mask rules as a pageview, and a browser that
 would send nothing loads none of them. Each plugin has its own gzip budget in
 `scripts/size.mjs`.
@@ -170,7 +171,11 @@ A tracker with everything on:
 
 ### 404 pages
 
-Set `data-404` and put the marker on your not-found template. Any element will do.
+Set `data-404`. A page your server answers with status 404 is reported with nothing
+more: the browser gives the tracker the page's status (Navigation Timing's
+`responseStatus`). Where the browser does not, or for a single-page app that draws its
+own "not found" after a 200, put the marker on your not-found template. Any element will
+do.
 
 ```html
 <meta data-mf-404 />

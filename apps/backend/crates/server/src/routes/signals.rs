@@ -1,14 +1,15 @@
-//! What the tracker's optional parts report: the frustration signals, and
-//! whether a window was recorded from a sample.
+//! What the tracker's optional parts report: the frustration signals, the
+//! copies, and whether a window was recorded from a sample.
 //!
 //! `GET /api/stats/frustration` reads the rage clicks, dead clicks and abandoned
-//! forms the frustration plugin sends. `GET /api/stats/sampling` says whether
+//! forms the frustration plugin sends. `GET /api/stats/copies` reads what the
+//! copy plugin sends: which pages, sections and code blocks people copy from. `GET /api/stats/sampling` says whether
 //! the pageviews of a window came from a `data-sample` tracker, so a screen can
 //! print "sampled" beside numbers that are a sample rather than leave a reader
 //! to believe they are a census.
 //!
-//! Both are ordinary analytics reads: the envelope, `SiteAccess`, and the
-//! `stats:read` scope an API key needs for any `GET` under `/api/stats`. Neither
+//! All are ordinary analytics reads: the envelope, `SiteAccess`, and the
+//! `stats:read` scope an API key needs for any `GET` under `/api/stats`. None
 //! is open to a share link.
 
 use axum::extract::State;
@@ -25,10 +26,11 @@ use crate::extract::{Envelope, SiteAccess};
 use crate::response::{ok, ok_meta};
 use crate::state::AppState;
 
-/// The two reads.
+/// The reads.
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/stats/frustration", get(frustration))
+        .route("/api/stats/copies", get(copies))
         .route("/api/stats/sampling", get(sampling))
 }
 
@@ -53,6 +55,26 @@ async fn frustration(
     let meta = json!({
         "rows": report.pages.len() + report.elements.len() + report.forms.len(),
     });
+    Ok(ok_meta(json_body(&report)?, meta))
+}
+
+/// `GET /api/stats/copies` — what people copy, by page and by block.
+///
+/// Like frustration, the rows exist only for people: a crawler copies nothing.
+async fn copies(
+    State(st): State<AppState>,
+    access: SiteAccess,
+    Envelope(env): Envelope,
+) -> Result<Json<Value>, ApiError> {
+    same_site(&access, &env)?;
+    if env.audience == Audience::Agent {
+        return Ok(ok_meta(
+            json_body(&stats::Copies::default())?,
+            json!({ "note": "copies are recorded for people only" }),
+        ));
+    }
+    let report = stats::copies(&st.ch, &env).await?;
+    let meta = json!({ "rows": report.pages.len() + report.blocks.len() });
     Ok(ok_meta(json_body(&report)?, meta))
 }
 

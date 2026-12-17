@@ -32,6 +32,7 @@ import type { Audience, Envelope, Filter, Overview } from "../../lib/api";
 import { compact, delta, duration, num, pct } from "../../lib/format";
 import { useAppState } from "../state";
 import { useSite } from "../providers";
+import { CopiesPanel } from "./CopiesPanel";
 import "../../styles/app/audience.css";
 
 /* ══ the area's shared helpers ═════════════════════════════════════════════ */
@@ -570,6 +571,8 @@ export function PagesScreen() {
           </div>
         ) : null}
       </Panel>
+
+      {machines ? null : <CopiesPanel />}
     </div>
   );
 }

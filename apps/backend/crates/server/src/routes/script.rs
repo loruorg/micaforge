@@ -34,8 +34,8 @@
 //!
 //! `GET /api/track/p/<name>.js` serves the bundles the tracker loads on demand
 //! (`packages/sdk/dist/p/*.js`): web vitals by default, and error capture,
-//! frustration signals, form submissions, the 404 marker, click tags and the
-//! session recorder when the site turns them on. They live under the ingest path on purpose. Every proxy
+//! frustration signals, form submissions, the 404 marker, click tags, the
+//! session recorder and copies when the site turns them on. They live under the ingest path on purpose. Every proxy
 //! a customer has written to keep the tracker first-party already forwards
 //! `/api/track*`, so a plugin reaches the page through the same rule the hits
 //! use, and nobody's vitals stop arriving because a new path was not proxied.
@@ -159,6 +159,7 @@ pub const PLUGINS: &[&str] = &[
     "track404",
     "tags",
     "replay",
+    "copy",
 ];
 
 /// `GET /api/track/p/<name>.js`.
@@ -480,7 +481,7 @@ mod tests {
     fn only_the_known_plugins_are_served() {
         assert_eq!(plugin_index("vitals.js"), Some(0));
         assert_eq!(plugin_index("frustration.js"), Some(2));
-        assert_eq!(plugin_index("replay.js"), Some(PLUGINS.len() - 1));
+        assert_eq!(plugin_index("copy.js"), Some(PLUGINS.len() - 1));
         // Anything else is not a file this route will look for, so a request
         // can never steer the loader at a path of its choosing.
         assert_eq!(plugin_index("vitals"), None);

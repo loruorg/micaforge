@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS events (
   session_id          String,
   visitor_id          String,                 -- daily-rotating salted hash
   identified_id       String DEFAULT '',      -- from identify(), opt-in
-  kind                LowCardinality(String) DEFAULT 'pageview', -- pageview|custom|outbound|file_download|form|error|web_vitals|engagement|identify|frustration
+  kind                LowCardinality(String) DEFAULT 'pageview', -- pageview|custom|outbound|file_download|form|error|web_vitals|engagement|identify|frustration|copy
   event_name          String DEFAULT '',
   hostname            String,
   pathname            String,
@@ -107,6 +107,11 @@ what a profile's trait history, its linked visitor hashes and its search read
 `frustration` rows come from the frustration plugin: `event_name` is `rage_click`,
 `dead_click` or `form_abandon`; `props` holds `selector` (and `clicks`), or `form` and
 `field` (the last field's name, never a value).
+`copy` rows come from the copy plugin: `event_name` is `code` (from a `pre` or `code`, or a
+copy button whose text is in one near it) or `text`; `props` holds `section` (the text of
+the nearest heading above, at most 80 characters, empty above the first), `lang` (the code
+block's language from a `language-*`/`lang-*` class or `data-language`, when named) and
+`chars` (the length copied). Never the copied text, and never a field's value.
 
 ### 1.2 `agent_events` — the wedge
 
@@ -376,7 +381,7 @@ POST /api/track/replay          rrweb frames for replay_events (§1.5): { s, u, 
                                 204, 403 for a hostname that is not the site's
 GET  /mf.js                     the tracker, immutable-cached, ETagged
 GET  /mf.min.js                 alias
-GET  /api/track/p/:name.js      a tracker plugin: vitals | errors | frustration | forms | track404 | tags | replay
+GET  /api/track/p/:name.js      a tracker plugin: vitals | errors | frustration | forms | track404 | tags | replay | copy
 ```
 
 Rows from the three unauthenticated hit routes are stamped with the server's receive time; a
@@ -452,6 +457,10 @@ GET /api/stats/errors            grouped by fingerprint, with sparkline, totals 
                                  ?release= narrows, ?fingerprint= returns one group in full
 POST /api/stats/errors/:fp/status { status: open|resolved|ignored }, member
 GET /api/stats/frustration       rage clicks, dead clicks, abandoned forms by page/element/form
+GET /api/stats/copies            { copies, code, visitors, pages: [{ pathname, copies, code,
+                                 visitors, pageviews }], blocks: [{ pathname, section, kind
+                                 (code|text), lang, copies, visitors, median_chars }] }; human
+                                 only (an agent audience reads the empty report)
 GET /api/stats/sampling          whether the window's pageviews came from a data-sample tracker
 GET /api/stats/mcp/{overview,timeseries,tools,clients,calls}
                                  MCP server calls; ?server= ?method= ?client=, calls takes
@@ -754,7 +763,11 @@ is shown (`prerenderingchange`).
 `data-strip-query` are applied in the core, before anything is sent. Every other optional
 capability is a plugin (`/api/track/p/<name>.js`, each with its own gzip budget) that the
 core appends only when its attribute asks: `vitals` (default on), `errors`, `frustration`,
-`forms`, `track404`, `tags`, `replay`. A plugin sends through the core's internal `x(kind, event)`,
+`forms`, `track404`, `tags`, `replay`, `copy`. `track404` (`data-404`) reports a page as an
+`error` named `404` when it carries `data-mf-404` or when Navigation Timing's
+`responseStatus` for the document is 404. `copy` (`data-copy`) sends one `copy` event per
+copy (§1.1), from the `copy` event and from wrapped `navigator.clipboard.writeText` and
+`write` calls, at most 30 per page view. A plugin sends through the core's internal `x(kind, event)`,
 so it passes the same opt-out, sample, exclude and mask gates as a pageview. With `event.f` set,
 the core hands the built payload to `f` instead of sending it: the `replay` plugin learns from
 it that the core would send from this page now, and the page address it would report, and
@@ -1160,8 +1173,8 @@ Amounts are minor units. Every plan has every feature; plans differ only by `eve
 `sites` and `members`.
 
 **Metered events.** `events` rows of kind `pageview` and `custom` in the calendar month (UTC).
-Engagement, Web Vitals, errors, outbound clicks, downloads, forms, identify and frustration
-rows are free. `agent_events` are counted and shown, never metered; `bot_events` are not
+Engagement, Web Vitals, errors, outbound clicks, downloads, forms, identify, frustration
+and copy rows are free. `agent_events` are counted and shown, never metered; `bot_events` are not
 counted. Past the quota nothing is dropped and nothing is charged.
 
 **Standing**, in order: billing off → `unbilled` (instance limits); the owner is an instance

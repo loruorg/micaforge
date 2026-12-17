@@ -120,6 +120,10 @@ pub enum EventKind {
     /// A rage click, a dead click or an abandoned form (`event_name`), from the
     /// tracker's frustration plugin.
     Frustration,
+    /// Text copied from a page, from the tracker's copy plugin: `event_name`
+    /// is `code` or `text`, `props` the `section`, `lang` and `chars`. Never
+    /// the text.
+    Copy,
 }
 
 impl EventKind {
@@ -136,14 +140,15 @@ impl EventKind {
             EventKind::Engagement => "engagement",
             EventKind::Identify => "identify",
             EventKind::Frustration => "frustration",
+            EventKind::Copy => "copy",
         }
     }
 
     /// The kinds a plan's monthly event quota counts: a page view and a custom
     /// event, the things a site chooses to record. What the tracker sends on
     /// its own beside them (engagement pings, Web Vitals, errors, outbound
-    /// clicks, downloads, forms, identify calls, frustration signals) is free,
-    /// so a quota of 100,000 events is about 100,000 page views.
+    /// clicks, downloads, forms, identify calls, frustration signals, copies)
+    /// is free, so a quota of 100,000 events is about 100,000 page views.
     pub const METERED: [EventKind; 2] = [EventKind::Pageview, EventKind::Custom];
 
     /// True for a kind the event quota counts. See [`EventKind::METERED`].
@@ -176,6 +181,7 @@ impl EventKind {
             "engagement" => Ok(EventKind::Engagement),
             "identify" => Ok(EventKind::Identify),
             "frustration" => Ok(EventKind::Frustration),
+            "copy" => Ok(EventKind::Copy),
             other => Err(Error::validation(
                 "kind",
                 format!("unknown event kind `{other}`"),
@@ -1863,7 +1869,7 @@ mod tests {
             EventKind::Engagement
         );
         assert!(EventKind::parse("pageviews").is_err());
-        for kind in [EventKind::Identify, EventKind::Frustration] {
+        for kind in [EventKind::Identify, EventKind::Frustration, EventKind::Copy] {
             assert_eq!(EventKind::parse(kind.as_str()).unwrap(), kind);
         }
 
