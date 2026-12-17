@@ -383,7 +383,11 @@ export function createTracker(config: TrackerConfig): TrackerApi {
 
   const safePageview = guard(pageview);
 
-  const start = () => {
+  const start = (): any => {
+    // A prerendered page (speculation rules, the address bar guessing) may
+    // never be shown. Count it when it is. With no document (a server) this
+    // throws into `guard`, which is the same as returning.
+    if (D.prerendering) return D.addEventListener("prerenderingchange", api.start);
     if (started) return;
     started = true;
     try {
@@ -453,7 +457,8 @@ export function createTracker(config: TrackerConfig): TrackerApi {
     checkoutRef: () =>
       W.fetch(endpoint.replace("track", "revenue/ref?s=") + site)
         .then((r: any) => r.json())
-        .then((b: any) => (b.data || 0).ref, () => {}),
+        .then((b: any) => b.data.ref)
+        .catch(() => {}),
   };
   for (const k in api) api[k] = guard(api[k]);
 

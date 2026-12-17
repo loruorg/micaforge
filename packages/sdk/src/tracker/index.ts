@@ -28,7 +28,7 @@ export function readScriptConfig(el: any, fallbackOrigin: string): TrackerConfig
   const cfg: any = {
     site: site,
     // `el.src` is the resolved absolute URL, so its origin is the ingest origin.
-    host: at("host") || (el.src || "").replace(/^(\w+:\/\/[^/]*).*/, "$1") || fallbackOrigin,
+    host: at("host") || new URL(el.src || fallbackOrigin).origin,
     track404: at("404"),
     exclude: split(at("exclude")),
     mask: split(at("mask")),

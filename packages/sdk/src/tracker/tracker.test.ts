@@ -340,6 +340,26 @@ describe("the first pageview", () => {
   });
 });
 
+describe("prerendering", () => {
+  it("sends nothing while the page is prerendered, then counts it once when shown", () => {
+    const b = stubBrowser();
+    b.document.prerendering = true;
+    start();
+    expect(b.sent).toHaveLength(0);
+
+    b.document.prerendering = false;
+    b.fire("d:prerenderingchange");
+    b.fire("d:prerenderingchange");
+    expect(b.sent).toHaveLength(1);
+    expect(b.sent[0].body.t).toBe("pageview");
+  });
+
+  it("never throws without a document", () => {
+    vi.stubGlobal("window", undefined);
+    expect(() => start()).not.toThrow();
+  });
+});
+
 describe("SPA navigation", () => {
   it("reports one pageview per distinct URL and never repeats one", async () => {
     const b = stubBrowser();
