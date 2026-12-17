@@ -22,8 +22,11 @@ Please do not test against somebody else's install.
 
 ## Supported versions
 
-There are no releases yet. The default branch is the only supported version, and
-a fix lands there.
+The latest release and the default branch are supported. A fix lands on the
+default branch and ships in the next release.
+
+Release images are signed with cosign, and the npm packages carry provenance. The
+release notes say how to verify an image.
 
 ## What is in scope
 
