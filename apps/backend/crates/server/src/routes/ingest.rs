@@ -474,9 +474,7 @@ async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx, beacon: bool
         return Verdict::Accepted;
     };
 
-    // The tracker sends `d`, the time spent on the previous page, only on a
-    // pageview after the first in the same document: a history navigation.
-    let in_page = beacon && p.d.unwrap_or(0) > 0;
+    let in_page = beacon && history_nav(&p);
     let page_key = match url.fragment() {
         Some(f) if !f.is_empty() => format!("{pathname}#{f}"),
         _ => pathname.clone(),
@@ -1962,6 +1960,14 @@ fn salt_from(map: &mut FallbackSalts, site_id: u16, today: NaiveDate) -> Vec<u8>
 ///
 /// An install with no `.mmdb` (the default) would otherwise record no
 /// geography at all, while Cloudflare has already resolved it on every request.
+/// True for a tracker pageview after the first in the same document: a history
+/// navigation. The tracker sends `d` (time on the previous page) and `sc` (its
+/// scroll depth) only then, and either can be absent: `d` with the engagement
+/// clock off or a hidden tab, `sc` with scroll tracking off.
+fn history_nav(p: &Payload) -> bool {
+    p.d.unwrap_or(0) > 0 || p.sc.unwrap_or(0) > 0
+}
+
 /// What a beacon reports about the page, read by two weak signals.
 #[derive(Debug, Clone, Copy)]
 struct PageFacts {
@@ -2967,6 +2973,22 @@ fn glob_match(pattern: &str, path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A navigation with no time on the page still reads as one by its scroll.
+    #[test]
+    fn a_history_nav_is_read_off_time_or_scroll() {
+        let nav = |d, sc| {
+            history_nav(&Payload {
+                d,
+                sc,
+                ..Payload::default()
+            })
+        };
+        assert!(nav(Some(1200), None));
+        assert!(nav(None, Some(40)));
+        assert!(!nav(None, None));
+        assert!(!nav(Some(0), Some(0)));
+    }
 
     /// A replay request carries no page facts, so it reads the visit's mark;
     /// a beacon decides by its own facts.

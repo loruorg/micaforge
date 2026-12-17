@@ -856,12 +856,12 @@ beneath. Light mode is the same record transcribed onto chart paper.
    - A session key, under the digest, holds `session.last_seen[.first_digest]` for 6 h.
      `engagement` and `web_vitals` never open a session: after the 30-minute window they join
      the session their page was in, or are dropped when it is gone.
-   - A same-site navigation (a same-host referrer, or a pageview with `d`, which the
-     tracker sends only after a history navigation) whose digest has no open session joins
+   - A same-site navigation (a same-host referrer, or a pageview with `d` or `sc`, which
+     the tracker sends only after a history navigation) whose digest has no open session joins
      the session the same device had open: a salted digest of user agent, ASN, screen,
      time zone and language, kept 30 min, matched on the previous page's path when the
      referrer gives one. Its rows carry the visit's first digest.
-   A history pageview (`d` set) whose path, plus hash in hash mode, equals the device's last
+   A history pageview (`d` or `sc` set) whose path, plus hash in hash mode, equals the device's last
    page in the same session is stored as `engagement`, not as a second pageview.
    When the payload's `tz` belongs to one country (tz database `zone.tab`) and the address
    resolves to another, `country` is the time zone's and `region`, `city`, `lat`, `lon` are
