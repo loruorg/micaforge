@@ -397,16 +397,6 @@ async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx, beacon: bool
     }
 
     let mut location = locate(state, ctx);
-    let headers = HeaderView {
-        automation: p.a,
-        datacenter: location.is_datacenter,
-        no_screen: beacon && (p.w.unwrap_or(0) == 0 || p.h.unwrap_or(0) == 0),
-        no_timezone: beacon && p.tz.as_deref().unwrap_or_default().is_empty(),
-        ..ctx.header_view()
-    };
-    let mut classification =
-        micaforge_agents::classify(&ctx.user_agent, &headers, Some(&ctx.ip_text));
-
     let kind = p.kind();
     let visitor = identity::visitor_id(
         &salt,
@@ -414,23 +404,23 @@ async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx, beacon: bool
         &identity::digest_address(ctx.ip),
         &ctx.user_agent,
     );
-    // No person reads thirty pages a minute. Keyed on the visitor digest, not
-    // the address, so a carrier NAT full of people is not one fast reader.
-    if classification.is_human()
-        && kind == Some(EventKind::Pageview)
-        && !allow_n(
-            state,
-            &format!("pv:{site_id}:{visitor}"),
-            PAGEVIEW_BURST_PER_MIN,
-        )
-        .await
-    {
-        classification = Classification::SuspectedBot(BotSignals {
-            score: 100,
-            reasons: vec!["burst:pageviews".to_string()],
-            ..BotSignals::default()
-        });
-    }
+    let page = beacon.then(|| PageFacts {
+        no_screen: p.w.unwrap_or(0) == 0 || p.h.unwrap_or(0) == 0,
+        no_timezone: p.tz.as_deref().unwrap_or_default().is_empty(),
+    });
+    let classification = classify_browser(
+        state,
+        ctx,
+        &BrowserHit {
+            site_id,
+            visitor: &visitor,
+            location: &location,
+            automation: p.a,
+            page,
+            pageview: kind == Some(EventKind::Pageview),
+        },
+    )
+    .await;
 
     // A beacon is JavaScript, and no crawler runs JavaScript. Named or not, a
     // non-human hit on this route is a spoof, a headless run or an AI agent in
@@ -1972,6 +1962,110 @@ fn salt_from(map: &mut FallbackSalts, site_id: u16, today: NaiveDate) -> Vec<u8>
 ///
 /// An install with no `.mmdb` (the default) would otherwise record no
 /// geography at all, while Cloudflare has already resolved it on every request.
+/// What a beacon reports about the page, read by two weak signals.
+#[derive(Debug, Clone, Copy)]
+struct PageFacts {
+    no_screen: bool,
+    no_timezone: bool,
+}
+
+/// One browser request, as [`classify_browser`] reads it.
+struct BrowserHit<'a> {
+    site_id: u16,
+    /// The request's visitor digest.
+    visitor: &'a str,
+    location: &'a Location,
+    /// The `a` bitmask, `docs/CONTRACT.md` §4.
+    automation: u32,
+    /// The beacon's page facts; `None` for a request that is not a beacon.
+    page: Option<PageFacts>,
+    /// A pageview, which the burst limit counts.
+    pageview: bool,
+}
+
+/// How long a visitor digest stays marked after a hit was filed as a bot.
+/// The session window: a visit is one decision.
+const BOT_MARK_TTL_SECS: u32 = 30 * 60;
+
+fn bot_mark_key(site_id: u16, visitor: &str) -> String {
+    format!("mf:bot:{site_id}:{visitor}")
+}
+
+/// Is this browser request a person? The one decision `/api/track` files a
+/// hit by and the replay routes record by.
+///
+/// Every signal a request carries is read here: the headers, the automation
+/// bitmask, a hosting network, the beacon's page facts and the pageview burst.
+/// A replay request carries no page facts and is no pageview, so a hit filed
+/// as a bot marks its visitor digest for the session window, and a request
+/// with no page facts from a marked visitor is not a person either. A Valkey
+/// that cannot answer leaves the request's own signals to decide.
+async fn classify_browser(
+    state: &AppState,
+    ctx: &RequestCtx,
+    hit: &BrowserHit<'_>,
+) -> Classification {
+    let headers = HeaderView {
+        automation: hit.automation,
+        datacenter: hit.location.is_datacenter,
+        no_screen: hit.page.is_some_and(|p| p.no_screen),
+        no_timezone: hit.page.is_some_and(|p| p.no_timezone),
+        ..ctx.header_view()
+    };
+    let mut classification =
+        micaforge_agents::classify(&ctx.user_agent, &headers, Some(&ctx.ip_text));
+    let (site_id, visitor) = (hit.site_id, hit.visitor);
+
+    // No person reads thirty pages a minute. Keyed on the visitor digest, not
+    // the address, so a carrier NAT full of people is not one fast reader.
+    if classification.is_human()
+        && hit.pageview
+        && !allow_n(
+            state,
+            &format!("pv:{site_id}:{visitor}"),
+            PAGEVIEW_BURST_PER_MIN,
+        )
+        .await
+    {
+        classification = certain_bot("burst:pageviews");
+    }
+
+    let mark = bot_mark_key(site_id, visitor);
+    if !classification.is_human() {
+        let _ = state
+            .kv
+            .set_json(&mark, &1u8, Some(BOT_MARK_TTL_SECS))
+            .await;
+        return classification;
+    }
+    let marked = hit.page.is_none() && matches!(state.kv.get_json::<u8>(&mark).await, Ok(Some(_)));
+    with_mark(classification, hit.page, marked)
+}
+
+/// A request with no page facts from a visitor whose hit was filed as a bot
+/// is not a person: the page facts and the burst it cannot show decided the
+/// visit already.
+fn with_mark(
+    classification: Classification,
+    page: Option<PageFacts>,
+    marked: bool,
+) -> Classification {
+    if classification.is_human() && page.is_none() && marked {
+        certain_bot("visit:bot")
+    } else {
+        classification
+    }
+}
+
+/// A suspected bot decided by one rule that is certain on its own.
+fn certain_bot(reason: &str) -> Classification {
+    Classification::SuspectedBot(BotSignals {
+        score: 100,
+        reasons: vec![reason.to_string()],
+        ..BotSignals::default()
+    })
+}
+
 fn locate(state: &AppState, ctx: &RequestCtx) -> Location {
     let mut location = state.geo.lookup(ctx.ip);
     if location.country.is_empty() {
@@ -2873,6 +2967,20 @@ fn glob_match(pattern: &str, path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A replay request carries no page facts, so it reads the visit's mark;
+    /// a beacon decides by its own facts.
+    #[test]
+    fn a_marked_visit_is_not_recorded() {
+        let facts = Some(PageFacts {
+            no_screen: false,
+            no_timezone: false,
+        });
+        assert!(!with_mark(Classification::Human, None, true).is_human());
+        assert!(with_mark(Classification::Human, None, false).is_human());
+        assert!(with_mark(Classification::Human, facts, true).is_human());
+        assert_eq!(bot_mark_key(3, "abc"), "mf:bot:3:abc");
+    }
 
     fn site(domain: &str, extra: &[&str]) -> SiteCtx {
         let mut hosts = vec![normalise_host(domain)];

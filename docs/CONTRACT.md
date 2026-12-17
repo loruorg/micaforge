@@ -388,8 +388,9 @@ Replay gates, in order, for both replay routes: the site exists and the hostname
 else `Origin`) is one of its own; the path is not in the site's excluded paths; its
 `site_replay` switch is on (read through a cache of 10 s, and dropped at once on the process
 that saves a change); the address lists; 600 requests per minute per site and address digest,
-apart from the hit limit; `respect_dnt`; the classifier calls the request human (anything else
-is dropped, never filed in `bot_events`); the visitor digest's first 32 bits modulo 100 are
+apart from the hit limit; `respect_dnt`; the request is human by the decision `/api/track` makes (headers, `a`, a
+hosting network), and its visitor digest had no hit filed in `bot_events` in the last 30 minutes
+(anything else is dropped, never filed in `bot_events`); the visitor digest's first 32 bits modulo 100 are
 below `sample_rate`. The POST needs a `u`, and then the visitor's open session. Limits: a body of
 3 MB, 1000 frames a batch, 2 MB a frame, 32 MB a session (counted in Valkey; past it the rest
 of the session is dropped). The POST has the 30-second API time budget, because its first

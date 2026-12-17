@@ -48,15 +48,14 @@ use serde_json::json;
 use serde_json::value::RawValue;
 use url::Url;
 
-use micaforge_agents::HeaderView;
 use micaforge_enrich::{identity, url_norm};
 use micaforge_store::ch::ReplayRow;
 use micaforge_store::models::sites::{self as sites_model, SiteReplay};
 
 use super::{
-    allow, check_origin, daily_salt, flexible_u32, forbidden, glob_match, ingest_guard, ip_digest,
-    no_content, normalise_host, parse_page_url, put, resolve_site, split_request, RequestCtx,
-    SiteCtx, SiteLookup, SITE_LOOKUP_BUDGET,
+    allow, check_origin, classify_browser, daily_salt, flexible_u32, forbidden, glob_match,
+    ingest_guard, ip_digest, locate, no_content, normalise_host, parse_page_url, put, resolve_site,
+    split_request, BrowserHit, RequestCtx, SiteCtx, SiteLookup, SITE_LOOKUP_BUDGET,
 };
 use crate::state::AppState;
 
@@ -292,20 +291,25 @@ async fn admit(
         return Gate::Refuse;
     }
 
-    let headers = HeaderView {
-        automation,
-        ..ctx.header_view()
-    };
-    if !micaforge_agents::classify(&ctx.user_agent, &headers, Some(&ctx.ip_text)).is_human() {
-        return Gate::Refuse;
-    }
-
     let visitor = identity::visitor_id(
         &salt,
         site_id,
         &identity::digest_address(ctx.ip),
         &ctx.user_agent,
     );
+    // The decision `/api/track` files this visit's hits by, so a visit filed
+    // as a bot is never recorded.
+    let hit = BrowserHit {
+        site_id,
+        visitor: &visitor,
+        location: &locate(state, ctx),
+        automation,
+        page: None,
+        pageview: false,
+    };
+    if !classify_browser(state, ctx, &hit).await.is_human() {
+        return Gate::Refuse;
+    }
     if !in_sample(&visitor, switch.rate()) {
         return Gate::Refuse;
     }
