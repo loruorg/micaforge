@@ -50,24 +50,31 @@ import {
 } from "./SiteSettings";
 
 interface HasData {
+  site_id: number;
   has_data: boolean;
-  human_events?: number;
-  agent_events?: number;
-  first_event_at?: number | string | null;
+  has_human_data: boolean;
+  has_agent_data: boolean;
+  /** People on the site in the last five minutes. */
+  live_visitors: number;
+  /** AI crawlers on the site in the last five minutes. */
+  live_agents: number;
 }
 
 interface IngestKey {
   key: string;
-  rotated_at?: string | null;
+  /** Set only right after a rotation. */
+  rotated_at?: string;
 }
 
-/** `GET /api/sites/:site/replay`. A site nobody has set is off. */
+/** The replay switch as `PATCH /api/sites/:site/replay` takes it. */
 interface ReplaySwitch {
   enabled: boolean;
   sample_rate: number;
   mask_text: boolean;
-  updated_at?: string | null;
 }
+
+/** The switch as the server answers. A site nobody has set is off, and `updated_at` is null. */
+type ReplayState = ReplaySwitch & { updated_at: string | null };
 
 const rateIsValid = (n: number) => Number.isInteger(n) && n >= 1 && n <= 100;
 
@@ -91,25 +98,23 @@ function Listener({ live, siteId }: { live: HasData | undefined; siteId: string 
         </h2>
         <p className="mf-set-listen__sub">
           {marked
-            ? live?.first_event_at
-              ? `First hit recorded ${ago(live.first_event_at)}. Data is arriving.`
-              : "Data is arriving."
+            ? "Data is arriving."
             : `Nothing has reached site ${siteId} yet. Install one of the options below. This panel checks every few seconds and updates on its own.`}
         </p>
 
-        {typeof live?.human_events === "number" || typeof live?.agent_events === "number" ? (
-          <div className="mf-set-listen__chans">
-            {typeof live?.human_events === "number" ? (
+        {live && marked ? (
+          <div className="mf-set-listen__chans" aria-label="In the last five minutes">
+            {live.has_human_data ? (
               <span className="mf-set-listen__chan">
                 <span
                   className="mf-drum__swatch"
                   style={{ background: "var(--mf-people)" }}
                   aria-hidden="true"
                 />
-                People <span className="mf-data">{num(live.human_events)}</span>
+                People now <span className="mf-data">{num(live.live_visitors)}</span>
               </span>
             ) : null}
-            {typeof live?.agent_events === "number" ? (
+            {live.has_agent_data ? (
               <span className="mf-set-listen__chan">
                 <span
                   className="mf-drum__swatch"
@@ -117,7 +122,7 @@ function Listener({ live, siteId }: { live: HasData | undefined; siteId: string 
                   style={{ color: "var(--mf-ai)" }}
                   aria-hidden="true"
                 />
-                AI crawlers <span className="mf-data">{num(live.agent_events)}</span>
+                AI crawlers now <span className="mf-data">{num(live.live_agents)}</span>
               </span>
             ) : null}
           </div>
@@ -222,7 +227,7 @@ export function TrackingSetup() {
 
   const replay = useQuery({
     queryKey: ["settings", "replay", id],
-    queryFn: () => api.get<ReplaySwitch>(`/api/sites/${id}/replay`).then((r) => r.data),
+    queryFn: () => api.get<ReplayState>(`/api/sites/${id}/replay`).then((r) => r.data),
     enabled: !!id,
   });
   const replayForm = useSyncedForm<ReplaySwitch>(
@@ -232,7 +237,7 @@ export function TrackingSetup() {
   );
   const saveReplay = useMutation({
     mutationFn: (next: ReplaySwitch) =>
-      api.patch<ReplaySwitch>(`/api/sites/${id}/replay`, next).then((r) => r.data),
+      api.patch<ReplayState>(`/api/sites/${id}/replay`, next).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(["settings", "replay", id], data),
   });
 

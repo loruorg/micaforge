@@ -188,14 +188,56 @@ impl Paging {
     }
 }
 
-/// `GET /api/admin/users` — every account on the install.
+/// `?q=`: part of a name or address.
+#[derive(Debug, Deserialize)]
+struct UserSearch {
+    #[serde(default)]
+    q: Option<String>,
+}
+
+/// A `LIKE` pattern that matches `q` anywhere, with its own wildcards escaped.
+fn contains_pattern(q: &str) -> String {
+    let mut out = String::with_capacity(q.len() + 2);
+    out.push('%');
+    for c in q.chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('%');
+    out
+}
+
+/// `GET /api/admin/users` — every account on the install, or those whose name
+/// or address contains `q`.
 async fn list_users(
     State(st): State<AppState>,
     auth: AuthUser,
     Query(paging): Query<Paging>,
+    Query(search): Query<UserSearch>,
 ) -> ApiResult<Json<Value>> {
     require_admin(&st, &auth).await?;
-    let rows = users::list(&st.pg, Some(paging.limit()), paging.offset()).await?;
+    let q = search.q.as_deref().map(str::trim).unwrap_or("");
+    let rows = if q.is_empty() {
+        users::list(&st.pg, Some(paging.limit()), paging.offset()).await?
+    } else {
+        let ids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM users WHERE email::text ILIKE $1 OR name ILIKE $1 \
+             ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3",
+        )
+        .bind(contains_pattern(q))
+        .bind(paging.limit())
+        .bind(paging.offset())
+        .fetch_all(&st.pg)
+        .await
+        .map_err(Error::from)?;
+        let mut found = Vec::with_capacity(ids.len());
+        for id in ids {
+            found.push(users::get(&st.pg, id).await?);
+        }
+        found
+    };
 
     let mut out = Vec::with_capacity(rows.len());
     for user in rows {
@@ -556,6 +598,12 @@ fn job_json(job: &jobs::Job) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_pattern_escapes_wildcards() {
+        assert_eq!(contains_pattern("ann"), "%ann%");
+        assert_eq!(contains_pattern("a_b%c\\"), "%a\\_b\\%c\\\\%");
+    }
 
     #[test]
     fn paging_never_produces_a_negative_offset() {

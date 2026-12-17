@@ -24,7 +24,7 @@ import {
 } from "../../components/react/ui";
 import { IconReplay } from "../../components/react/icons";
 import { ApiError, api } from "../../lib/api";
-import { ago, bytes, compact, duration, num } from "../../lib/format";
+import { ago, bytes, compact, num } from "../../lib/format";
 import { useAuth } from "../providers";
 import { FeedbackTriage } from "../feedback/FeedbackTriage";
 import {
@@ -38,80 +38,99 @@ import {
 } from "./SettingsLayout";
 import "../../styles/app/settings.css";
 
-interface AdminOverview {
+/* ── what the admin endpoints answer ─────────────────────────────────────── */
+
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+interface StatsWire {
   version: string;
-  edition?: string;
-  self_hosted?: boolean;
-  uptime_s?: number;
-  users: number;
-  organizations: number;
-  sites: number;
-  events_30d?: number;
+  self_hosted: boolean;
+  registration_open: boolean;
+  mail_enabled: boolean;
+  retention_days: number;
+  replay_retention_days: number;
+  counts: { users: number; organizations: number; sites: number; public_sites: number };
+  /** Rows stored per ClickHouse table, from part metadata. */
+  events: { human: number; agent: number; bot: number; replay: number; errors: number; pages_indexed: number };
+  clickhouse: { database: string; bytes_on_disk: number; reachable: boolean };
+  stores: { postgres: boolean; redis: boolean };
+  jobs: { status: string; count: number }[];
 }
 
 interface StorageTable {
   table: string;
   rows: number;
-  bytes: number;
-  parts?: number;
-  oldest?: string | null;
-  newest?: string | null;
+  bytes_on_disk: number;
+  uncompressed_bytes: number;
+  parts: number;
+  /** Uncompressed over on-disk bytes; null when nothing is stored. */
+  compression_ratio: number | null;
 }
 
-interface JobHealth {
-  pending: number;
-  running: number;
-  failed: number;
-  oldest_pending_at: string | null;
-  by_kind: { kind: string; pending: number; failed: number; last_run_at: string | null }[];
+interface ClickhouseWire {
+  database: string;
+  tables: StorageTable[];
+  total_rows: number;
+  total_bytes_on_disk: number;
+  retention_days: number;
+  replay_retention_days: number;
+}
+
+interface Job {
+  id: string;
+  kind: string;
+  payload: JsonValue;
+  run_at: string;
+  attempts: number;
+  status: string;
+  locked_by: string | null;
+  locked_at: string | null;
+}
+
+interface JobsWire {
+  counts: { status: string; count: number }[];
+  backlog: { oldest_due_at: string | null; lag_seconds: number | null };
+  kinds: { kind: string; timeout_seconds: number; failure_is_loud: boolean }[];
+  running: Job[];
+  /** At most 25 of the parked failures. */
+  failed: Job[];
+  max_attempts: number;
 }
 
 interface AdminUser {
   id: string;
   email: string;
   name: string;
+  email_verified: boolean;
+  totp_enabled: boolean;
   created_at: string;
-  organizations?: number;
-  last_seen_at?: string | null;
+  organizations: number;
+  owns: number;
+  instance_admin: boolean;
 }
 
 interface AdminOrg {
   id: string;
   name: string;
   slug: string;
+  owner_id: string;
+  created_at: string;
   members: number;
   sites: number;
-  created_at: string;
 }
 
-interface AdminSite {
+interface AdminSiteWire {
   id: string;
   site_id: number;
+  org_id: string;
   domain: string;
-  org: string;
-  events_30d?: number;
+  name: string;
+  timezone: string;
+  public: boolean;
   created_at: string;
 }
 
-/* ── what the admin endpoints answer ───────────────────────────────────────
-   The server's own shapes, read here and turned into the rows this screen
-   draws, so a field rename on either side breaks in one place. */
-
-interface StatsWire {
-  version: string;
-  self_hosted?: boolean;
-  counts: { users: number; organizations: number; sites: number };
-}
-
-interface ClickhouseWire {
-  tables: { table: string; rows: number; bytes_on_disk: number; parts?: number }[];
-}
-
-interface JobsWire {
-  counts: { status: string; count: number }[];
-  backlog: { oldest_due_at: string | null };
-  failed: { id: string; kind: string }[];
-}
+type AdminSite = AdminSiteWire & { org: string };
 
 function countOf(rows: JobsWire["counts"], status: string): number {
   return rows.find((r) => r.status === status)?.count ?? 0;
@@ -136,15 +155,7 @@ export function AdminScreen() {
   const overview = useQuery({
     queryKey: ["admin", "overview"],
     queryFn: () =>
-      api.get<StatsWire>("/api/admin/stats").then(
-        (r): AdminOverview => ({
-          version: r.data.version,
-          self_hosted: r.data.self_hosted,
-          users: r.data.counts.users,
-          organizations: r.data.counts.organizations,
-          sites: r.data.counts.sites,
-        }),
-      ),
+      api.get<StatsWire>("/api/admin/stats").then((r) => r.data),
     retry: false,
   });
 
@@ -153,25 +164,20 @@ export function AdminScreen() {
   const storage = useQuery({
     queryKey: ["admin", "storage"],
     queryFn: () =>
-      api.get<ClickhouseWire>("/api/admin/clickhouse").then((r): StorageTable[] =>
-        r.data.tables.map((t) => ({ table: t.table, rows: t.rows, bytes: t.bytes_on_disk, parts: t.parts })),
-      ),
+      api.get<ClickhouseWire>("/api/admin/clickhouse").then((r) => r.data.tables),
     enabled: !forbidden,
   });
 
   const jobs = useQuery({
     queryKey: ["admin", "jobs"],
     queryFn: () =>
-      api.get<JobsWire>("/api/admin/jobs").then(
-        (r): JobHealth & { failedIds: string[] } => ({
-          pending: countOf(r.data.counts, "pending"),
-          running: countOf(r.data.counts, "running"),
-          failed: countOf(r.data.counts, "failed"),
-          oldest_pending_at: r.data.backlog.oldest_due_at,
-          by_kind: [],
-          failedIds: r.data.failed.map((f) => f.id),
-        }),
-      ),
+      api.get<JobsWire>("/api/admin/jobs").then((r) => ({
+        pending: countOf(r.data.counts, "pending"),
+        running: countOf(r.data.counts, "running"),
+        failed: countOf(r.data.counts, "failed"),
+        oldest_pending_at: r.data.backlog.oldest_due_at,
+        failedJobs: r.data.failed,
+      })),
     enabled: !forbidden,
     refetchInterval: 15_000,
   });
@@ -180,7 +186,7 @@ export function AdminScreen() {
     queryKey: ["admin", "users", q],
     queryFn: () =>
       api
-        .get<{ users: AdminUser[] }>(`/api/admin/users?limit=50&q=${encodeURIComponent(q)}`)
+        .get<{ users: AdminUser[]; total: number }>(`/api/admin/users?limit=50&q=${encodeURIComponent(q)}`)
         .then((r) => r.data.users),
     enabled: !forbidden,
   });
@@ -188,7 +194,7 @@ export function AdminScreen() {
   const orgs = useQuery({
     queryKey: ["admin", "orgs"],
     queryFn: () =>
-      api.get<{ organizations: AdminOrg[] }>("/api/admin/orgs?limit=50").then((r) => r.data.organizations),
+      api.get<{ organizations: AdminOrg[]; total: number }>("/api/admin/orgs?limit=50").then((r) => r.data.organizations),
     enabled: !forbidden,
   });
 
@@ -196,8 +202,8 @@ export function AdminScreen() {
     queryKey: ["admin", "sites"],
     queryFn: async (): Promise<AdminSite[]> => {
       const [list, orgList] = await Promise.all([
-        api.get<{ sites: (Omit<AdminSite, "org"> & { org_id: string })[] }>("/api/admin/sites?limit=50"),
-        api.get<{ organizations: AdminOrg[] }>("/api/admin/orgs?limit=200"),
+        api.get<{ sites: AdminSiteWire[]; total: number }>("/api/admin/sites?limit=50"),
+        api.get<{ organizations: AdminOrg[]; total: number }>("/api/admin/orgs?limit=200"),
       ]);
       const names = new Map(orgList.data.organizations.map((o) => [o.id, o.name]));
       return list.data.sites.map((site) => ({ ...site, org: names.get(site.org_id) ?? "" }));
@@ -207,7 +213,7 @@ export function AdminScreen() {
 
   const retryJobs = useMutation({
     mutationFn: async () => {
-      const ids = jobs.data?.failedIds ?? [];
+      const ids = jobs.data?.failedJobs.map((f) => f.id) ?? [];
       await Promise.all(ids.map((id) => api.post<null>(`/api/admin/jobs/${id}/retry`)));
       return { retried: ids.length };
     },
@@ -229,8 +235,8 @@ export function AdminScreen() {
   }
 
   const storageChannels = (rows: StorageTable[]): Channel[] => {
-    const totalRows = rows.reduce((a, r) => a + (r.rows ?? 0), 0);
-    const totalBytes = rows.reduce((a, r) => a + (r.bytes ?? 0), 0);
+    const totalRows = rows.reduce((a, r) => a + r.rows, 0);
+    const totalBytes = rows.reduce((a, r) => a + r.bytes_on_disk, 0);
     return [
       { key: "tables", label: "Tables", value: String(rows.length) },
       { key: "rows", label: "Rows stored", value: compact(totalRows) },
@@ -241,40 +247,24 @@ export function AdminScreen() {
   const storageColumns: Column<StorageTable>[] = [
     { key: "t", head: "Table", render: (r) => <span className="mf-data">{r.table}</span> },
     { key: "rows", head: "Rows", numeric: true, render: (r) => <span className="mf-data">{num(r.rows)}</span> },
-    { key: "b", head: "On disk", numeric: true, render: (r) => <span className="mf-data">{bytes(r.bytes)}</span> },
+    { key: "b", head: "On disk", numeric: true, render: (r) => <span className="mf-data">{bytes(r.bytes_on_disk)}</span> },
+    { key: "parts", head: "Parts", numeric: true, render: (r) => <span className="mf-data">{num(r.parts)}</span> },
     {
-      key: "parts",
-      head: "Parts",
+      key: "ratio",
+      head: "Compression",
       numeric: true,
-      render: (r) => <span className="mf-data">{typeof r.parts === "number" ? num(r.parts) : "–"}</span>,
-    },
-    {
-      key: "span",
-      head: "Oldest row",
-      numeric: true,
-      render: (r) => <span className="mf-data">{r.oldest ? ago(r.oldest) : "–"}</span>,
+      render: (r) => <span className="mf-data">{r.compression_ratio == null ? "–" : `${r.compression_ratio}×`}</span>,
     },
   ];
 
-  const jobColumns: Column<JobHealth["by_kind"][number]>[] = [
-    { key: "k", head: "Job", render: (j) => <span className="mf-data">{j.kind}</span> },
-    { key: "p", head: "Waiting", numeric: true, render: (j) => <span className="mf-data">{num(j.pending)}</span> },
+  const jobColumns: Column<Job>[] = [
+    { key: "k", head: "Failed job", render: (j) => <span className="mf-data">{j.kind}</span> },
+    { key: "a", head: "Attempts", numeric: true, render: (j) => <span className="mf-data">{num(j.attempts)}</span> },
     {
-      key: "f",
-      head: "Failed",
+      key: "r",
+      head: "Last due",
       numeric: true,
-      render: (j) =>
-        j.failed > 0 ? (
-          <Status state="failed" label={num(j.failed)} />
-        ) : (
-          <span className="mf-data">0</span>
-        ),
-    },
-    {
-      key: "l",
-      head: "Last run",
-      numeric: true,
-      render: (j) => <span className="mf-data">{j.last_run_at ? ago(j.last_run_at) : "never"}</span>,
+      render: (j) => <span className="mf-data">{ago(j.run_at)}</span>,
     },
   ];
 
@@ -293,14 +283,7 @@ export function AdminScreen() {
       head: "Organisations",
       numeric: true,
       width: "16%",
-      render: (u) => <span className="mf-data">{typeof u.organizations === "number" ? u.organizations : "–"}</span>,
-    },
-    {
-      key: "seen",
-      head: "Last seen",
-      numeric: true,
-      width: "16%",
-      render: (u) => <span className="mf-data">{u.last_seen_at ? ago(u.last_seen_at) : "–"}</span>,
+      render: (u) => <span className="mf-data">{num(u.organizations)}</span>,
     },
     {
       key: "c",
@@ -330,13 +313,7 @@ export function AdminScreen() {
     { key: "d", head: "Domain", render: (s) => <span className="mf-data">{s.domain}</span> },
     { key: "n", head: "Number", numeric: true, width: "12%", render: (s) => <span className="mf-data">{s.site_id}</span> },
     { key: "o", head: "Organisation", width: "22%", render: (s) => <span>{s.org}</span> },
-    {
-      key: "e",
-      head: "Events, 30 days",
-      numeric: true,
-      width: "18%",
-      render: (s) => <span className="mf-data">{typeof s.events_30d === "number" ? num(s.events_30d) : "–"}</span>,
-    },
+    { key: "c", head: "Created", numeric: true, width: "16%", render: (s) => <span className="mf-data">{ago(s.created_at)}</span> },
   ];
 
   return (
@@ -347,9 +324,7 @@ export function AdminScreen() {
           {overview.data ? (
             <>
               Micaforge <span className="mf-set-admin__version">{overview.data.version}</span>
-              {overview.data.edition ? ` · ${overview.data.edition}` : ""}
               {overview.data.self_hosted ? " · self-hosted" : ""}
-              {typeof overview.data.uptime_s === "number" ? ` · up ${duration(overview.data.uptime_s)}` : ""}
             </>
           ) : (
             "Everything running on this installation: the people, the data store and the job queue behind it."
@@ -363,13 +338,13 @@ export function AdminScreen() {
           {(o) => (
             <Readout
               channels={[
-                { key: "u", label: "People", value: num(o.users) },
-                { key: "o", label: "Organisations", value: num(o.organizations) },
-                { key: "s", label: "Sites", value: num(o.sites) },
+                { key: "u", label: "People", value: num(o.counts.users) },
+                { key: "o", label: "Organisations", value: num(o.counts.organizations) },
+                { key: "s", label: "Sites", value: num(o.counts.sites) },
                 {
                   key: "e",
-                  label: "Events, 30 days",
-                  value: typeof o.events_30d === "number" ? compact(o.events_30d) : "–",
+                  label: "Events stored",
+                  value: compact(o.events.human + o.events.agent + o.events.bot),
                 },
               ]}
             />
@@ -418,10 +393,10 @@ export function AdminScreen() {
                 ]}
               />
               <Sheet
-                rows={j.by_kind ?? []}
+                rows={j.failedJobs}
                 columns={jobColumns}
-                getKey={(k) => k.kind}
-                empty={<Empty title="The queue is empty" body="Nothing is waiting and nothing has failed." />}
+                getKey={(k) => k.id}
+                empty={<Empty title="No failed jobs" body="Every job that ran has finished or will retry." />}
               />
               <Foot>
                 <Button

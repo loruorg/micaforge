@@ -181,9 +181,9 @@ export interface Overview {
   visitors: number;
   sessions: number;
   pageviews: number;
-  bounce_rate: number;
-  avg_duration_s: number;
-  views_per_session: number;
+  bounce_rate: number | null;
+  avg_duration_s: number | null;
+  views_per_session: number | null;
   compare?: Omit<Overview, "compare"> | null;
 }
 
@@ -203,8 +203,8 @@ export interface BreakdownRow {
   visitors: number;
   sessions: number;
   pageviews: number;
-  bounce_rate: number;
-  avg_duration_s: number;
+  bounce_rate: number | null;
+  avg_duration_s: number | null;
   share: number;
 }
 

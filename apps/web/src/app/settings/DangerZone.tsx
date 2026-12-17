@@ -25,12 +25,8 @@ import {
   TypedConfirm,
 } from "./SettingsLayout";
 import { useSiteRecord } from "./SiteSettings";
+import type { Org } from "./OrgSettings";
 
-interface OrgSummary {
-  id: string;
-  name: string;
-  role?: string;
-}
 
 export function DangerZone() {
   const { siteId, domain } = useSite();
@@ -57,14 +53,14 @@ export function DangerZone() {
 
   const orgs = useQuery({
     queryKey: ["settings", "orgs"],
-    queryFn: () => api.get<OrgSummary[]>("/api/orgs").then((r) => r.data),
+    queryFn: () => api.get<Org[]>("/api/orgs").then((r) => r.data),
     staleTime: 5 * 60_000,
   });
 
   const [targetOrg, setTargetOrg] = useState("");
 
   const reset = useMutation({
-    mutationFn: () => api.post<null>(`/api/sites/${recordId}/reset`),
+    mutationFn: () => api.post<{ site_id: number; tables: string[]; status: "deleting" }>(`/api/sites/${recordId}/reset`),
     onSuccess: () => {
       void qc.invalidateQueries();
     },

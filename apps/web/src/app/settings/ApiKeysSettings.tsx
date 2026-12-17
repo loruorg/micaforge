@@ -39,17 +39,25 @@ import { useCurrentOrg } from "./OrgSettings";
 
 interface ApiKeyRecord {
   id: string;
+  org_id: string;
+  /** The site's UUID, or null for every site in the organisation. */
+  site_id: string | null;
+  /** The site's number, when bound to one. */
+  site: number | null;
   name: string;
   prefix: string;
   scopes: string[];
-  site_id: string | null;
+  /** Read from the key's UUIDv7 id. */
+  created_at: string | null;
   last_used_at: string | null;
   expires_at: string | null;
+  live: boolean;
 }
 
 interface IssuedKey extends ApiKeyRecord {
   /** The only time the plaintext exists outside the caller's own notes. */
-  key: string;
+  token: string;
+  token_shown_once: true;
 }
 
 /**
@@ -205,7 +213,7 @@ export function ApiKeysSettings() {
             title={issued.name || "New key"}
             body="This is the only time the key is legible. Micaforge holds a hash of it and nothing else, so it genuinely cannot be shown again: a lost key is replaced, never recovered."
           >
-            <CopyField label="Key" value={issued.key} />
+            <CopyField label="Key" value={issued.token} />
             <div className="mf-set-row">
               <Button tone="primary" onClick={() => setIssued(null)}>
                 I have copied it
@@ -322,7 +330,7 @@ export function ApiKeysSettings() {
         <div className="mf-set-block">
           <CopyField
             label="An example read"
-            value={`curl -H "Authorization: Bearer ${issued?.key ?? "mfg_your_key"}" \\\n  "${publicOrigin()}/api/stats/overview?site=1&range=7d&audience=all"`}
+            value={`curl -H "Authorization: Bearer ${issued?.token ?? "mfg_your_key"}" \\\n  "${publicOrigin()}/api/stats/overview?site=1&range=7d&audience=all"`}
           />
         </div>
       </Panel>

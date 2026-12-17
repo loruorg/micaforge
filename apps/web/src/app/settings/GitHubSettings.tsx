@@ -244,7 +244,7 @@ function InstallationRow({
 function Connection({ status, siteId }: { status: GitHubStatus; siteId: number }) {
   const connect = useMutation({
     mutationFn: () =>
-      api.post<{ url: string }>(`/api/github/install?site=${encodeURIComponent(String(siteId))}`).then((r) => r.data),
+      api.post<{ url: string; expires_in: number }>(`/api/github/install?site=${encodeURIComponent(String(siteId))}`).then((r) => r.data),
     onSuccess: ({ url }) => {
       // GitHub's own page, in this tab: it sends the browser back here.
       window.location.assign(url);

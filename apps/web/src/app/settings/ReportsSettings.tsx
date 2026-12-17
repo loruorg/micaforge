@@ -30,17 +30,37 @@ import {
 
 type Cadence = "daily" | "weekly" | "monthly";
 
-interface ReportChannel {
-  kind: "slack" | "webhook";
-  to: string;
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+/** The server's own reading of `recipients` and `channels` together. */
+interface ResolvedChannels {
+  emails: string[];
+  webhook: string | null;
+  slack: string | null;
+  discord: string | null;
+  telegram: { chat_id: string } | null;
 }
 
 interface ReportRecord {
   id: string;
+  /** The site's UUID. */
+  site_id: string;
   cadence: Cadence;
-  recipients: string[];
-  channels: ReportChannel[];
+  /** The stored documents, in whatever shape they were written. */
+  recipients: JsonValue;
+  channels: JsonValue;
   next_run_at: string | null;
+  resolved_channels: ResolvedChannels;
+}
+
+/** What a report goes to besides email, by name. */
+function hooksOf(c: ResolvedChannels): string[] {
+  const out: string[] = [];
+  if (c.slack) out.push("Slack");
+  if (c.webhook) out.push("webhook");
+  if (c.discord) out.push("Discord");
+  if (c.telegram) out.push("Telegram");
+  return out;
 }
 
 const CADENCE_WORD: Record<Cadence, string> = {
@@ -83,11 +103,13 @@ export function ReportsSettings() {
 
   const create = useMutation({
     mutationFn: () =>
-      api.post<ReportRecord>("/api/reports", {
-        site: siteId,
+      // The site travels in the query; one document holds every address and hook.
+      api.post<ReportRecord>(`/api/reports?site=${encodeURIComponent(String(asSite(siteId)))}`, {
         cadence,
-        recipients,
-        channels: hookKind === "none" || !hookTo ? [] : [{ kind: hookKind, to: hookTo }],
+        recipients: {
+          emails: recipients,
+          ...(hookKind !== "none" && hookTo.trim() ? { [hookKind]: hookTo.trim() } : {}),
+        },
       }),
     onSuccess: () => {
       setRecipients([]);
@@ -104,7 +126,9 @@ export function ReportsSettings() {
   });
 
   const sendNow = useMutation({
-    mutationFn: (id: string) => api.post<{ sent: number }>(`/api/reports/${id}/send-now`),
+    mutationFn: (id: string) => api.post<{ queued: true; job_id: string; report_id: string; next_run_at: string | null }>(
+        `/api/reports/${id}/send-now`,
+      ),
   });
 
   const addRecipient = () => {
@@ -126,8 +150,8 @@ export function ReportsSettings() {
       head: "Posted to",
       render: (r) => (
         <span>
-          {r.recipients.length ? r.recipients.join(", ") : "no addresses"}
-          {r.channels.length ? ` · ${r.channels.map((c) => c.kind).join(", ")}` : ""}
+          {r.resolved_channels.emails.length ? r.resolved_channels.emails.join(", ") : "no addresses"}
+          {hooksOf(r.resolved_channels).length ? ` · ${hooksOf(r.resolved_channels).join(", ")}` : ""}
         </span>
       ),
     },
@@ -192,7 +216,7 @@ export function ReportsSettings() {
                 <Foot tight>
                   {sendNow.isSuccess ? (
                     <span className="mf-set-foot__say" data-tone="good">
-                      Report sent.
+                      Report queued.
                     </span>
                   ) : null}
                   {sendNow.isError ? (

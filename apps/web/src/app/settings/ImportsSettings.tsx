@@ -15,7 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Empty, Panel, PanelHead, Sheet, type Column } from "../../components/react/ui";
 import { IconCheck, IconClose, IconDownload } from "../../components/react/icons";
 import { API_BASE, ApiError, api } from "../../lib/api";
-import { ago, bytes, num } from "../../lib/format";
+import { ago, bytes } from "../../lib/format";
 import { useSite } from "../providers";
 import {
   asSite,
@@ -61,12 +61,16 @@ const NO_FIELDS: ApiFields = {
 
 interface ImportRecord {
   id: string;
+  /** The site's UUID. */
+  site_id: string;
   source: string;
-  status: string;
+  status: "pending" | "running" | "done" | "failed";
+  /** Percent complete, 0 to 100. */
   progress: number;
   error: string | null;
   created_at: string;
-  rows?: number;
+  /** True once the status is done or failed. */
+  finished: boolean;
 }
 
 const SOURCE_NAME: Record<string, string> = {
@@ -127,17 +131,15 @@ const CARRIES: { carried: boolean; what: string; detail: string }[] = [
   },
 ];
 
-function stateOf(status: string): StateName {
-  if (status === "done" || status === "complete" || status === "finished") return "done";
-  if (status === "failed" || status === "error") return "failed";
-  if (status === "running" || status === "importing") return "running";
+function stateOf(status: ImportRecord["status"]): StateName {
+  if (status === "done") return "done";
+  if (status === "failed") return "failed";
+  if (status === "running") return "running";
   return "waiting";
 }
 
-function fraction(p: number | undefined): number {
-  if (typeof p !== "number" || !Number.isFinite(p)) return 0;
-  return p > 1 ? Math.min(1, p / 100) : Math.max(0, p);
-}
+/** The server's percent as the gauge's fraction. */
+const fraction = (percent: number): number => Math.min(1, Math.max(0, percent / 100));
 
 /**
  * The one write in this area that cannot go through `api`: a multipart body.
@@ -257,13 +259,6 @@ export function ImportsSettings() {
           </>
         );
       },
-    },
-    {
-      key: "rows",
-      head: "Rows",
-      numeric: true,
-      width: "12%",
-      render: (r) => <span className="mf-data">{typeof r.rows === "number" ? num(r.rows) : "–"}</span>,
     },
     {
       key: "started",

@@ -69,8 +69,20 @@ export interface SiteRecord {
   public: boolean;
   salt_rotated_at: string | null;
   created_at: string;
-  settings: { tracking?: Partial<TrackingOptions> } & Record<string, unknown>;
+  /** The free-form settings document, without the sealed ingest key. */
+  settings: {
+    tracking?: Partial<TrackingOptions>;
+    /** Extra hostnames the site is served from. */
+    domains?: string[];
+    public_slug?: string;
+    [key: string]: JsonValue | Partial<TrackingOptions> | undefined;
+  };
+  /** The reader's effective role on this site. */
+  role: "owner" | "admin" | "member" | "viewer" | null;
+  can_write: boolean | null;
 }
+
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 /** Both settings screens read one record, so they share one cache entry. */
 export function useSiteRecord() {
@@ -84,11 +96,21 @@ export function useSiteRecord() {
   return { id, query };
 }
 
+/** `GET /api/config`. */
 interface InstanceConfig {
-  version?: string;
-  edition?: string;
-  retention_days?: number;
-  self_hosted?: boolean;
+  version: string;
+  edition: string;
+  self_hosted: boolean;
+  registration_open: boolean;
+  setup_required: boolean;
+  mail_enabled: boolean;
+  /** 0 keeps events forever. */
+  retention_days: number;
+  replay_retention_days: number;
+  public_url: string;
+  dashboard_url: string;
+  oauth_providers: ("google" | "github")[];
+  billing: { enabled: boolean; stripe: boolean };
 }
 
 function timeZones(): string[] {

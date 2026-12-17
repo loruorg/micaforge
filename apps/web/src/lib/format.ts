@@ -111,8 +111,8 @@ export function hostOf(u: string): string {
 }
 
 /** Signed change between two periods, as a fraction. Null when undefined. */
-export function delta(now: number, before: number | null | undefined): number | null {
-  if (before == null || !Number.isFinite(before)) return null;
+export function delta(now: number | null, before: number | null | undefined): number | null {
+  if (now == null || before == null || !Number.isFinite(before)) return null;
   if (before === 0) return now === 0 ? 0 : null;
   return (now - before) / before;
 }

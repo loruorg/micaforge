@@ -42,15 +42,24 @@ import { useSiteRecord, type SiteRecord } from "./SiteSettings";
 
 interface ShareLink {
   id: string;
+  /** The site's UUID. */
+  site_id: string;
   slug: string;
+  /** The full address of the shared view. */
+  url: string;
   has_password: boolean;
+  password_protected: boolean;
   expires_at: string | null;
+  /** Not expired. */
+  live: boolean;
   scopes: string[];
 }
 
 interface ShareState {
   public: boolean;
+  /** Null while the site is not public. */
   public_slug: string | null;
+  public_url: string | null;
   links: ShareLink[];
 }
 
@@ -152,7 +161,7 @@ export function ShareSettings() {
       render: (r) => (
         <>
           <span className="mf-data">/share/{r.slug}</span>
-          <RowCopy value={`${origin()}/share/${r.slug}`} />
+          <RowCopy value={r.url} />
         </>
       ),
     },
@@ -234,8 +243,8 @@ export function ShareSettings() {
               </Spec>
               {s.public ? (
                 <div className="mf-set-block">
-                  {s.public_slug ? (
-                    <CopyField label="Public address" value={`${origin()}/share/${s.public_slug}`} />
+                  {s.public_url ? (
+                    <CopyField label="Public address" value={s.public_url} />
                   ) : (
                     <Note>The address appears here as soon as the server has issued it.</Note>
                   )}

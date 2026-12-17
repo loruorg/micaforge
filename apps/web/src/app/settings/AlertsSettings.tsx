@@ -59,37 +59,88 @@ interface ChannelRow {
   sealed: string | null;
 }
 
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
 /** The server's own reading of a stored channels document. */
 interface ResolvedChannels {
-  emails?: string[];
-  webhook?: string | null;
-  slack?: string | null;
-  discord?: string | null;
-  telegram?: { chat_id: string } | null;
+  emails: string[];
+  webhook: string | null;
+  slack: string | null;
+  discord: string | null;
+  telegram: { chat_id: string } | null;
 }
+
+/**
+ * `alerts.config`, in the names the alert worker reads. The server fills in
+ * each kind's defaults and always stores `cooldown_minutes`.
+ */
+interface AlertConfig {
+  enabled?: boolean;
+  /** Standard deviations past the same hour of past weeks (spike, drop, error). */
+  sigma?: number;
+  window_minutes?: number;
+  weeks?: number;
+  cooldown_minutes?: number;
+  /** Floor of events: for a citation gap, crawler fetches on the page. */
+  min_events?: number;
+  metric?: "visitors" | "pageviews";
+  /** Agent slug, for an agent surge. */
+  agent?: string;
+  /** Multiple of the agent's usual rate, for an agent surge. */
+  factor?: number;
+  /** Errors in the window, or the citation gap ratio. */
+  threshold?: number;
+  /** Goal id, for a goal alert. */
+  goal?: string;
+  below?: number;
+  above?: number;
+  pathname?: string;
+}
+
+const CONFIG_KEYS: (keyof AlertConfig)[] = [
+  "enabled",
+  "sigma",
+  "window_minutes",
+  "weeks",
+  "cooldown_minutes",
+  "min_events",
+  "metric",
+  "agent",
+  "factor",
+  "threshold",
+  "goal",
+  "below",
+  "above",
+  "pathname",
+];
 
 interface AlertRecord {
   id: string;
+  /** The site's UUID. */
+  site_id: string;
   kind: AlertKind;
-  config: Record<string, string | number>;
+  config: AlertConfig;
   /** The stored document, in whatever shape it was written. */
-  channels: unknown;
-  resolved_channels?: ResolvedChannels;
+  channels: JsonValue;
+  resolved_channels: ResolvedChannels;
   last_fired_at: string | null;
 }
 
 /** One line of a test send's report. */
 interface TestResult {
-  channel: string;
-  target?: string;
+  channel: "email" | "webhook" | "slack" | "discord" | "telegram";
+  target: string;
   delivered: boolean;
   error?: string | null;
+  /** The HTTP status a webhook answered. */
   status?: number;
 }
 
 interface TestReport {
+  alert_id: string;
+  is_test: boolean;
   results: TestResult[];
-  mail_delivered?: boolean;
+  mail_delivered: boolean;
 }
 
 interface Goal {
@@ -97,14 +148,31 @@ interface Goal {
   name: string;
 }
 
-const KINDS: { kind: AlertKind; name: string; config: Record<string, string | number> }[] = [
-  { kind: "spike", name: "Visitor spike", config: { multiple: 3 } },
-  { kind: "drop", name: "Visitor drop", config: { percent: 50 } },
-  { kind: "goal", name: "Goal falls short", config: { goal_id: "", minimum: 1 } },
-  { kind: "error", name: "Error surge", config: { count: 25 } },
-  { kind: "agent_surge", name: "AI crawler surge", config: { multiple: 4 } },
-  { kind: "citation_gap", name: "Citation gap", config: { fetches: 200, days: 14 } },
+/** One agent of `GET /api/agents/catalog`, busiest first. */
+interface CatalogAgent {
+  slug: string;
+  display_name: string;
+  operator: string;
+  /** Exists only as a robots.txt token; never seen in a request. */
+  robots_token_only: boolean;
+  fetches: number;
+}
+
+const KINDS: { kind: AlertKind; name: string; config: AlertConfig }[] = [
+  { kind: "spike", name: "Visitor spike", config: { sigma: 3 } },
+  { kind: "drop", name: "Visitor drop", config: { sigma: 3 } },
+  { kind: "goal", name: "Goal falls short", config: { goal: "", below: 1, window_minutes: 1440 } },
+  { kind: "error", name: "Error surge", config: { threshold: 10 } },
+  { kind: "agent_surge", name: "AI crawler surge", config: { agent: "", factor: 3 } },
+  { kind: "citation_gap", name: "Citation gap", config: { min_events: 10, threshold: 50 } },
 ];
+
+/** A stored config with only the keys the worker reads. */
+function known(config: AlertConfig): AlertConfig {
+  const out: Record<string, unknown> = {};
+  for (const k of CONFIG_KEYS) if (config[k] !== undefined) out[k] = config[k];
+  return out as AlertConfig;
+}
 
 const CHANNEL_NAME: Record<ChannelKind, string> = {
   email: "Email",
@@ -139,18 +207,23 @@ const blankRow = (kind: ChannelKind = "email"): ChannelRow => ({
 });
 
 /** The sealed Telegram token in a stored document, if it holds one. */
-function sealedTelegram(stored: unknown): { chat_id?: string; bot_token_sealed?: string } | null {
+function sealedTelegram(stored: JsonValue): { chat_id?: string; bot_token_sealed?: string } | null {
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return null;
-  const t = (stored as { telegram?: unknown }).telegram;
-  return t && typeof t === "object" ? (t as { chat_id?: string; bot_token_sealed?: string }) : null;
+  const t = stored.telegram;
+  return t && typeof t === "object" && !Array.isArray(t)
+    ? {
+        chat_id: typeof t.chat_id === "string" ? t.chat_id : undefined,
+        bot_token_sealed: typeof t.bot_token_sealed === "string" ? t.bot_token_sealed : undefined,
+      }
+    : null;
 }
 
 /** The editor's rows for a stored alert, read off the server's own reading. */
 function rowsFrom(record: AlertRecord | undefined): ChannelRow[] {
   if (!record) return [blankRow()];
-  const r = record.resolved_channels ?? {};
+  const r = record.resolved_channels;
   const rows: ChannelRow[] = [];
-  for (const e of r.emails ?? []) rows.push({ ...blankRow("email"), to: e });
+  for (const e of r.emails) rows.push({ ...blankRow("email"), to: e });
   if (r.webhook) rows.push({ ...blankRow("webhook"), to: r.webhook });
   if (r.slack) rows.push({ ...blankRow("slack"), to: r.slack });
   if (r.discord) rows.push({ ...blankRow("discord"), to: r.discord });
@@ -202,10 +275,7 @@ const CHANNEL_WORD: Record<string, string> = {
   telegram: "Telegram",
 };
 
-function numOf(c: Record<string, string | number>, k: string, fallback: number): number {
-  const v = c[k];
-  return typeof v === "number" ? v : typeof v === "string" && v !== "" ? Number(v) : fallback;
-}
+type NumberKey = { [K in keyof AlertConfig]-?: AlertConfig[K] extends number | undefined ? K : never }[keyof AlertConfig];
 
 /* ── where it goes ───────────────────────────────────────────────────────── */
 
@@ -334,19 +404,22 @@ function Trip({
   record,
   siteId,
   goals,
+  agents,
 }: {
   kind: AlertKind;
   name: string;
-  defaults: Record<string, string | number>;
+  defaults: AlertConfig;
   record: AlertRecord | undefined;
   siteId: number | string;
   goals: Goal[];
+  agents: CatalogAgent[];
 }) {
   const qc = useQueryClient();
   const key = ["settings", "alerts", siteId];
   const armed = !!record;
 
-  const [config, setConfig] = useState<Record<string, string | number>>(record?.config ?? defaults);
+  const draftOf = (r: AlertRecord | undefined): AlertConfig => (r ? { ...defaults, ...known(r.config) } : defaults);
+  const [config, setConfig] = useState<AlertConfig>(() => draftOf(record));
   const [rows, setRows] = useState<ChannelRow[]>(() => rowsFrom(record));
   const [tried, setTried] = useState(false);
 
@@ -354,7 +427,7 @@ function Trip({
   const stored = JSON.stringify(documentFrom(rowsFrom(record)));
   useEffect(() => {
     if (!record) return;
-    setConfig(record.config ?? defaults);
+    setConfig(draftOf(record));
     setRows(rowsFrom(record));
   }, [record?.id, JSON.stringify(record?.config), stored]);
 
@@ -385,7 +458,7 @@ function Trip({
 
   const dirty =
     armed &&
-    (JSON.stringify(config) !== JSON.stringify(record?.config) || JSON.stringify(channels) !== stored);
+    (JSON.stringify(config) !== JSON.stringify(draftOf(record)) || JSON.stringify(channels) !== stored);
 
   /** Arms or saves only a rule that can be delivered; otherwise says why not. */
   const commit = (action: { mutate: () => void }) => {
@@ -393,38 +466,26 @@ function Trip({
     if (!problem) action.mutate();
   };
 
-  const set = (k: string, v: string | number) => setConfig((c) => ({ ...c, [k]: v }));
+  const set = <K extends keyof AlertConfig>(k: K, v: AlertConfig[K]) => setConfig((c) => ({ ...c, [k]: v }));
+  const numOf = (k: NumberKey, fallback: number): number => config[k] ?? fallback;
   const noGoals = kind === "goal" && goals.length === 0;
+  const unnamed = (kind === "goal" && !config.goal) || (kind === "agent_surge" && !config.agent);
 
   const rule = (() => {
     switch (kind) {
       case "spike":
-        return (
-          <>
-            Alert when visitors in an hour exceed
-            <NumberInput
-              aria-label="Multiple of the same hour last week"
-              min={1.5}
-              step={0.5}
-              value={numOf(config, "multiple", 3)}
-              onChange={(e) => set("multiple", Number(e.target.value))}
-            />
-            × the same hour last week.
-          </>
-        );
       case "drop":
         return (
           <>
-            Alert when visitors in a day fall below
+            Alert when visitors in the last hour are more than
             <NumberInput
-              aria-label="Percentage of the seven-day median"
-              min={5}
-              max={95}
-              step={5}
-              value={numOf(config, "percent", 50)}
-              onChange={(e) => set("percent", Number(e.target.value))}
+              aria-label="Standard deviations from the usual"
+              min={1}
+              step={0.5}
+              value={numOf("sigma", 3)}
+              onChange={(e) => set("sigma", Number(e.target.value))}
             />
-            % of the last seven days&apos; median.
+            standard deviations {kind === "spike" ? "above" : "below"} the same hour of the last four weeks.
           </>
         );
       case "goal":
@@ -434,9 +495,9 @@ function Trip({
             <Select
               auto
               aria-label="Goal to watch"
-              value={String(config.goal_id ?? "")}
+              value={config.goal ?? ""}
               disabled={noGoals}
-              onChange={(e) => set("goal_id", e.target.value)}
+              onChange={(e) => set("goal", e.target.value)}
             >
               <option value="">choose a goal</option>
               {goals.map((g) => (
@@ -450,8 +511,8 @@ function Trip({
               aria-label="Minimum conversions in a day"
               min={1}
               step={1}
-              value={numOf(config, "minimum", 1)}
-              onChange={(e) => set("minimum", Number(e.target.value))}
+              value={numOf("below", 1)}
+              onChange={(e) => set("below", Number(e.target.value))}
             />
             times in a day.
           </>
@@ -464,47 +525,61 @@ function Trip({
               aria-label="Errors in an hour"
               min={1}
               step={1}
-              value={numOf(config, "count", 25)}
-              onChange={(e) => set("count", Number(e.target.value))}
+              value={numOf("threshold", 10)}
+              onChange={(e) => set("threshold", Number(e.target.value))}
             />
-            , counted by fingerprint.
+            .
           </>
         );
       case "agent_surge":
         return (
           <>
-            Alert when crawler fetches in an hour exceed
+            Alert when{" "}
+            <Select
+              auto
+              aria-label="Crawler to watch"
+              value={config.agent ?? ""}
+              onChange={(e) => set("agent", e.target.value)}
+            >
+              <option value="">choose a crawler</option>
+              {agents.map((a) => (
+                <option key={a.slug} value={a.slug}>
+                  {a.display_name}
+                </option>
+              ))}
+            </Select>{" "}
+            fetches in an hour exceed
             <NumberInput
-              aria-label="Multiple of the seven-day average"
+              aria-label="Multiple of its usual rate"
               min={1.5}
               step={0.5}
-              value={numOf(config, "multiple", 4)}
-              onChange={(e) => set("multiple", Number(e.target.value))}
+              value={numOf("factor", 3)}
+              onChange={(e) => set("factor", Number(e.target.value))}
             />
-            × the seven-day average for this site.
+            × its usual rate for that hour.
           </>
         );
       case "citation_gap":
         return (
           <>
-            Alert when one page passes
+            Alert when a page with at least
             <NumberInput
               wide
-              aria-label="Crawler fetches"
-              min={10}
-              step={10}
-              value={numOf(config, "fetches", 200)}
-              onChange={(e) => set("fetches", Number(e.target.value))}
-            />
-            crawler fetches with no visit from an AI answer for
-            <NumberInput
-              aria-label="Days without a visit from an AI answer"
+              aria-label="Crawler fetches in seven days"
               min={1}
-              step={1}
-              value={numOf(config, "days", 14)}
-              onChange={(e) => set("days", Number(e.target.value))}
+              step={10}
+              value={numOf("min_events", 10)}
+              onChange={(e) => set("min_events", Number(e.target.value))}
             />
-            days.
+            crawler fetches in the last seven days gets
+            <NumberInput
+              aria-label="Crawler fetches for each visit from an AI answer"
+              min={1}
+              step={10}
+              value={numOf("threshold", 50)}
+              onChange={(e) => set("threshold", Number(e.target.value))}
+            />
+            or more fetches for each visit from an AI answer.
           </>
         );
     }
@@ -519,7 +594,7 @@ function Trip({
         <Toggle
           label={`${name} alert`}
           checked={armed}
-          disabled={busy || noGoals}
+          disabled={busy || noGoals || (!armed && unnamed)}
           onChange={(v) => (v ? commit(arm) : disarm.mutate())}
         />
       </div>
@@ -602,11 +677,20 @@ export function AlertsSettings() {
     enabled: siteId != null,
   });
 
+  const agents = useQuery({
+    queryKey: ["settings", "agent-catalog", siteId],
+    queryFn: () =>
+      api
+        .get<CatalogAgent[]>("/api/agents/catalog", { site: asSite(siteId), range: "30d", audience: "agent" })
+        .then((r) => r.data.filter((a) => !a.robots_token_only)),
+    enabled: siteId != null,
+  });
+
   return (
     <Panel>
       <PanelHead
         title="Alerts"
-        note="Six alerts. Each one fires once when the value crosses its limit and stays quiet until the value comes back, so one long incident is one message rather than a hundred."
+        note="Six alerts, checked every five minutes. An alert fires at most once an hour, so one long incident sends few messages."
       />
       <QueryState query={alerts}>
         {(rows) => (
@@ -620,6 +704,7 @@ export function AlertsSettings() {
                 record={rows.find((r) => r.kind === k.kind)}
                 siteId={asSite(siteId)}
                 goals={goals.data ?? []}
+                agents={agents.data ?? []}
               />
             ))}
             <Foot>

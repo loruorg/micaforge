@@ -46,6 +46,8 @@ interface Drain {
   /** Where Vercel sends the logs. Not a secret: the signature is. */
   url: string;
   verify_token: string | null;
+  /** The account that made it, when it still exists. */
+  created_by: string | null;
   created_at: string;
   last_received_at: string | null;
 }
@@ -53,6 +55,9 @@ interface Drain {
 interface IssuedDrain extends Drain {
   /** The only time the plaintext leaves the server. */
   secret: string;
+  signature_header: string;
+  note: string;
+  /** Set only by a rotation. */
   rotated_at?: string;
 }
 
@@ -120,7 +125,7 @@ function DrainBlock({
   });
 
   const remove = useMutation({
-    mutationFn: () => api.del<null>(`/api/sites/${siteRef}/log-drains/${drain.id}`),
+    mutationFn: () => api.del<{ deleted: string }>(`/api/sites/${siteRef}/log-drains/${drain.id}`),
     onSuccess: () => {
       onDeleted(drain.id);
       void qc.invalidateQueries({ queryKey: listKey });

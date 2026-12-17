@@ -45,8 +45,10 @@ interface Me {
   email: string;
   name: string;
   avatar_url: string | null;
+  email_verified: boolean;
   email_verified_at: string | null;
   totp_enabled: boolean;
+  instance_admin: boolean;
   created_at: string;
 }
 
@@ -55,13 +57,15 @@ interface AuthSession {
   user_agent: string;
   ip_hash: string;
   expires_at: string;
-  created_at?: string;
-  current?: boolean;
+  current: boolean;
 }
 
 interface TotpStart {
   secret: string;
-  otpauth_url?: string;
+  otpauth_url: string;
+  digits: number;
+  period_seconds: number;
+  expires_in_seconds: number;
 }
 
 export function AccountSettings() {

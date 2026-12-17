@@ -497,6 +497,9 @@ GET  /api/content/decay          pages whose human traffic fell while agent traf
 `/api/reports/*` `/api/keys/*` `/api/imports/*` `/api/share/*` `/api/admin/*`
 plus `GET /api/health/live`, `GET /api/health/ready`, `GET /api/health`, `GET /api/config`,
 and `POST /api/mcp` (MCP server, tools mirror the read endpoints).
+An experiment's `status` is `draft`, `running`, `paused` or `finished`, changed only by
+`POST /api/experiments/:id/status`; `GET /api/experiments/:id/results` gives `conversion_rate`
+as a percentage.
 `GET|PATCH /api/sites/:site/replay` is the replay switch, `{ enabled, sample_rate, mask_text,
 updated_at }` (`updated_at` null when never set); any role reads it, `admin` writes it, and an
 absent key in a `PATCH` is unchanged. `GET /api/sites/:site/tracking` puts `data-replay` in its

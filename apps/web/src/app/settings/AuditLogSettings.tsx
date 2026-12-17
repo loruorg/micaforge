@@ -34,6 +34,8 @@ import "../../styles/app/workspace.css";
 
 /* ── what the server sends ───────────────────────────────────────────────── */
 
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
 interface AuditEvent {
   id: string;
   org_id: string | null;
@@ -42,9 +44,9 @@ interface AuditEvent {
   action: string;
   target: { type: string; id: string | null; label: string };
   site_id: string | null;
-  before: unknown;
-  after: unknown;
-  metadata: unknown;
+  before: JsonValue | null;
+  after: JsonValue | null;
+  metadata: JsonValue | null;
   ip_hash: string | null;
   user_agent: string | null;
 }

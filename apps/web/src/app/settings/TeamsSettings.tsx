@@ -27,18 +27,26 @@ import { ROLE_NAME, useCurrentOrg, type Member, type Role } from "./OrgSettings"
 
 interface Team {
   id: string;
+  org_id: string;
   name: string;
-  member_count?: number;
+  member_count: number;
 }
 
 interface TeamMember {
   user_id: string;
   name: string;
   email: string;
+  avatar_url: string | null;
 }
 
+/** One per-site override of a member's organisation role. */
 interface AccessRow {
+  /** The site's UUID. */
   site_id: string;
+  /** The site's number. */
+  site: number;
+  domain: string;
+  name: string;
   role: Role;
 }
 
@@ -101,7 +109,7 @@ export function TeamsSettings() {
   });
 
   const addToTeam = useMutation({
-    mutationFn: () => api.post<null>(`/api/teams/${chosenTeam?.id}/members`, { user_id: addId }),
+    mutationFn: () => api.post<{ team_id: string; user_id: string }>(`/api/teams/${chosenTeam?.id}/members`, { user_id: addId }),
     onSuccess: () => {
       setAddId("");
       void qc.invalidateQueries({ queryKey: ["settings", "team-members", chosenTeam?.id] });
@@ -116,8 +124,12 @@ export function TeamsSettings() {
   const setAccess = useMutation({
     mutationFn: (v: { siteId: string; role: Role | "" }) =>
       v.role === ""
-        ? api.del<null>(`/api/sites/${v.siteId}/access/${personId}`)
-        : api.patch<null>(`/api/sites/${v.siteId}/access/${personId}`, { role: v.role }),
+        ? api.del<{ revoked: string }>(`/api/sites/${v.siteId}/access/${personId}`).then(() => undefined)
+        : api
+            .patch<{ site_id: string; user_id: string; role: Role }>(`/api/sites/${v.siteId}/access/${personId}`, {
+              role: v.role,
+            })
+            .then(() => undefined),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["settings", "access", orgId, personId] }),
   });
 

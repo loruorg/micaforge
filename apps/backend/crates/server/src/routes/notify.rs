@@ -41,6 +41,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::Utc;
 use micaforge_core::{new_id, Config, Error, Result};
+use micaforge_jobs::check_alerts::AlertConfig;
 use micaforge_jobs::notify::{self as channels_doc, Channels};
 use micaforge_jobs::outbound::{self, FailureKind};
 use micaforge_store::models::{alerts, goals};
@@ -306,7 +307,9 @@ async fn test_alert(
         );
     }
     if let Some(url) = channels.slack.as_deref() {
-        results.push(test_webhook(&st, url, &json!({ "text": payload.headline })).await);
+        let mut result = test_webhook(&st, url, &json!({ "text": payload.headline })).await;
+        result["channel"] = json!("slack");
+        results.push(result);
     }
     if let Some(url) = channels.discord.as_deref() {
         let mut result = test_webhook(
@@ -580,10 +583,33 @@ fn check_cadence(raw: &str) -> Result<&'static str> {
         })
 }
 
-/// Fill an alert config out to everything its kind needs.
+/// The keys the `check_alerts` worker reads from `alerts.config`
+/// ([`AlertConfig`]). `k` is its alias for `sigma`.
+const CONFIG_KEYS: &[&str] = &[
+    "enabled",
+    "sigma",
+    "k",
+    "window_minutes",
+    "weeks",
+    "cooldown_minutes",
+    "min_events",
+    "metric",
+    "agent",
+    "factor",
+    "threshold",
+    "goal",
+    "below",
+    "above",
+    "pathname",
+];
+
+/// Fill an alert config out to everything its kind needs, in the names the
+/// `check_alerts` worker reads.
 ///
 /// Every default here is a documented product decision rather than a fallback:
-/// the worker reads these fields directly, so what is stored is what fires.
+/// the worker reads these fields directly, so what is stored is what fires. A
+/// key the worker does not read is refused, because it would be stored and
+/// never take effect.
 fn complete_config(kind: &str, supplied: Option<&Value>) -> Result<Value> {
     let mut config = match supplied {
         Some(Value::Object(map)) => map.clone(),
@@ -591,48 +617,62 @@ fn complete_config(kind: &str, supplied: Option<&Value>) -> Result<Value> {
         Some(_) => return Err(Error::validation("config", "must be a JSON object")),
     };
 
+    if let Some(unknown) = config.keys().find(|k| !CONFIG_KEYS.contains(&k.as_str())) {
+        return Err(Error::validation(
+            format!("config.{unknown}"),
+            format!("is not an alert setting; use {}", CONFIG_KEYS.join(", ")),
+        ));
+    }
+
     match kind {
-        // A doubling within the hour. Spikes are about right now.
-        "spike" => {
+        // Three standard deviations past the same hour of the last four weeks.
+        "spike" | "drop" => {
             default_str(&mut config, "metric", "visitors");
-            default_number(&mut config, "threshold_pct", 100.0);
-            default_number(&mut config, "window_hours", 1.0);
+            match config.get("metric").and_then(Value::as_str) {
+                Some("visitors" | "pageviews") => {}
+                _ => {
+                    return Err(Error::validation(
+                        "config.metric",
+                        "must be visitors or pageviews",
+                    ))
+                }
+            }
         }
-        // Half the traffic, day on day. A drop is only real over a full day,
-        // because an hour of quiet is a normal Tuesday afternoon.
-        "drop" => {
-            default_str(&mut config, "metric", "visitors");
-            default_number(&mut config, "threshold_pct", 50.0);
-            default_number(&mut config, "window_hours", 24.0);
-        }
+        // Fewer than one conversion in a day, unless the operator says otherwise.
         "goal" => {
-            if !config.contains_key("goal_id") {
+            if !config.contains_key("goal") {
                 return Err(Error::validation(
-                    "config.goal_id",
+                    "config.goal",
                     "a goal alert has to name the goal it watches",
                 ));
             }
-            default_str(&mut config, "direction", "below");
-            default_number(&mut config, "threshold", 1.0);
-            default_number(&mut config, "window_hours", 24.0);
+            if !config.contains_key("below") && !config.contains_key("above") {
+                default_number(&mut config, "below", 1.0);
+            }
+            default_number(&mut config, "window_minutes", 24.0 * 60.0);
         }
-        "error" => {
-            default_number(&mut config, "threshold", 10.0);
-            default_number(&mut config, "window_hours", 1.0);
-        }
-        // Tripled crawling against the previous day. Crawl volume is spiky by
-        // nature, so the bar is higher than for human traffic.
+        // More than ten errors in the hour.
+        "error" => default_number(&mut config, "threshold", 10.0),
+        // Three times the agent's own rate for this hour of the week. Crawl
+        // volume is spiky by nature, so the bar is higher than for people.
         "agent_surge" => {
-            default_number(&mut config, "threshold_pct", 200.0);
-            default_number(&mut config, "window_hours", 24.0);
+            let slug = config.get("agent").and_then(Value::as_str).unwrap_or("");
+            if slug.is_empty() {
+                return Err(Error::validation(
+                    "config.agent",
+                    "an agent surge alert has to name the agent it watches",
+                ));
+            }
+            if micaforge_agents::catalog::find_by_slug(slug).is_none() {
+                return Err(Error::validation(
+                    "config.agent",
+                    format!("`{slug}` is not a known agent; see /api/agents/catalog"),
+                ));
+            }
+            default_number(&mut config, "factor", 3.0);
         }
-        // Fifty fetches per answer-engine arrival, over a week. The Citation
-        // Gap needs a week to mean anything: a day of crawling with no arrivals
-        // is normal, a week of it is the story.
-        "citation_gap" => {
-            default_number(&mut config, "ratio", 50.0);
-            default_number(&mut config, "window_days", 7.0);
-        }
+        // Fifty fetches per answer-engine arrival, over the worker's week.
+        "citation_gap" => default_number(&mut config, "threshold", 50.0),
         _ => {}
     }
 
@@ -650,13 +690,7 @@ fn complete_config(kind: &str, supplied: Option<&Value>) -> Result<Value> {
 
     // Every threshold in every kind is a positive quantity, so one check covers
     // them all and a negative value cannot reach the worker.
-    for field in [
-        "threshold",
-        "threshold_pct",
-        "ratio",
-        "window_hours",
-        "window_days",
-    ] {
+    for field in ["sigma", "k", "factor", "threshold", "below", "above"] {
         if let Some(value) = config.get(field) {
             let Some(number) = value.as_f64() else {
                 return Err(Error::validation(
@@ -672,8 +706,33 @@ fn complete_config(kind: &str, supplied: Option<&Value>) -> Result<Value> {
             }
         }
     }
+    whole_in(&mut config, "window_minutes", 5, 24 * 60)?;
+    whole_in(&mut config, "weeks", 2, 52)?;
+    whole_in(&mut config, "min_events", 0, i64::from(u32::MAX))?;
 
-    Ok(Value::Object(config))
+    let config = Value::Object(config);
+    serde_json::from_value::<AlertConfig>(config.clone())
+        .map_err(|e| Error::validation("config", format!("is not usable: {e}")))?;
+    Ok(config)
+}
+
+/// Check that an optional whole-number setting lies in `min..=max`, and store
+/// it as an integer so the worker's unsigned fields can read it.
+fn whole_in(config: &mut Map<String, Value>, key: &str, min: i64, max: i64) -> Result<()> {
+    let Some(value) = config.get(key) else {
+        return Ok(());
+    };
+    let whole = value
+        .as_f64()
+        .filter(|n| n.fract() == 0.0 && (min as f64..=max as f64).contains(n));
+    let Some(n) = whole else {
+        return Err(Error::validation(
+            format!("config.{key}"),
+            format!("must be a whole number from {min} to {max}"),
+        ));
+    };
+    config.insert(key.to_string(), json!(n as i64));
+    Ok(())
 }
 
 /// Insert a string default when the key is absent.
@@ -701,19 +760,16 @@ async fn check_goal_reference(
         return Ok(());
     }
     let raw = config
-        .get("goal_id")
+        .get("goal")
         .and_then(Value::as_str)
-        .ok_or_else(|| Error::validation("config.goal_id", "must be a goal id"))?;
+        .ok_or_else(|| Error::validation("config.goal", "must be a goal id"))?;
     let goal_id = raw
         .parse::<Uuid>()
-        .map_err(|_| Error::validation("config.goal_id", "is not a goal id"))?;
+        .map_err(|_| Error::validation("config.goal", "is not a goal id"))?;
 
     let goal = goals::get(&st.pg, goal_id).await?;
     if goal.site_id != site_id {
-        return Err(Error::validation(
-            "config.goal_id",
-            "belongs to another site",
-        ));
+        return Err(Error::validation("config.goal", "belongs to another site"));
     }
     Ok(())
 }
@@ -894,52 +950,73 @@ pub(crate) mod tests {
     fn a_config_leaves_the_endpoint_complete() {
         let config = complete_config("spike", None).unwrap();
         assert_eq!(config["metric"], json!("visitors"));
-        assert_eq!(config["threshold_pct"], json!(100.0));
-        assert_eq!(config["window_hours"], json!(1.0));
         assert_eq!(config["cooldown_minutes"], json!(DEFAULT_COOLDOWN_MINUTES));
     }
 
     #[test]
     fn a_supplied_value_is_never_overwritten_by_a_default() {
-        let config = complete_config(
-            "drop",
-            Some(&json!({ "threshold_pct": 20, "metric": "sessions" })),
-        )
-        .unwrap();
-        assert_eq!(config["threshold_pct"], json!(20));
-        assert_eq!(config["metric"], json!("sessions"));
-        // The field the operator did not set is still filled in.
-        assert_eq!(config["window_hours"], json!(24.0));
+        let config =
+            complete_config("drop", Some(&json!({ "sigma": 2, "metric": "pageviews" }))).unwrap();
+        assert_eq!(config["sigma"], json!(2));
+        assert_eq!(config["metric"], json!("pageviews"));
+    }
+
+    #[test]
+    fn a_key_the_worker_does_not_read_is_refused() {
+        assert_eq!(
+            complete_config("spike", Some(&json!({ "multiple": 3 })))
+                .unwrap_err()
+                .field(),
+            Some("config.multiple")
+        );
+        assert!(complete_config("drop", Some(&json!({ "metric": "sessions" }))).is_err());
     }
 
     #[test]
     fn a_goal_alert_must_name_its_goal() {
         assert_eq!(
             complete_config("goal", None).unwrap_err().field(),
-            Some("config.goal_id")
+            Some("config.goal")
         );
-        assert!(complete_config(
+        let config = complete_config(
             "goal",
-            Some(&json!({ "goal_id": "018f8f00-0000-7000-8000-000000000000" }))
+            Some(&json!({ "goal": "018f8f00-0000-7000-8000-000000000000" })),
         )
-        .is_ok());
+        .unwrap();
+        assert_eq!(config["below"], json!(1.0));
+        assert_eq!(config["window_minutes"], json!(1440));
+    }
+
+    #[test]
+    fn an_agent_surge_alert_must_name_a_known_agent() {
+        assert_eq!(
+            complete_config("agent_surge", None).unwrap_err().field(),
+            Some("config.agent")
+        );
+        assert!(
+            complete_config("agent_surge", Some(&json!({ "agent": "no-such-agent" }))).is_err()
+        );
+        let slug = micaforge_agents::catalog::CATALOG[0].slug;
+        let config = complete_config("agent_surge", Some(&json!({ "agent": slug }))).unwrap();
+        assert_eq!(config["factor"], json!(3.0));
     }
 
     #[test]
     fn thresholds_have_to_be_positive_numbers() {
         assert_eq!(
-            complete_config("spike", Some(&json!({ "threshold_pct": -5 })))
+            complete_config("spike", Some(&json!({ "sigma": -5 })))
                 .unwrap_err()
                 .field(),
-            Some("config.threshold_pct")
+            Some("config.sigma")
         );
         assert_eq!(
-            complete_config("spike", Some(&json!({ "threshold_pct": 0 })))
+            complete_config("error", Some(&json!({ "threshold": 0 })))
                 .unwrap_err()
                 .field(),
-            Some("config.threshold_pct")
+            Some("config.threshold")
         );
-        assert!(complete_config("spike", Some(&json!({ "window_hours": "soon" }))).is_err());
+        assert!(complete_config("spike", Some(&json!({ "window_minutes": "soon" }))).is_err());
+        assert!(complete_config("spike", Some(&json!({ "window_minutes": 2 }))).is_err());
         assert!(complete_config("spike", Some(&json!(["not", "an", "object"]))).is_err());
     }
 
@@ -952,10 +1029,9 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_citation_gap_alert_defaults_to_a_week() {
+    fn the_citation_gap_alert_has_a_ratio() {
         let config = complete_config("citation_gap", None).unwrap();
-        assert_eq!(config["window_days"], json!(7.0));
-        assert_eq!(config["ratio"], json!(50.0));
+        assert_eq!(config["threshold"], json!(50.0));
     }
 
     #[test]

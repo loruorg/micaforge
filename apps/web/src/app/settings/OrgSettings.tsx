@@ -33,27 +33,37 @@ export interface Org {
   name: string;
   slug: string;
   owner_id: string;
-  role?: Role;
+  created_at: string;
+  role: Role;
+  /** Sent by the list and a single read; null after an edit. */
+  site_count: number | null;
 }
 
 export interface Member {
   user_id: string;
   name: string;
   email: string;
+  avatar_url: string | null;
   role: Role;
-  created_at?: string;
+  is_owner: boolean;
+  joined_at: string;
 }
 
 interface Invite {
   id: string;
+  org_id: string;
   email: string;
   role: Role;
+  invited_by: string;
   created_at: string;
-  expires_at?: string | null;
-  /** The acceptance link. Returned when an invitation is created or sent again. */
-  link?: string;
+  expires_at: string;
+}
+
+/** An invitation as created or sent again: with its link, which is shown once. */
+interface IssuedInvite extends Invite {
+  link: string;
   /** False when this install sends no email, so the link has to be passed on by hand. */
-  emailed?: boolean;
+  emailed: boolean;
 }
 
 export const ROLE_NAME: Record<Role, string> = {
@@ -115,7 +125,7 @@ export function OrgSettings() {
 
   const setRole = useMutation({
     mutationFn: (v: { userId: string; role: Role }) =>
-      api.patch<Member>(`/api/orgs/${orgId}/members/${v.userId}`, { role: v.role }),
+      api.patch<{ user_id: string; role: Role; joined_at: string }>(`/api/orgs/${orgId}/members/${v.userId}`, { role: v.role }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["settings", "members", orgId] }),
   });
 
@@ -129,7 +139,7 @@ export function OrgSettings() {
 
   const invite = useMutation({
     mutationFn: () =>
-      api.post<Invite>(`/api/orgs/${orgId}/invitations`, { email: inviteEmail, role: inviteRole }),
+      api.post<IssuedInvite>(`/api/orgs/${orgId}/invitations`, { email: inviteEmail, role: inviteRole }),
     onSuccess: () => {
       setInviteEmail("");
       void qc.invalidateQueries({ queryKey: ["settings", "invites", orgId] });
@@ -146,7 +156,7 @@ export function OrgSettings() {
   // the invitation can still reach the person.
   const resendInvite = useMutation({
     mutationFn: (id: string) =>
-      api.post<Invite>(`/api/orgs/${orgId}/invitations/${id}/resend`).then((r) => r.data),
+      api.post<IssuedInvite>(`/api/orgs/${orgId}/invitations/${id}/resend`).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["settings", "invites", orgId] }),
   });
 
@@ -195,7 +205,7 @@ export function OrgSettings() {
       key: "since",
       head: "Joined",
       width: "16%",
-      render: (m) => <span className="mf-data">{m.created_at ? ago(m.created_at) : "–"}</span>,
+      render: (m) => <span className="mf-data">{ago(m.joined_at)}</span>,
     },
     {
       key: "act",
@@ -417,9 +427,7 @@ export function OrgSettings() {
                   This install sends no email, so nothing went to {resendInvite.data.email}. Copy the new
                   link and pass it on yourself. The old link no longer works.
                 </Note>
-                {resendInvite.data.link ? (
-                  <CopyField label="New invitation link" value={resendInvite.data.link} />
-                ) : null}
+                <CopyField label="New invitation link" value={resendInvite.data.link} />
               </>
             ) : (
               <div className="mf-set-row">

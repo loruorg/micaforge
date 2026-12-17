@@ -494,14 +494,14 @@ export function ShareScreen() {
                   {
                     key: "bounce",
                     label: "Bounce rate",
-                    value: overview.isPending ? "–" : pct((overview.data?.bounce_rate ?? 0) / 100),
+                    value: overview.data?.bounce_rate == null ? "–" : pct(overview.data.bounce_rate / 100),
                     delta: overview.data ? delta(overview.data.bounce_rate, before?.bounce_rate) : null,
                     inverse: true,
                   },
                   {
                     key: "duration",
                     label: "Time on site",
-                    value: overview.isPending ? "–" : duration(overview.data?.avg_duration_s ?? 0),
+                    value: overview.data?.avg_duration_s == null ? "–" : duration(overview.data.avg_duration_s),
                     delta: overview.data ? delta(overview.data.avg_duration_s, before?.avg_duration_s) : null,
                   },
                 ]}
