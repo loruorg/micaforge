@@ -413,8 +413,8 @@ jobs:
           OWNER: ${{ needs.check.outputs.owner }}
         run: |
           for image in micaforge micaforge-web; do
-            visibility=$(gh api "orgs/$OWNER/packages/container/$image" --jq .visibility 2>/dev/null || echo unknown)
+            visibility=$(gh api "orgs/$OWNER/packages/container/$image" --jq .visibility 2>/dev/null) || visibility="not readable"
             if [ "$visibility" != public ]; then
-              echo "::warning::ghcr.io/$OWNER/$image is $visibility. Make it public: https://github.com/orgs/$OWNER/packages/container/$image/settings"
+              echo "::warning::ghcr.io/$OWNER/$image is $visibility. If it is not public, make it public: https://github.com/orgs/$OWNER/packages/container/$image/settings"
             fi
           done
