@@ -37,12 +37,13 @@ import type { AgentBreakdownRow, AgentIdentity, AgentSeriesResponse, MachineEnv 
 
 /* ── the pivot ──────────────────────────────────────────────────────────── */
 
-type Pivot = "agent_id" | "operator" | "purpose" | "pathname" | "status";
+type Pivot = "agent_id" | "operator" | "purpose" | "format" | "pathname" | "status";
 
 const PIVOTS: { v: Pivot; label: string }[] = [
   { v: "agent_id", label: "Crawler" },
   { v: "operator", label: "Operator" },
   { v: "purpose", label: "Purpose" },
+  { v: "format", label: "Format" },
   { v: "pathname", label: "Path" },
   { v: "status", label: "Status" },
 ];
@@ -392,6 +393,26 @@ function AgentSheet({
       ];
     }
 
+    if (pivot === "format") {
+      return [
+        {
+          key: "format",
+          head: "Format",
+          width: "34%",
+          render: (r) => (
+            <button type="button" className="mf-cellkey" onClick={() => filterTo("format", r.key)}>
+              {r.label || r.key}
+            </button>
+          ),
+          share: (r) => r.share,
+        },
+        fetches,
+        paths,
+        served,
+        { key: "share", head: "Share", numeric: true, render: (r) => <span className="mf-data">{pct(r.share ?? 0)}</span> },
+      ];
+    }
+
     if (pivot === "pathname") {
       return [
         {
@@ -440,7 +461,7 @@ function AgentSheet({
     <Panel>
       <PanelHead
         title="Who fetched"
-        note="Group the same period by crawler, operator, purpose, path or status. Select a crawler row to see its details; select any other row to filter the whole screen to that value."
+        note="Group the same period by crawler, operator, purpose, format, path or status. Format says what they read: HTML pages, Markdown, llms.txt and other files. Select a crawler row to see its details; select any other row to filter the whole screen to that value."
         actions={
           <div className="mf-pivot" role="group" aria-label="Group by">
             {PIVOTS.map((p) => (

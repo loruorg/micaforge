@@ -74,7 +74,8 @@ overrides the site's timezone. `compare`: none, previous, year.\n\n\
 A call without it reports people only.\n\n\
 ## Dimensions\n\
 {DIMENSION_NAMES}. Agents record only hostname, pathname, querystring, country, asn_org, \
-agent_id, operator, purpose, verified, robots_allowed, status and content_type. \
+agent_id, operator, purpose, verified, robots_allowed, status, content_type and format \
+(html, markdown, llms_txt, robots_txt, sitemap, feed, json, other: what was fetched). \
 `get_site_schema` lists the event names, `props.<key>` keys, flag keys and UTM values a site \
 has.\n\n\
 ## Metrics for `run_report`\n\

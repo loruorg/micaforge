@@ -279,6 +279,7 @@ fn dimension_available(d: &Dimension, source: Source) -> bool {
                 | D::RobotsAllowed
                 | D::Status
                 | D::ContentType
+                | D::Format
         ),
         Source::One(Table::AgentEvents) | Source::One(Table::BotEvents) => matches!(
             d,
@@ -294,6 +295,7 @@ fn dimension_available(d: &Dimension, source: Source) -> bool {
                 | D::RobotsAllowed
                 | D::Status
                 | D::ContentType
+                | D::Format
         ),
         // The stored rollup keeps how a visit arrived in one `visit` tuple,
         // which a filter does not read.
@@ -351,6 +353,7 @@ fn dimension_available(d: &Dimension, source: Source) -> bool {
                 | D::RobotsAllowed
                 | D::Status
                 | D::ContentType
+                | D::Format
         ),
     }
 }

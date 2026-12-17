@@ -3,7 +3,7 @@ title: "robots.txt and llms.txt"
 description: "What your site said, what the agents did, and the difference between the two."
 group: "agents"
 order: 4
-updated: 2026-08-22
+updated: 2026-12-18
 ---
 
 You write `robots.txt`. You may now also write `llms.txt`. Neither file tells you whether
@@ -57,6 +57,28 @@ edit to your `robots.txt`:
 
 - `robots_allowed`: `1` allowed, `0` disallowed, `-1` no rule reached this agent
 - `llms_listed`: `1` listed, `0` absent, `-1` no `llms.txt`
+
+## Which files they read
+
+**AI crawlers → Who fetched → Format** groups every fetch by what was fetched, so you can
+see whether agents read your `llms.txt` and your Markdown pages, or only your HTML:
+
+| Format | A fetch of |
+|---|---|
+| HTML pages | a path ending `.html` or `.htm`, a path whose last part has no dot, or a `text/html` response |
+| Markdown | a path ending `.md` or `.mdx`, or a `text/markdown` response |
+| llms.txt | `llms.txt` or `llms-full.txt` |
+| robots.txt | `robots.txt` |
+| Sitemaps | `sitemap*.xml`, also gzipped |
+| Feeds | `.rss`, `.atom`, `/feed`, `/rss` or `/atom`, or an RSS or Atom response |
+| JSON | a path ending `.json`, or an `application/json` response |
+| Other files | anything else: images, scripts, PDFs |
+
+The machine files come first, so `llms.txt` is never counted as a text file. The response
+type decides only where the path does not, and only when your shipper sends it. Click a row
+to filter every panel to that format. The same grouping is the `format` dimension of the
+API: `GET /api/agents/breakdown?dimension=format`, or a filter such as
+`{ "dimension": "format", "op": "is", "value": "markdown" }`.
 
 ## Two restraints on the violation report
 

@@ -431,3 +431,99 @@ async fn the_report_funnel_realtime_and_catalog_read_a_live_store() {
         .await
         .expect("the throwaway database is dropped");
 }
+
+/// The agent `format` dimension's expression against ClickHouse: every path
+/// lands in the bucket the contract names, and a content type decides only
+/// where the path does not.
+#[tokio::test]
+#[ignore = "needs a ClickHouse server"]
+async fn agent_fetches_group_by_format() {
+    let raw = std::env::var("MICAFORGE_TEST_CLICKHOUSE_URL")
+        .expect("set MICAFORGE_TEST_CLICKHOUSE_URL to run this test");
+    let url = url::Url::parse(&raw).expect("a URL");
+    let base = format!(
+        "{}://{}:{}",
+        url.scheme(),
+        url.host_str().expect("a host"),
+        url.port().unwrap_or(8123)
+    );
+    let db = format!("mf_live_format_{}", std::process::id());
+    let ch = Ch::connect(&base, &db, url.username(), url.password().unwrap_or("")).unwrap();
+    ch.init_schema().await.expect("the schema is created");
+
+    let paths = [
+        ("/", "", "html"),
+        ("/docs/intro", "", "html"),
+        ("/docs/page.html", "", "html"),
+        ("/docs/intro.md", "", "markdown"),
+        ("/docs/intro", "text/markdown; charset=utf-8", "markdown"),
+        ("/llms.txt", "", "llms_txt"),
+        ("/docs/llms-full.txt", "", "llms_txt"),
+        ("/robots.txt", "", "robots_txt"),
+        ("/sitemap.xml", "", "sitemap"),
+        ("/sitemap-0.xml.gz", "", "sitemap"),
+        ("/feed.xml", "", "feed"),
+        ("/blog/rss/", "", "feed"),
+        ("/api/data.json", "", "json"),
+        ("/logo.png", "", "other"),
+    ];
+    let rows: Vec<AgentEventRow> = paths
+        .iter()
+        .enumerate()
+        .map(|(i, (path, content_type, _))| {
+            let mut row = fetch(10 + i as i64, "gptbot", "openai", path, "ip");
+            row.content_type = (*content_type).into();
+            row
+        })
+        .collect();
+    insert(&ch, "agent_events", &rows).await;
+
+    let end = Utc::now() + Duration::minutes(1);
+    let env = QueryEnvelope {
+        site: SITE,
+        range: TimeRange::new(end - Duration::hours(2), end, chrono_tz::UTC),
+        compare: Compare::None,
+        granularity: Granularity::Hour,
+        filters: None,
+        audience: Audience::Agent,
+        limit: 100,
+        page: 1,
+    };
+    let breakdown =
+        micaforge_query::agents_q::breakdown(&ch, &env, &Dimension::parse("format").unwrap())
+            .await
+            .expect("the format breakdown reads");
+    let count = |key: &str| {
+        breakdown
+            .iter()
+            .find(|r| r.key == key)
+            .map(|r| r.fetches)
+            .unwrap_or(0)
+    };
+    for format in micaforge_core::AGENT_FORMATS {
+        let want = paths.iter().filter(|(_, _, f)| *f == format).count() as u64;
+        assert_eq!(count(format), want, "{format}");
+    }
+    let html = breakdown.iter().find(|r| r.key == "html").unwrap();
+    assert_eq!(html.label, "HTML pages");
+
+    // The same expression filters.
+    let mut only_markdown = env.clone();
+    only_markdown.filters = Some(micaforge_core::FilterGroup::and(vec![
+        micaforge_core::FilterNode::Leaf(micaforge_core::Filter::new(
+            Dimension::parse("format").unwrap(),
+            micaforge_core::FilterOp::Is,
+            micaforge_core::FilterValue::One("markdown".into()),
+        )),
+    ]));
+    let overview = micaforge_query::agents_q::overview(&ch, &only_markdown)
+        .await
+        .expect("a filtered overview reads");
+    assert_eq!(overview.fetches, 2);
+
+    ch.client()
+        .query(&format!("DROP DATABASE IF EXISTS {db}"))
+        .execute()
+        .await
+        .expect("the throwaway database is dropped");
+}

@@ -110,6 +110,7 @@ export const FILTER_DIMENSIONS: { group: string; items: { v: string; label: stri
       { v: "robots_allowed", label: "Allowed by robots.txt" },
       { v: "status", label: "Status code" },
       { v: "content_type", label: "Content type" },
+      { v: "format", label: "Format" },
     ],
   },
   {

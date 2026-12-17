@@ -342,7 +342,13 @@ type FilterGroup = { logic: "and" | "or"; filters: (Filter | FilterGroup)[] };
 `screen_class` `language` `timezone` `country` `region` `city` `asn_org` `is_datacenter`
 `event_name` `props.<key>` `goal` `visitor_id` `identified_id` `experiment` `variant`
 `flag.<key>` `revenue` `agent_id` `operator` `purpose` `verified` `robots_allowed`
-`status` `content_type`.
+`status` `content_type` `format`.
+
+`format` is derived on the agent trace from `pathname` and `content_type`, first match wins:
+`llms_txt` (`/llms.txt`, `/llms-full.txt`), `robots_txt`, `sitemap` (`sitemap*.xml`, `.gz`
+too), `markdown` (`.md`, `.mdx`, a `text/markdown` type), `feed` (`.rss`, `.atom`, `/feed`,
+`/rss`, `/atom`, an RSS or Atom type), `json` (`.json`, `application/json`), `html` (`.html`,
+`.htm`, a last segment with no dot, a `text/html` type), else `other`.
 
 A condition on `channel`, `source`, `referrer`, `referrer_host` or a `utm_*` dimension
 selects whole visits: it keeps every event of each visit whose first event in the window
@@ -479,7 +485,7 @@ GET /api/export/raw              ZIP of raw events, errors, web vitals (csv|json
 **Agent + Citation Gap (the wedge)**
 ```
 GET /api/agents/overview         fetches, unique agents, verified share, bytes, top operators
-GET /api/agents/breakdown        ?dimension=agent_id|operator|purpose|pathname|status: key, label,
+GET /api/agents/breakdown        ?dimension=agent_id|operator|purpose|format|pathname|status: key, label,
                                  fetches, unique_paths, bytes, verified_pct, last_seen, share; a
                                  catalog crawler's row adds operator, purpose, docs_url,
                                  respects_robots, verified (verified | unverified: nothing to check

@@ -767,8 +767,8 @@ querystring, hash, referrer, referrer_host, channel, source, utm_source, utm_med
 utm_campaign, utm_term, utm_content, browser, browser_version, os, os_version, device_type, \
 screen_class, language, timezone, country, region, city, asn_org, is_datacenter, event_name, \
 goal, visitor_id, identified_id, experiment, variant, revenue, agent_id, operator, purpose, \
-verified, robots_allowed, status, content_type, and the open forms `props.<key>` and \
-`flag.<key>`";
+verified, robots_allowed, status, content_type, format, and the open forms `props.<key>` \
+and `flag.<key>`";
 
 /// The query-envelope properties every site-scoped tool accepts.
 ///

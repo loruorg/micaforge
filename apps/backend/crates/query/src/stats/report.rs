@@ -102,6 +102,7 @@ const FIXED_DIMENSIONS: &[&str] = &[
     "robots_allowed",
     "status",
     "content_type",
+    "format",
 ];
 
 /// The metrics the human trace answers.

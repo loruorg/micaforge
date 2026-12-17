@@ -280,8 +280,9 @@ struct AgentBreakdownRawRow {
 /// `GET /api/agents/breakdown`.
 ///
 /// The dimension must be one the agent trace records — `agent_id`, `operator`,
-/// `purpose`, `pathname`, `status`, `content_type`, `country`, `asn_org`,
-/// `verified` or `robots_allowed`. Asking for `browser` here is refused rather
+/// `purpose`, `pathname`, `status`, `content_type`, `format` (derived from the
+/// path and content type), `country`, `asn_org`, `verified` or
+/// `robots_allowed`. Asking for `browser` here is refused rather
 /// than answered with zeros: a crawler does not have one.
 pub async fn breakdown(
     ch: &Ch,
@@ -503,7 +504,23 @@ fn label_for_agent_key(column: &str, key: &str) -> String {
         // The catalog is the authority on how a company spells its own name.
         "operator" => micaforge_agents::catalog::operator_display(key).to_string(),
         "purpose" => micaforge_agents::catalog::purpose_display(key).to_string(),
+        "format" => format_display(key).to_string(),
         _ => key.to_string(),
+    }
+}
+
+/// The words for an agent `format` value ([`micaforge_core::AGENT_FORMATS`]).
+pub fn format_display(key: &str) -> &str {
+    match key {
+        "html" => "HTML pages",
+        "markdown" => "Markdown",
+        "llms_txt" => "llms.txt",
+        "robots_txt" => "robots.txt",
+        "sitemap" => "Sitemaps",
+        "feed" => "Feeds",
+        "json" => "JSON",
+        "other" => "Other files",
+        other => other,
     }
 }
 
@@ -729,7 +746,16 @@ fn derive_robots(directive: &str) -> i8 {
 
 #[cfg(test)]
 mod tests {
-    use super::Verification;
+    use super::{format_display, label_for_agent_key, Verification};
+
+    #[test]
+    fn every_format_has_words_of_its_own() {
+        for key in micaforge_core::AGENT_FORMATS {
+            assert_ne!(format_display(key), key, "{key}");
+            assert_eq!(label_for_agent_key("format", key), format_display(key));
+        }
+        assert_eq!(format_display("llms_txt"), "llms.txt");
+    }
 
     /// GPTBot's operator publishes ranges, so a fetch from elsewhere failed
     /// the check; a crawler with nothing to check against is unverified.

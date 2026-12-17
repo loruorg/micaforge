@@ -336,6 +336,7 @@ fn agent_dimension(raw: Option<&str>) -> micaforge_core::Result<Dimension> {
             | Dimension::RobotsAllowed
             | Dimension::Status
             | Dimension::ContentType
+            | Dimension::Format
             | Dimension::Hostname
             | Dimension::Pathname
             | Dimension::Querystring
@@ -349,7 +350,7 @@ fn agent_dimension(raw: Option<&str>) -> micaforge_core::Result<Dimension> {
             format!(
                 "`{raw}` is not recorded on the agent trace; \
                  use agent_id, operator, purpose, verified, robots_allowed, status, \
-                 content_type, hostname, pathname, querystring, country or asn_org"
+                 content_type, format, hostname, pathname, querystring, country or asn_org"
             ),
         ));
     }

@@ -555,11 +555,48 @@ pub enum Dimension {
     Status,
     /// Response content type.
     ContentType,
+    /// What kind of file an agent fetched, derived from the path and the
+    /// content type: see [`AGENT_FORMATS`] and [`Dimension::column_expr`].
+    Format,
     /// A custom event property, written `props.<key>` on the wire.
     Prop(String),
     /// A feature-flag exposure, written `flag.<key>` on the wire.
     Flag(String),
 }
+
+/// The values of the agent `format` dimension, in the order a reader is shown
+/// them: `html` (a page), `markdown` (a `.md` or `.mdx` path, or a Markdown
+/// content type), `llms_txt` (`llms.txt` or `llms-full.txt`), `robots_txt`,
+/// `sitemap`, `feed` (RSS or Atom), `json`, and `other` for every other file.
+pub const AGENT_FORMATS: [&str; 8] = [
+    "html",
+    "markdown",
+    "llms_txt",
+    "robots_txt",
+    "sitemap",
+    "feed",
+    "json",
+    "other",
+];
+
+/// The `format` of an agent fetch. The named machine files come first, so
+/// `/llms.txt` is never "other" and `/sitemap.xml` never a feed; a content type
+/// decides only where the path does not. A path whose last segment has no dot,
+/// or ends `.html`/`.htm`, is a page. No `?` anywhere: the statement binder
+/// reads every `?` as a parameter slot, so an optional part is `{0,1}`.
+const FORMAT_EXPR: &str = r"multiIf(
+  match(lower(pathname), '/llms(-full){0,1}\\.txt$'), 'llms_txt',
+  endsWith(lower(pathname), '/robots.txt'), 'robots_txt',
+  match(lower(pathname), '/sitemap[^/]*\\.xml(\\.gz){0,1}$'), 'sitemap',
+  match(lower(pathname), '\\.mdx{0,1}$')
+    OR match(lower(toString(content_type)), '^text/(x-){0,1}markdown'), 'markdown',
+  match(lower(pathname), '(\\.(rss|atom)|/(feed|rss|atom)(\\.xml){0,1}/{0,1})$')
+    OR match(lower(toString(content_type)), '^application/(rss|atom)\\+xml'), 'feed',
+  endsWith(lower(pathname), '.json')
+    OR startsWith(lower(toString(content_type)), 'application/json'), 'json',
+  startsWith(lower(toString(content_type)), 'text/html')
+    OR match(lower(pathname), '(\\.html{0,1}|/[^/.]*)$'), 'html',
+  'other')";
 
 /// `column` with the value cleared on an `internal` hit, whose referrer is the
 /// site itself.
@@ -627,6 +664,7 @@ impl Dimension {
             "robots_allowed" => Dimension::RobotsAllowed,
             "status" => Dimension::Status,
             "content_type" => Dimension::ContentType,
+            "format" => Dimension::Format,
             other => {
                 return Err(Error::validation(
                     "dimension",
@@ -683,6 +721,7 @@ impl Dimension {
             Dimension::RobotsAllowed => "robots_allowed",
             Dimension::Status => "status",
             Dimension::ContentType => "content_type",
+            Dimension::Format => "format",
             Dimension::Prop(key) => return format!("props.{key}"),
             Dimension::Flag(key) => return format!("flag.{key}"),
         };
@@ -739,6 +778,8 @@ impl Dimension {
 
             Dimension::Goal => ("event_name".to_string(), Vec::new()),
 
+            Dimension::Format => (FORMAT_EXPR.to_string(), Vec::new()),
+
             // A hit from the site's own pages is navigation, not acquisition:
             // its referrer is the site itself, so it names no source. Rows
             // stored before ingest cleared the source are masked here too.
@@ -768,7 +809,8 @@ impl Dimension {
             | Dimension::Verified
             | Dimension::RobotsAllowed
             | Dimension::Status
-            | Dimension::ContentType => Table::AgentEvents,
+            | Dimension::ContentType
+            | Dimension::Format => Table::AgentEvents,
             _ => Table::Events,
         }
     }
@@ -1674,6 +1716,19 @@ impl<T> Default for Paged<T> {
 mod tests {
     use super::*;
 
+    /// The binder reads every `?` as a parameter slot, so a derived expression
+    /// with a literal one would shift every bound value after it.
+    #[test]
+    fn the_format_expression_has_no_parameter_slot() {
+        let (expr, params) = Dimension::Format.column_expr();
+        assert!(!expr.contains('?'));
+        assert!(params.is_empty());
+        for format in AGENT_FORMATS {
+            assert!(expr.contains(&format!("'{format}'")), "{format}");
+        }
+        assert_eq!(Dimension::Format.table(), Table::AgentEvents);
+    }
+
     /// Every dimension the contract lists must parse, round-trip, and produce a
     /// bindable expression. This is the test that catches a rename in §3.2.
     #[test]
@@ -1722,6 +1777,7 @@ mod tests {
             "robots_allowed",
             "status",
             "content_type",
+            "format",
         ];
 
         assert!(

@@ -18,6 +18,7 @@ const AGENT_DIMENSIONS: &[&str] = &[
     "pathname",
     "status",
     "content_type",
+    "format",
     "country",
     "asn_org",
     "verified",
@@ -41,9 +42,10 @@ impl Tool for AgentTraffic {
         "AI crawler and bot traffic (agents, not people): total fetches, distinct agents, the \
          share verified against the operator's published addresses, bytes served, the busiest \
          operators and purposes, plus a ranked breakdown by `dimension` (agent_id by default; \
-         also operator, purpose, pathname, status, content_type, country, asn_org, verified, \
-         robots_allowed). Use it for questions about GPTBot, ClaudeBot, PerplexityBot and \
-         other crawlers."
+         also operator, purpose, pathname, status, content_type, format, country, asn_org, \
+         verified, robots_allowed). `format` groups fetches into html, markdown, llms_txt, \
+         robots_txt, sitemap, feed, json and other. Use it for questions about GPTBot, \
+         ClaudeBot, PerplexityBot and other crawlers, and which files they read."
     }
 
     fn parameters(&self) -> Json {
