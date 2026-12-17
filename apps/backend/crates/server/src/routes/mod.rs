@@ -330,7 +330,7 @@ pub(crate) mod tests {
             .filter_map(|rest| rest.strip_suffix(';'))
             .filter(|module| !module.starts_with("mcp_"))
             .collect();
-        assert_eq!(declared.len(), 46, "a module was added or removed");
+        assert_eq!(declared.len(), 47, "a module was added or removed");
 
         for module in declared {
             // Preceded by `(` or a space, so `auth` is not counted inside `oauth`.
