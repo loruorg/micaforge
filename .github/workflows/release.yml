@@ -1,19 +1,25 @@
 # Micaforge release.
 #
-# Push a tag named v<version> (v0.1.0) and this publishes:
+# Push a tag named v<version> (v1.0.0) and this publishes:
 #
 #   ghcr.io/<owner>/micaforge:<version>       the server, with the tracker in it
 #   ghcr.io/<owner>/micaforge-web:<version>   Caddy with the built web app
-#   @micaforge/sdk, @micaforge/sdk-server,
-#   @micaforge/mcp                            on npm, with provenance
-#   a GitHub release with generated notes
+#   @micaforge/sdk, sdk-server, mcp, scan,
+#   devtools and nuxt                         on npm, with provenance
+#   a GitHub release
+#
+# Order: versions agree, images build and push by digest, the stack built from
+# those digests passes the smoke test on both architectures, then the image tags
+# move, the images are signed, npm publishes, and the GitHub release is written.
+# Nothing public changes until the smoke test passes.
+#
+# Every step can run again: "Re-run failed jobs" after a failure skips what is
+# already published.
 #
 # Both images are built for amd64 and arm64, each on a native runner: the server
 # is a Rust release build with LTO, and under QEMU emulation that takes hours.
-#
-# The tag must match the version in every manifest, or nothing is published. A
-# release whose image says one version and whose tracker says another is worse
-# than no release.
+# No cache is read or written here, so nothing a pull request wrote can reach a
+# release.
 
 name: Release
 
@@ -21,8 +27,7 @@ on:
   push:
     tags: ["v*.*.*"]
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -33,33 +38,28 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------
+  # The tag must match every manifest and version constant, or nothing is
+  # published. A release whose image says one version and whose tracker says
+  # another is worse than no release.
   check:
     name: Versions agree
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       version: ${{ steps.v.outputs.version }}
       owner: ${{ steps.v.outputs.owner }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - id: v
         name: Compare the tag with every manifest
         run: |
           version="${GITHUB_REF_NAME#v}"
-          fail=0
-          for manifest in package.json apps/web/package.json packages/sdk/package.json packages/sdk-server/package.json packages/mcp/package.json; do
-            found=$(node -p "require('./$manifest').version || ''")
-            if [ -n "$found" ] && [ "$found" != "$version" ]; then
-              echo "::error file=$manifest::version is $found, the tag says $version"
-              fail=1
-            fi
-          done
-          cargo_version=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' apps/backend/Cargo.toml)
-          if [ "$cargo_version" != "$version" ]; then
-            echo "::error file=apps/backend/Cargo.toml::workspace version is $cargo_version, the tag says $version"
-            fail=1
-          fi
-          [ "$fail" = 0 ] || exit 1
+          node scripts/version.mjs "$version"
           echo "version=$version" >>"$GITHUB_OUTPUT"
           # Image names must be lower case; an owner name need not be.
           echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >>"$GITHUB_OUTPUT"
@@ -88,20 +88,24 @@ jobs:
           - target: web
             image: micaforge-web
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Pushed by digest only. The tags are written once, by the merge job,
-      # after both architectures exist, so no tag ever points at half a release.
+      # Pushed by digest only. The tags are written once, by the manifests job,
+      # after both architectures exist and pass the smoke test, so no tag ever
+      # points at half a release. The SBOM and the build provenance are attached
+      # to the image as attestations.
       - id: build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: ${{ matrix.target }}
@@ -112,32 +116,129 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.licenses=AGPL-3.0-only
           outputs: type=image,name=${{ env.REGISTRY }}/${{ needs.check.outputs.owner }}/${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ matrix.target }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.target }}-${{ matrix.arch }}
           provenance: mode=max
           sbom: true
 
       - name: Record the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          mkdir -p /tmp/digests
-          digest="${{ steps.build.outputs.digest }}"
-          touch "/tmp/digests/${digest#sha256:}"
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digests-${{ matrix.target }}-${{ matrix.arch }}
-          path: /tmp/digests/*
+          path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
+
+  # ---------------------------------------------------------------------
+  # The pushed images, by digest, run as an operator's install would run them:
+  # the same smoke test as CI, but on the real release build, on both
+  # architectures. Then a vulnerability scan: a critical one with a fix
+  # available stops the release.
+  smoke:
+    name: Smoke test (${{ matrix.arch }})
+    needs: [check, images]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*-${{ matrix.arch }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # docker-compose.yml runs micaforge:local and micaforge-web:local when
+      # .env names no registry, so the pulled digests take those names.
+      - name: Pull the images
+        env:
+          OWNER: ${{ needs.check.outputs.owner }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          for pair in server:micaforge web:micaforge-web; do
+            target="${pair%%:*}" image="${pair#*:}"
+            digest=$(ls "$RUNNER_TEMP/digests/digests-$target-$ARCH")
+            docker pull "$REGISTRY/$OWNER/$image@sha256:$digest"
+            docker tag "$REGISTRY/$OWNER/$image@sha256:$digest" "$image:local"
+          done
+
+      - name: Write .env
+        run: |
+          cp .env.example .env
+          {
+            echo "MICAFORGE_SECRET_KEY_BASE=$(openssl rand -base64 48 | tr -d '\n')"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+            echo "CLICKHOUSE_PASSWORD=$(openssl rand -hex 24)"
+            echo "ACME_EMAIL=ci@example.com"
+            echo "HTTPS_PORT=8443"
+          } >>.env
+
+      - name: Start the stack
+        run: docker compose up -d --no-build --wait --wait-timeout 300
+
+      - name: Smoke test
+        run: scripts/smoke.sh http://localhost
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 120
+
+      - name: Stop
+        if: always()
+        run: docker compose down -v
+
+      # The packages are the same on both architectures, so one scan is enough.
+      - name: Scan the server image
+        if: matrix.arch == 'amd64'
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: micaforge:local
+          only-fixed: true
+          severity-cutoff: critical
+          output-format: table
+
+      - name: Scan the web image
+        if: matrix.arch == 'amd64'
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: micaforge-web:local
+          only-fixed: true
+          severity-cutoff: critical
+          output-format: table
 
   # ---------------------------------------------------------------------
   manifests:
     name: ${{ matrix.image }} manifest
-    needs: [check, images]
+    needs: [check, smoke]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
+      # cosign signs with a short-lived certificate issued to this workflow.
+      id-token: write
     strategy:
       matrix:
         include:
@@ -146,59 +247,74 @@ jobs:
           - target: web
             image: micaforge-web
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: /tmp/digests
+          path: ${{ runner.temp }}/digests
           pattern: digests-${{ matrix.target }}-*
           merge-multiple: true
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # A pre-release (v0.2.0-rc.1) gets its own tag and never moves `latest`.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # A pre-release (v1.1.0-rc.1) gets its own tag and never moves `latest`
+      # or the minor tag.
       - name: Tag both architectures under one name
-        working-directory: /tmp/digests
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          NAME: ${{ env.REGISTRY }}/${{ needs.check.outputs.owner }}/${{ matrix.image }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          name="${{ env.REGISTRY }}/${{ needs.check.outputs.owner }}/${{ matrix.image }}"
-          version="${{ needs.check.outputs.version }}"
-          tags=(-t "$name:$version")
-          case "$version" in
+          tags=(-t "$NAME:$VERSION")
+          case "$VERSION" in
             *-*) ;;
-            *)
-              minor="${version%.*}"
-              tags+=(-t "$name:$minor" -t "$name:latest")
-              ;;
+            *) tags+=(-t "$NAME:${VERSION%.*}" -t "$NAME:latest") ;;
           esac
           sources=()
-          for digest in *; do sources+=("$name@sha256:$digest"); done
+          for digest in *; do sources+=("$NAME@sha256:$digest"); done
           docker buildx imagetools create "${tags[@]}" "${sources[@]}"
-          docker buildx imagetools inspect "$name:$version"
+          docker buildx imagetools inspect "$NAME:$VERSION"
+
+      # Keyless: the signature names this repository, this workflow and the
+      # tag. The release notes say how to verify it.
+      - name: Sign
+        env:
+          NAME: ${{ env.REGISTRY }}/${{ needs.check.outputs.owner }}/${{ matrix.image }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          digest=$(docker buildx imagetools inspect "$NAME:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+          cosign sign --yes "$NAME@$digest"
 
   # ---------------------------------------------------------------------
+  # npm trusted publishing: npm trusts this workflow and this environment, and
+  # no token is stored anywhere. Provenance is attached automatically.
   npm:
     name: npm packages
-    needs: check
+    needs: [check, smoke]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    environment: npm
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7
+      # Node 24 ships npm 11, which trusted publishing needs (11.5.1 or later).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Install
         run: pnpm install --frozen-lockfile
@@ -207,22 +323,29 @@ jobs:
       # what this job built.
       - name: Build and test
         run: |
-          pnpm --filter @micaforge/sdk build
-          pnpm --filter @micaforge/sdk test
-          pnpm --filter @micaforge/sdk-server build
-          pnpm --filter @micaforge/sdk-server test
-          # Plain JavaScript with no build step: what is tested is what is published.
-          pnpm --filter @micaforge/mcp test
+          pnpm --filter './packages/*' build
+          pnpm --filter './packages/*' test
 
+      # pnpm pack writes each tarball with workspace: ranges replaced by real
+      # versions; npm publishes the tarball. Dependencies go first, so the Nuxt
+      # module never exists on npm before the packages it needs.
       - name: Publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          version="${{ needs.check.outputs.version }}"
+          npm --version
           tag=latest
-          case "$version" in *-*) tag=next ;; esac
-          for pkg in packages/sdk packages/sdk-server packages/mcp; do
-            (cd "$pkg" && npm publish --provenance --access public --tag "$tag")
+          case "$VERSION" in *-*) tag=next ;; esac
+          dest="$RUNNER_TEMP/packs"
+          for pkg in sdk sdk-server mcp scan devtools nuxt; do
+            name=$(node -p "require('./packages/$pkg/package.json').name")
+            if [ -n "$(npm view "$name@$VERSION" version 2>/dev/null)" ]; then
+              echo "$name@$VERSION is already on npm"
+              continue
+            fi
+            (cd "packages/$pkg" && pnpm pack --pack-destination "$dest" >/dev/null)
+            tarball="$dest/$(echo "${name#@}" | tr / -)-$VERSION.tgz"
+            npm publish "$tarball" --access public --tag "$tag"
           done
 
   # ---------------------------------------------------------------------
@@ -230,31 +353,64 @@ jobs:
     name: GitHub release
     needs: [check, manifests, npm]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
+      packages: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
+      # The notes are .github/release-notes/<version>.md when it exists, then
+      # how to get the images and verify them, then GitHub's list of changes.
       - name: Create the release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          OWNER: ${{ needs.check.outputs.owner }}
         run: |
-          version="${{ needs.check.outputs.version }}"
-          owner="${{ needs.check.outputs.owner }}"
-          prerelease=()
-          case "$version" in *-*) prerelease=(--prerelease) ;; esac
-          cat >/tmp/notes.md <<NOTES
-          Images:
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "The release for $GITHUB_REF_NAME exists already."
+            exit 0
+          fi
+          notes="$RUNNER_TEMP/notes.md"
+          if [ -f ".github/release-notes/$VERSION.md" ]; then
+            cat ".github/release-notes/$VERSION.md" >"$notes"
+            echo >>"$notes"
+          fi
+          cat >>"$notes" <<NOTES
+          ## Images
 
-              ghcr.io/$owner/micaforge:$version
-              ghcr.io/$owner/micaforge-web:$version
+              ghcr.io/$OWNER/micaforge:$VERSION
+              ghcr.io/$OWNER/micaforge-web:$VERSION
 
-          Install or move an existing install to this release:
+          Both are signed. To verify one:
 
-              ./install.sh --version $version
+              cosign verify ghcr.io/$OWNER/micaforge:$VERSION \\
+                --certificate-oidc-issuer https://token.actions.githubusercontent.com \\
+                --certificate-identity https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/$GITHUB_REF_NAME
 
           NOTES
+          prerelease=()
+          case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" "${prerelease[@]}" \
-            --title "Micaforge $version" \
-            --notes-file /tmp/notes.md \
+            --verify-tag \
+            --title "Micaforge $VERSION" \
+            --notes-file "$notes" \
             --generate-notes
+
+      # A package's first push to ghcr.io is private, and install.sh cannot
+      # pull a private image. Making it public is one click and cannot be done
+      # from a workflow.
+      - name: Images are public
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ needs.check.outputs.owner }}
+        run: |
+          for image in micaforge micaforge-web; do
+            visibility=$(gh api "orgs/$OWNER/packages/container/$image" --jq .visibility 2>/dev/null || echo unknown)
+            if [ "$visibility" != public ]; then
+              echo "::warning::ghcr.io/$OWNER/$image is $visibility. Make it public: https://github.com/orgs/$OWNER/packages/container/$image/settings"
+            fi
+          done
