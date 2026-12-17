@@ -1,8 +1,0 @@
-# `cargo audit` policy for this workspace. CI runs it on every push.
-#
-# An advisory is ignored here only when the vulnerable code cannot be reached
-# from this workspace, and the reason is written next to it. Re-check each one
-# when the dependency that pulls it in is upgraded.
-
-[advisories]
-ignore = []
