@@ -146,7 +146,20 @@ ORDER BY (site_id, timestamp, agent_id);
 ### 1.3 `bot_events` — unnamed / suspected non-human traffic
 
 Same column set as `agent_events` minus `operator`/`purpose`/`verified`, plus
-`reasons String` and `score UInt8`. `TTL timestamp + INTERVAL 3 MONTH`.
+`reasons String`, `score UInt8` and `class LowCardinality(String) DEFAULT 'suspect'`.
+`TTL timestamp + INTERVAL 3 MONTH`.
+
+`class` is one of `ai_agent` (an AI model driving a browser, named by a signed
+`Signature-Agent`; `agent_id` holds its slug, e.g. `chatgpt-agent`), `crawler`,
+`monitor`, `preview`, `tool`, `automation`, `spoof` (a catalog agent's user agent on a
+tracker hit; `agent_id` holds the slug) or `suspect`. The strongest rule that fired sets it.
+`GET /api/sites/{site}/ingest-guards` returns the last 7 days by class as `non_human`
+(`{ <class>: hits }`, every class present, `null` when ClickHouse cannot answer).
+
+Weak signals (each under the threshold of 50 alone): `datacenter` (30, the address is in a
+hosting network), `page:no_screen` (30) and `page:no_timezone` (20), the last two only on
+`POST /api/track`. `burst:pageviews` (100): more than 30 pageviews in a minute from one
+visitor digest. Realtime counts a `bot_events` hit as a live agent only for `ai_agent`.
 
 ### 1.4 `sessions_mv` — session rollup
 
@@ -728,6 +741,9 @@ respects `do-not-track` when `data-respect-dnt` is set; `data-*` attribute confi
 auto-capture of outbound links, downloads, form submits and 404s behind flags; never
 throws into the host page; queues before init.
 
+The tracker sends nothing while `document.prerendering` is true and starts when the page
+is shown (`prerenderingchange`).
+
 `data-sample` (decided in the browser per visitor and day, never stored), `data-mask` and
 `data-strip-query` are applied in the core, before anything is sent. Every other optional
 capability is a plugin (`/api/track/p/<name>.js`, each with its own gzip budget) that the
@@ -834,7 +850,21 @@ beneath. Light mode is the same record transcribed onto chart paper.
 
 1. No raw IP is ever persisted on a human event row.
 2. `visitor_id` is `blake3(daily_salt || site_id || ip || user_agent)`, salt rotated at
-   00:00 site-local and never stored beyond 48 h.
+   00:00 site-local and never stored beyond 48 h. For IPv6, `ip` is the /64 prefix
+   (`2001:db8:1:2::/64`). Two exceptions keep one visit whole, both held in Valkey only:
+   - A session key, under the digest, holds `session.last_seen[.first_digest]` for 6 h.
+     `engagement` and `web_vitals` never open a session: after the 30-minute window they join
+     the session their page was in, or are dropped when it is gone.
+   - A same-site navigation (a same-host referrer, or a pageview with `d`, which the
+     tracker sends only after a history navigation) whose digest has no open session joins
+     the session the same device had open: a salted digest of user agent, ASN, screen,
+     time zone and language, kept 30 min, matched on the previous page's path when the
+     referrer gives one. Its rows carry the visit's first digest.
+   A history pageview (`d` set) whose path, plus hash in hash mode, equals the device's last
+   page in the same session is stored as `engagement`, not as a second pageview.
+   When the payload's `tz` belongs to one country (tz database `zone.tab`) and the address
+   resolves to another, `country` is the time zone's and `region`, `city`, `lat`, `lon` are
+   empty.
 3. The self-hosted build has no feature gate and makes no outbound call at runtime.
 4. Every number rendered in a demo or empty state is visibly labelled as such.
 5. Every chart encodes its series by shape or label as well as by colour.
