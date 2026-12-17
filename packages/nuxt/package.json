@@ -41,9 +41,9 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@micaforge/devtools": "workspace:*",
-    "@micaforge/sdk": "workspace:*",
-    "@micaforge/sdk-server": "workspace:*",
+    "@micaforge/devtools": "workspace:^",
+    "@micaforge/sdk": "workspace:^",
+    "@micaforge/sdk-server": "workspace:^",
     "@nuxt/kit": "^4.7.1"
   },
   "devDependencies": {

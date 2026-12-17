@@ -333,13 +333,13 @@ importers:
   packages/nuxt:
     dependencies:
       '@micaforge/devtools':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../devtools
       '@micaforge/sdk':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../sdk
       '@micaforge/sdk-server':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../sdk-server
       '@nuxt/kit':
         specifier: ^4.7.1
