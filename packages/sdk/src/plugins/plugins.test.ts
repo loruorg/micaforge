@@ -14,6 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { selectorOf, isRage, formName, fieldName } from "./frustration.js";
 import { toReport, scrub, MAX_PER_PAGE, MAX_FRAMES } from "./errors.js";
 import { tagEvent } from "./tags.js";
+import { answered404 } from "./track404.js";
+import { codeBlockOf, copyEvent, langOf, sectionOf, MAX_PER_PAGE as MAX_COPIES } from "./copy.js";
 
 interface Fake {
   x: ReturnType<typeof vi.fn>;
@@ -338,6 +340,26 @@ describe("forms, 404 and click tags", () => {
     document.body.removeAttribute("data-mf-404");
   });
 
+  it("reports a 404 the browser says the document was answered with, with no marker", async () => {
+    const nav = (status?: number) => ({
+      performance: { getEntriesByType: (t: string) => (t == "navigation" ? [{ responseStatus: status }] : []) },
+    });
+    expect(answered404(nav(404))).toBe(true);
+    expect(answered404(nav(200))).toBe(false);
+    expect(answered404(nav())).toBe(false);
+    expect(answered404({})).toBe(false);
+
+    const real = window.performance.getEntriesByType;
+    window.performance.getEntriesByType = ((t: string) =>
+      t == "navigation" ? [{ responseStatus: 404 }] : []) as any;
+    try {
+      const fake = await install("track404");
+      expect(fake.x).toHaveBeenCalledWith("error", { name: "404" });
+    } finally {
+      window.performance.getEntriesByType = real;
+    }
+  });
+
   it("turns a click on a tagged element, or inside one, into a custom event", async () => {
     document.body.innerHTML = `
       <button data-track="signup" data-track-plan="pro" data-track-seats="5"><span>Start</span></button>
@@ -353,5 +375,118 @@ describe("forms, 404 and click tags", () => {
     document.querySelectorAll("button")[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(fake.track).toHaveBeenCalledTimes(1);
     expect(fake.track).toHaveBeenCalledWith("signup", { plan: "pro", seats: "5" });
+  });
+});
+
+describe("copies", () => {
+  const page = `
+    <h1>Guide</h1>
+    <h2 id="install">Install <a href="#install">#</a></h2>
+    <div class="block">
+      <pre class="language-bash"><code>npm i @micaforge/sdk</code></pre>
+      <button id="copy-install">Copy</button>
+    </div>
+    <h2>Configure</h2>
+    <p id="para">Set the site id on the tag.</p>
+    <div class="shiki" data-language="TS"><pre><code>micaforge("event", "x")</code></pre></div>
+    <button id="copy-page">Copy page</button>`;
+
+  /** Select the text of `el` as a person would. */
+  const select = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+  };
+
+  beforeEach(() => {
+    document.body.innerHTML = page;
+  });
+
+  it("names the nearest heading above, without its anchor mark", () => {
+    expect(sectionOf(document.querySelector("pre"), document)).toBe("Install");
+    expect(sectionOf(document.getElementById("para"), document)).toBe("Configure");
+    expect(sectionOf(document.querySelector("h1"), document)).toBe("Guide");
+    document.body.innerHTML = `<p id="top">Before any heading</p><h2>Later</h2>`;
+    expect(sectionOf(document.getElementById("top"), document)).toBe("");
+  });
+
+  it("finds a code block and its language from its own markup or a wrapper's", () => {
+    const pre = document.querySelector("pre")!;
+    expect(codeBlockOf(pre.querySelector("code"))).toBe(pre);
+    expect(langOf(pre)).toBe("bash");
+    const shiki = document.querySelectorAll("pre")[1];
+    expect(langOf(shiki)).toBe("ts");
+    expect(codeBlockOf(document.getElementById("para"))).toBeNull();
+  });
+
+  it("finds a copy button's block only by the text the button copied", () => {
+    const button = document.getElementById("copy-install");
+    expect(codeBlockOf(button, "npm i @micaforge/sdk")).toBe(document.querySelector("pre"));
+    expect(codeBlockOf(button, "something else")).toBeNull();
+    expect(codeBlockOf(button)).toBeNull();
+    // A page-wide button whose copy is no block's text is a text copy.
+    expect(copyEvent(document.getElementById("copy-page"), 900, document, "# Guide ...").name).toBe("text");
+  });
+
+  it("reports a selection's place and length, never its text", async () => {
+    const fake = await install("copy");
+    select(document.querySelector("code")!);
+    document.dispatchEvent(new Event("copy", { bubbles: true }));
+    select(document.getElementById("para")!);
+    document.dispatchEvent(new Event("copy", { bubbles: true }));
+
+    expect(fake.x).toHaveBeenNthCalledWith(1, "copy", {
+      name: "code",
+      props: { section: "Install", lang: "bash", chars: 20 },
+      raw: true,
+    });
+    expect(fake.x).toHaveBeenNthCalledWith(2, "copy", {
+      name: "text",
+      props: { section: "Configure", chars: 27 },
+      raw: true,
+    });
+    expect(JSON.stringify(fake.x.mock.calls)).not.toContain("npm i");
+  });
+
+  it("reports a Clipboard API copy by the button clicked, and still copies", async () => {
+    const written: string[] = [];
+    const clipboard = { writeText: (s: string) => (written.push(s), Promise.resolve()) };
+    Object.defineProperty(window.navigator, "clipboard", { value: clipboard, configurable: true });
+    try {
+      const fake = await install("copy");
+      const button = document.getElementById("copy-install")!;
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await (navigator as any).clipboard.writeText("npm i @micaforge/sdk");
+
+      expect(written).toEqual(["npm i @micaforge/sdk"]);
+      expect(fake.x).toHaveBeenCalledWith("copy", {
+        name: "code",
+        props: { section: "Install", lang: "bash", chars: 20 },
+        raw: true,
+      });
+      expect(JSON.stringify(fake.x.mock.calls)).not.toContain("npm i");
+    } finally {
+      delete (window.navigator as any).clipboard;
+    }
+  });
+
+  it("never reads a field's value, and stops at the per-page cap", async () => {
+    document.body.innerHTML = page + `<textarea id="f">secret words</textarea>`;
+    const fake = await install("copy");
+    const field = document.getElementById("f") as HTMLTextAreaElement;
+    field.setSelectionRange(0, 6);
+    field.dispatchEvent(new Event("copy", { bubbles: true }));
+    expect(fake.x).toHaveBeenCalledWith("copy", {
+      name: "text",
+      props: { section: "Configure", chars: 6 },
+      raw: true,
+    });
+    expect(JSON.stringify(fake.x.mock.calls)).not.toContain("secret");
+
+    select(document.getElementById("para")!);
+    for (let i = 0; i < MAX_COPIES + 5; i++) document.dispatchEvent(new Event("copy", { bubbles: true }));
+    expect(fake.x).toHaveBeenCalledTimes(MAX_COPIES);
   });
 });

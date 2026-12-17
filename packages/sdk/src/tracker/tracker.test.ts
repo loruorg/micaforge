@@ -561,9 +561,12 @@ describe("plugins", () => {
       track404: "",
       tags: "on",
       replay: "",
+      copy: "",
     } as TrackerConfig);
     expect(all.scripts).toEqual(
-      ["errors", "frustration", "forms", "tags", "replay", "track404"].map((k) => ENDPOINT + "/p/" + k + ".js"),
+      ["errors", "frustration", "forms", "tags", "replay", "copy", "track404"].map(
+        (k) => ENDPOINT + "/p/" + k + ".js",
+      ),
     );
   });
 
@@ -926,6 +929,7 @@ describe("script tag configuration", () => {
         "data-frustration": "",
         "data-tags": "",
         "data-replay": "",
+        "data-copy": "",
       }),
       "https://example.com",
     )!;
@@ -949,6 +953,7 @@ describe("script tag configuration", () => {
     expect(flagOn(cfg.frustration, false)).toBe(true);
     expect(flagOn(cfg.tags, false)).toBe(true);
     expect(flagOn(cfg.replay, false)).toBe(true);
+    expect(flagOn(cfg.copy, false)).toBe(true);
   });
 
   it("reads data-strip-query alone as the whole query string", () => {
@@ -967,8 +972,8 @@ describe("script tag configuration", () => {
   });
 
   it("refuses to configure itself without a numeric site", () => {
-    expect(readScriptConfig(el({}), "https://example.com")).toBe(null);
-    expect(readScriptConfig(el({ "data-site": "abc" }), "https://example.com")).toBe(null);
+    expect(readScriptConfig(el({}), "https://example.com")).toBeUndefined();
+    expect(readScriptConfig(el({ "data-site": "abc" }), "https://example.com")).toBeUndefined();
   });
 });
 

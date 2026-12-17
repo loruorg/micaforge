@@ -11,7 +11,7 @@ import type { TrackerApi, TrackerConfig } from "../types.js";
 
 /** Every attribute whose name is its config key in kebab-case. */
 const ATTRS =
-  "autoPageview spa outbound downloads hash respectDnt scroll engagement debug sample vitals errors frustration forms tags replay";
+  "autoPageview spa outbound downloads hash respectDnt scroll engagement debug sample vitals errors frustration forms tags replay copy";
 
 const split = (v: string | null): string[] =>
   (v || "")
@@ -19,11 +19,11 @@ const split = (v: string | null): string[] =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-/** Turn one `<script data-site="1" …>` into a `TrackerConfig`. Null without a site. */
-export function readScriptConfig(el: any, fallbackOrigin: string): TrackerConfig | null {
+/** Turn one `<script data-site="1" …>` into a `TrackerConfig`. Nothing without a site. */
+export function readScriptConfig(el: any, fallbackOrigin: string): TrackerConfig | undefined {
   const at = (k: string): string | null => el.getAttribute("data-" + k);
   const site = +(at("site") as any);
-  if (!site) return null;
+  if (!site) return;
 
   const cfg: any = {
     site: site,

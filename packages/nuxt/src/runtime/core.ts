@@ -10,9 +10,17 @@ import type { FlagRecord, FlagsClient, PageviewOverrides, PropValue, Props } fro
 import { computed, type ComputedRef, type Ref } from "vue";
 
 /** The tracker plugins a site can turn on, by the names the core loads them under. */
-export type PluginName = "vitals" | "errors" | "frustration" | "forms" | "track404" | "tags";
+export type PluginName = "vitals" | "errors" | "frustration" | "forms" | "track404" | "tags" | "copy";
 
-export const PLUGIN_NAMES: readonly PluginName[] = ["vitals", "errors", "frustration", "forms", "track404", "tags"];
+export const PLUGIN_NAMES: readonly PluginName[] = [
+  "vitals",
+  "errors",
+  "frustration",
+  "forms",
+  "track404",
+  "tags",
+  "copy",
+];
 
 /** The tracker's own settings, the `data-*` attributes of the script tag. */
 export interface TrackerOptions {

@@ -26,7 +26,9 @@ export type EventKind =
   /** `identify()` or `setTraits()`: links today's visitor to the id, keeps the traits. */
   | "identify"
   /** a rage click, a dead click or an abandoned form, from the frustration plugin */
-  | "frustration";
+  | "frustration"
+  /** text copied from the page (never the text itself), from the copy plugin */
+  | "copy";
 
 /** Core Web Vitals, sent as `e`. Every value is a number; CLS is unitless, the rest ms. */
 export interface Vitals {
@@ -107,8 +109,8 @@ export interface TrackerConfig {
   /** auto-capture form submissions (id/name only, never field values). Default false.
    *  Loads the `forms` plugin. */
   forms?: Flagish;
-  /** report a 404 when the page carries the 404 marker. Default false. Loads the
-   *  `track404` plugin. */
+  /** report a 404 when the page carries the 404 marker or the browser says the
+   *  document was answered 404. Default false. Loads the `track404` plugin. */
   track404?: Flagish;
   /** treat the URL hash as part of the page identity. Default false. */
   hash?: Flagish;
@@ -151,6 +153,9 @@ export interface TrackerConfig {
   /** record the session for replay, when the site has replay on. Default false.
    *  Loads the `replay` plugin. */
   replay?: Flagish;
+  /** report copies from the page: which code block or section, never the text.
+   *  Default false. Loads the `copy` plugin. */
+  copy?: Flagish;
 }
 
 /**

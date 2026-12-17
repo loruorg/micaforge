@@ -34,7 +34,7 @@ environment at run time: `NUXT_PUBLIC_MICAFORGE_SITE_KEY`, `NUXT_PUBLIC_MICAFORG
 | `siteKey` | none | The numeric site id. |
 | `host` | none | Your Micaforge server. |
 | `scriptSrc` | `<host>/mf.js` | Where the tracker loads from; set it when you proxy the script. |
-| `plugins` | vitals only | `["errors", "frustration", "forms", "track404", "tags"]`, or `{ vitals: false, errors: true }`. |
+| `plugins` | vitals only | `["errors", "frustration", "forms", "track404", "tags", "copy"]`, or `{ vitals: false, errors: true }`. |
 | `enabled` | `true` | `false` adds nothing and makes every call a no-op. |
 | `routeTracking` | `true` | Report route changes from the Nuxt router. |
 | `devtools` | `false` | `true` loads the overlay in development; `{ knownEvents, open, production }` for more. |

@@ -430,7 +430,7 @@ export function createTracker(config: TrackerConfig): TrackerApi {
     // `data-404`, comes last.
     G.__mf = api;
     if (!blocked())
-      for (const k of "vitals errors frustration forms tags replay track404".split(" "))
+      for (const k of "vitals errors frustration forms tags replay copy track404".split(" "))
         if (flagOn((config as any)[k], k == "vitals"))
           D.head.append(Object.assign(D.createElement("script"), { src: endpoint + "/p/" + k + ".js" }));
   };
