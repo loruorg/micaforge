@@ -33,44 +33,20 @@ import {
   Pager,
   PEOPLE_PAGE_SIZE,
   apiMessage,
-  asRows,
   countryName,
   stampAt,
   statsKey,
   toMs,
-  totalOf,
   useBase,
   useEnvelope,
 } from "./SessionsScreen";
+import { parseObject } from "./types";
+import type { Paged, ProfileHit, VisitorRow } from "./types";
 import "../../styles/app/people.css";
 import "../../styles/app/profiles.css";
 
-/** One search result from `GET /api/stats/profiles?q=`. */
-interface ProfileHit {
-  identified_id: string;
-  traits: Record<string, unknown>;
-  last_seen: string;
-  visitors: number;
-}
-
 /** The fewest characters the server searches for. */
 const MIN_SEARCH = 2;
-
-export interface VisitorRow {
-  identified_id: string;
-  visitor_id?: string;
-  first_seen?: number | string;
-  last_seen?: number | string;
-  sessions?: number;
-  pageviews?: number;
-  events?: number;
-  goals?: number;
-  replays?: number;
-  country?: string;
-  revenue?: number | null;
-  currency?: string;
-  traits?: Record<string, unknown> | null;
-}
 
 /** The identify() call, exactly as a site would write it. */
 export const IDENTIFY_LINE = 'micaforge.identify("user_1042", { plan: "pro" })';
@@ -128,7 +104,7 @@ export function VisitorsScreen() {
 
   const q = useQuery({
     queryKey: statsKey("visitors", siteId, range, audience, envelope.filters, page),
-    queryFn: () => api.get<unknown>("/api/stats/visitors", envelope),
+    queryFn: () => api.get<Paged<VisitorRow>>("/api/stats/visitors", envelope),
     enabled: siteId != null && !searching,
     placeholderData: keepPreviousData,
   });
@@ -146,8 +122,8 @@ export function VisitorsScreen() {
     enabled: siteId != null && searching,
   });
 
-  const rows = useMemo(() => asRows<VisitorRow>(q.data?.data, "visitors"), [q.data]);
-  const total = totalOf(q.data?.data);
+  const rows = useMemo(() => q.data?.data.rows ?? [], [q.data]);
+  const total = q.data?.data.total ?? null;
 
   const hitColumns: Column<ProfileHit>[] = [
     {
@@ -210,7 +186,7 @@ export function VisitorsScreen() {
       key: "traits",
       head: "Traits",
       render: (r) => {
-        const s = traitSummary(r.traits);
+        const s = traitSummary(parseObject(r.traits));
         return s ? <span className="mf-p-dim">{s}</span> : <span className="mf-p-dim">–</span>;
       },
     },
@@ -235,14 +211,14 @@ export function VisitorsScreen() {
       head: "Sessions",
       numeric: true,
       width: "10ch",
-      render: (r) => <span className="mf-data">{num(r.sessions ?? 0)}</span>,
+      render: (r) => <span className="mf-data">{num(r.sessions)}</span>,
     },
     {
       key: "pageviews",
       head: "Pageviews",
       numeric: true,
       width: "11ch",
-      render: (r) => <span className="mf-data">{num(r.pageviews ?? 0)}</span>,
+      render: (r) => <span className="mf-data">{num(r.pageviews)}</span>,
     },
     {
       key: "country",
@@ -321,7 +297,7 @@ export function VisitorsScreen() {
               rows={rows}
               columns={columns}
               loading={q.isPending}
-              getKey={(r, i) => r.identified_id || String(i)}
+              getKey={(r) => r.visitor_id}
               onRowClick={(r) => {
                 if (r.identified_id) navigate(`${base}/visitors/${encodeURIComponent(r.identified_id)}`);
               }}

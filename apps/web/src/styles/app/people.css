@@ -128,40 +128,6 @@
   .mf-p-subject__acts { margin-left: 0; }
 }
 
-/* ── visitor type: a person or an AI crawler ───────────────────────────── */
-
-.mf-p-hand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mf-2);
-  min-width: 0;
-}
-/* A person: the mark is a straight line, as in the chart legend. */
-.mf-p-hand__pen {
-  flex: none;
-  display: inline-block;
-  width: 13px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--mf-people);
-}
-/* An AI crawler: the mark steps, as in the chart legend. */
-.mf-p-hand__pen[data-pen="stepped"] {
-  width: 7px;
-  height: 6px;
-  background: none;
-  border-radius: 0;
-  border-top: 2px solid var(--mf-ai);
-  border-right: 2px solid var(--mf-ai);
-}
-.mf-p-hand__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mf-p-hand[data-pen="stepped"] .mf-p-hand__name { color: var(--mf-accent-ink); }
-
 /* ── a fact list ─────────────────────────────────────────────────────────── */
 
 .mf-p-facts {

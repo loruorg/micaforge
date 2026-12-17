@@ -143,8 +143,26 @@ async fn session_detail(
     let env = whole_history(&env, st.cfg.retention_days);
     let record = stats::session_detail(&st.ch, &env, id).await?;
 
+    // Read by the replay table's sort key, site then session, and stopped at
+    // the first frame: the answer is yes or no, not a count.
+    let has_replay = fetch_all::<u64>(
+        &st.ch,
+        "session_has_replay",
+        "SELECT toUInt64(count()) FROM \
+         (SELECT 1 FROM replay_events WHERE site_id = ? AND session_id = ? LIMIT 1)",
+        &[Param::U16(env.site), Param::Str(id.to_string())],
+    )
+    .await?
+    .first()
+    .is_some_and(|n| *n > 0);
+
+    let mut session = json_body(&record.meta)?;
+    if let Value::Object(map) = &mut session {
+        map.insert("has_replay".into(), Value::Bool(has_replay));
+    }
+
     Ok(ok(json!({
-        "session": json_body(&record.meta)?,
+        "session": session,
         "hits": record.hits.iter().map(hit_json).collect::<Vec<Value>>(),
     })))
 }
@@ -191,7 +209,8 @@ async fn visitors(
 ///
 /// The profile is spread across the top level rather than nested under a
 /// `profile` key, so a client reading `data.visitor_id` and one reading
-/// `data.sessions` are both reading the object they expected.
+/// `data.sessions` are both reading the object they expected. The profile's
+/// own session count is `data.session_count`.
 async fn visitor_detail(
     State(st): State<AppState>,
     access: SiteAccess,
@@ -209,6 +228,11 @@ async fn visitor_detail(
 
     let mut body = json_body(&record.profile)?;
     if let Value::Object(map) = &mut body {
+        // The profile's `sessions` is a count. The list takes that name, so
+        // the count moves to `session_count` rather than being overwritten.
+        if let Some(count) = map.remove("sessions") {
+            map.insert("session_count".into(), count);
+        }
         map.insert("sessions".into(), json_body(&record.sessions)?);
         map.insert(
             "recent".into(),

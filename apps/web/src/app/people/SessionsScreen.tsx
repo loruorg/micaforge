@@ -1,14 +1,13 @@
 /**
  * PEOPLE: sessions.
  *
- * One row per session. The column that matters is the last one: every
- * session says whether a person or a named AI crawler made it, because in this
- * product a crawler is an audience, not a filtered-out nuisance.
+ * One row per session. Sessions are read from `events`, so every row is a
+ * person's visit: AI crawler fetches have no session and are not listed here.
  *
- * This file is also the People area's shared floor. The session shapes, the
- * time formatting bound to the site's own timezone, and the `Hand` mark are
- * used by the visitor and replay screens too, so they are declared and exported
- * once here rather than copied into four files.
+ * This file is also the People area's shared floor. The time formatting bound
+ * to the site's own timezone, the pager and the envelope helper are used by the
+ * visitor and replay screens too, so they are declared once here. The response
+ * shapes are in `types.ts`.
  */
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -18,89 +17,15 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "../../lib/api";
 import type { Envelope, Filter } from "../../lib/api";
 import { channelLabel, duration, num, shortPath } from "../../lib/format";
-import { agentName, titleCase } from "../display";
+import { titleCase } from "../display";
 import { Button, Empty, ErrorState, Panel, PanelHead, Sheet } from "../../components/react/ui";
 import type { Column } from "../../components/react/ui";
 import { IconDownload, IconSearch } from "../../components/react/icons";
 import { useAppState } from "../state";
 import { useSite } from "../providers";
 import { SessionQuestions } from "./SessionQuestions";
+import type { Paged, SessionRow } from "./types";
 import "../../styles/app/people.css";
-
-/* ── shapes ──────────────────────────────────────────────────────────────
-   Fields follow docs/CONTRACT.md §1.1 and §1.4. Everything past the identity
-   and the start is optional on purpose: the ingest path fills what it has, and
-   a screen that throws because a column was empty is a screen that lies about
-   the health of the pipeline. */
-
-export interface SessionRow {
-  /** The contract's name for the session key (docs/CONTRACT.md §1.1). */
-  session_id?: string;
-  /** The name the stats API actually returns the session key under. */
-  id?: string;
-  visitor_id?: string;
-  identified_id?: string;
-  started: number | string;
-  ended?: number | string;
-  duration_s?: number;
-  pageviews?: number;
-  events?: number;
-  entry_path?: string;
-  exit_path?: string;
-  channel?: string;
-  source?: string;
-  referrer?: string;
-  referrer_host?: string;
-  utm_source?: string;
-  utm_medium?: string;
-  utm_campaign?: string;
-  utm_term?: string;
-  utm_content?: string;
-  click_id?: string;
-  country?: string;
-  region?: string;
-  city?: string;
-  device_type?: string;
-  browser?: string;
-  browser_version?: string;
-  os?: string;
-  os_version?: string;
-  screen_w?: number;
-  screen_h?: number;
-  viewport_w?: number;
-  viewport_h?: number;
-  language?: string;
-  timezone?: string;
-  bounced?: boolean;
-  revenue?: number | null;
-  currency?: string;
-  has_replay?: boolean;
-  /** the machine side, from `agent_events` */
-  is_agent?: boolean | number;
-  agent_id?: string;
-  agent_name?: string;
-  operator?: string;
-  purpose?: string;
-  verified?: boolean | number;
-  user_agent?: string;
-}
-
-export interface SessionHit {
-  timestamp: number | string;
-  kind?: string;
-  event_name?: string;
-  pathname?: string;
-  page_title?: string;
-  querystring?: string;
-  hash?: string;
-  duration_ms?: number;
-  scroll_pct?: number;
-  status?: number;
-  bytes?: number;
-  method?: string;
-  props?: Record<string, unknown> | null;
-  revenue?: number | null;
-}
 
 /* ── shared helpers ─────────────────────────────────────────────────────── */
 
@@ -113,34 +38,6 @@ export function toMs(v: number | string | null | undefined): number {
   const asNum = Number(v);
   return Number.isFinite(asNum) ? (asNum < 1e12 ? asNum * 1000 : asNum) : Number.NaN;
 }
-
-/** A list payload may arrive as a bare array or wrapped under a named key. */
-export function asRows<T>(payload: unknown, key: string): T[] {
-  if (Array.isArray(payload)) return payload as T[];
-  if (payload && typeof payload === "object") {
-    const v = (payload as Record<string, unknown>)[key];
-    if (Array.isArray(v)) return v as T[];
-    const rows = (payload as Record<string, unknown>).rows;
-    if (Array.isArray(rows)) return rows as T[];
-  }
-  return [];
-}
-
-export function totalOf(payload: unknown): number | null {
-  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
-    const t = (payload as Record<string, unknown>).total;
-    if (typeof t === "number" && Number.isFinite(t)) return t;
-  }
-  return null;
-}
-
-/**
- * The session key, whichever name it arrived under. The sessions endpoints
- * return it as `id`; the contract calls it `session_id`. Reading only the
- * contract's name built every link in the list as /sessions/undefined.
- */
-export const sessionIdOf = (s: Pick<SessionRow, "session_id" | "id">): string =>
-  s.session_id || s.id || "";
 
 /** Errors name the problem; the state that shows them names the recovery. */
 export function apiMessage(err: unknown): string {
@@ -213,25 +110,6 @@ const DEVICES: Record<string, string> = {
   console: "Console",
 };
 export const deviceLabel = (d: string | undefined): string => (d ? (DEVICES[d] ?? d) : "–");
-
-export const isAgentSession = (s: Pick<SessionRow, "is_agent" | "agent_id">): boolean =>
-  s.is_agent === true || s.is_agent === 1 || (!!s.agent_id && s.agent_id.length > 0);
-
-/**
- * Who made the session. The mark's SHAPE carries the meaning (a straight line
- * for a person, a stepped corner for an AI crawler), so the distinction holds
- * with no colour at all, and the name is written out beside it.
- */
-export function Hand({ session }: { session: Pick<SessionRow, "is_agent" | "agent_id" | "agent_name"> }) {
-  const machine = isAgentSession(session);
-  const name = machine ? agentName(session.agent_name, session.agent_id) : "Person";
-  return (
-    <span className="mf-p-hand" data-pen={machine ? "stepped" : "written"}>
-      <span className="mf-p-hand__pen" data-pen={machine ? "stepped" : "written"} aria-hidden="true" />
-      <span className="mf-p-hand__name">{name}</span>
-    </span>
-  );
-}
 
 /**
  * Links are built from the `:site` segment actually in the URL, not from the
@@ -344,14 +222,13 @@ export function SessionsScreen() {
 
   const q = useQuery({
     queryKey: statsKey("sessions", siteId, range, audience, envelope.filters, page),
-    queryFn: () => api.get<unknown>("/api/stats/sessions", envelope),
+    queryFn: () => api.get<Paged<SessionRow>>("/api/stats/sessions", envelope),
     enabled: siteId != null,
     placeholderData: keepPreviousData,
   });
 
-  const rows = useMemo(() => asRows<SessionRow>(q.data?.data, "sessions"), [q.data]);
-  const total = totalOf(q.data?.data);
-  const machines = rows.filter(isAgentSession).length;
+  const rows = useMemo(() => q.data?.data.rows ?? [], [q.data]);
+  const total = q.data?.data.total ?? null;
 
   const columns: Column<SessionRow>[] = [
     {
@@ -361,7 +238,7 @@ export function SessionsScreen() {
       render: (r) => (
         <Link
           className="mf-data"
-          to={`${base}/sessions/${encodeURIComponent(sessionIdOf(r))}`}
+          to={`${base}/sessions/${encodeURIComponent(r.id)}`}
           onClick={(e) => e.stopPropagation()}
         >
           {dayAt(r.started, timezone)}
@@ -380,17 +257,17 @@ export function SessionsScreen() {
       head: "Pages",
       numeric: true,
       width: "8ch",
-      render: (r) => <span className="mf-data">{num(r.pageviews ?? 0)}</span>,
+      render: (r) => <span className="mf-data">{num(r.pageviews)}</span>,
     },
     {
       key: "entry",
       head: "Entry",
-      render: (r) => <span title={r.entry_path}>{shortPath(r.entry_path ?? "/", 28)}</span>,
+      render: (r) => <span title={r.entry_path}>{shortPath(r.entry_path || "/", 28)}</span>,
     },
     {
       key: "exit",
       head: "Exit",
-      render: (r) => <span title={r.exit_path}>{shortPath(r.exit_path ?? "/", 28)}</span>,
+      render: (r) => <span title={r.exit_path}>{shortPath(r.exit_path || "/", 28)}</span>,
     },
     {
       key: "channel",
@@ -398,7 +275,7 @@ export function SessionsScreen() {
       width: "16ch",
       render: (r) => (
         <span>
-          {channelLabel(r.channel ?? "direct")}
+          {channelLabel(r.channel || "direct")}
           {r.source ? <span className="mf-p-dim"> · {titleCase(r.source)}</span> : null}
         </span>
       ),
@@ -413,25 +290,14 @@ export function SessionsScreen() {
       key: "device",
       head: "Device",
       width: "12ch",
-      render: (r) => <span>{isAgentSession(r) ? "–" : deviceLabel(r.device_type)}</span>,
-    },
-    {
-      key: "hand",
-      head: "Type",
-      width: "16ch",
-      render: (r) => <Hand session={r} />,
+      render: (r) => <span>{deviceLabel(r.device_type)}</span>,
     },
   ];
 
-  // Never state a figure the response did not carry: without a total, the page
-  // count is the only honest number on offer.
-  const note = !q.isSuccess
-    ? "A session opens on the first hit and closes after thirty minutes of quiet."
-    : total != null
-      ? `${num(total)} ${total === 1 ? "session" : "sessions"} in this period.` +
-        (machines ? ` ${num(machines)} of the ${num(rows.length)} shown are AI crawlers.` : "")
-      : `Newest first.` +
-        (machines ? ` ${num(machines)} of the ${num(rows.length)} shown are AI crawlers.` : "");
+  const note =
+    total != null
+      ? `${num(total)} ${total === 1 ? "session" : "sessions"} in this period.`
+      : "A session opens on the first hit and closes after thirty minutes of quiet.";
 
   return (
     <div className="mf-p-stack">
@@ -491,8 +357,8 @@ export function SessionsScreen() {
               rows={rows}
               columns={columns}
               loading={q.isPending}
-              getKey={(r, i) => sessionIdOf(r) || String(i)}
-              onRowClick={(r) => navigate(`${base}/sessions/${encodeURIComponent(sessionIdOf(r))}`)}
+              getKey={(r) => r.id}
+              onRowClick={(r) => navigate(`${base}/sessions/${encodeURIComponent(r.id)}`)}
               empty={
                 <Empty
                   title={findApplied ? "No session visited that path" : "No sessions in this period"}

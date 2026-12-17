@@ -34,21 +34,15 @@ import { bytes as fmtBytes, duration, num } from "../../lib/format";
 import { Button, Empty, ErrorState, Panel, PanelHead, Segmented } from "../../components/react/ui";
 import { IconChevron, IconSessions } from "../../components/react/icons";
 import { useSite } from "../providers";
-import { apiMessage, asRows, countryName, deviceLabel, stampAt, useBase } from "./SessionsScreen";
+import { apiMessage, countryName, deviceLabel, stampAt, useBase } from "./SessionsScreen";
 import { ErasureDialog, IconErase } from "./VisitorDetail";
 import type { ErasureLine } from "./VisitorDetail";
-import type { ReplayRow } from "./ReplayScreen";
+import type { ReplayDetailPayload, ReplayErased, ReplayEvent } from "./types";
 import "../../styles/app/people.css";
 
 /* ── the recorded format ────────────────────────────────────────────────── */
 
-export interface ReplayEvent {
-  type: number;
-  timestamp: number;
-  /** The rrweb payload is a union discriminated by `type` and `data.source`;
-      each branch is narrowed where it is read. */
-  data?: any;
-}
+export type { ReplayEvent };
 
 interface SNode {
   type: number;
@@ -988,11 +982,6 @@ function IconSkipStill({ size = 16 }: { size?: number }) {
 
 /* ── the screen ─────────────────────────────────────────────────────────── */
 
-interface ReplayDetailPayload {
-  session?: ReplayRow;
-  events?: ReplayEvent[];
-}
-
 export function ReplayPlayer() {
   const { id } = useParams();
   const base = useBase();
@@ -1010,7 +999,7 @@ export function ReplayPlayer() {
   });
 
   const erase = useMutation({
-    mutationFn: () => api.del<unknown>(`/api/replay/${encodeURIComponent(sessionId)}`),
+    mutationFn: () => api.del<ReplayErased>(`/api/replay/${encodeURIComponent(sessionId)}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["stats", "replay"] });
       setConfirming(false);
@@ -1019,7 +1008,7 @@ export function ReplayPlayer() {
 
   const payload = q.data?.data;
   const recording = payload?.session;
-  const events = useMemo(() => asRows<ReplayEvent>(payload, "events"), [payload]);
+  const events = useMemo(() => payload?.events ?? [], [payload]);
   const missing = q.isError && q.error instanceof ApiError && q.error.status === 404;
   const erased = erase.isSuccess;
 
@@ -1027,8 +1016,8 @@ export function ReplayPlayer() {
     ? [
         { label: "Recorded", value: stampAt(recording.started, timezone) },
         { label: "Length", value: duration(recording.duration_s) },
-        ...(recording.bytes != null ? [{ label: "On disk", value: fmtBytes(recording.bytes) }] : []),
-        { label: "Recorded events", value: num(events.length) },
+        { label: "On disk", value: fmtBytes(recording.bytes) },
+        { label: "Frames", value: num(recording.frames) },
       ]
     : [];
 
@@ -1067,7 +1056,9 @@ export function ReplayPlayer() {
               note={
                 q.isPending
                   ? "Loading the recording…"
-                  : "Replayed in your browser from the stored events. Nothing is sent anywhere to play it."
+                  : payload?.truncated
+                    ? `Only the first ${num(events.length)} frames are shown.`
+                    : "Replayed in your browser from the stored events. Nothing is sent anywhere to play it."
               }
               actions={
                 <>
@@ -1112,19 +1103,19 @@ export function ReplayPlayer() {
                 <dt>Length</dt>
                 <dd className="mf-data">{duration(recording.duration_s)}</dd>
                 <dt>Pages</dt>
-                <dd className="mf-data">{num(recording.pageviews ?? 0)}</dd>
+                <dd className="mf-data">{num(recording.pageviews)}</dd>
                 <dt>Device</dt>
                 <dd>{deviceLabel(recording.device_type)}</dd>
                 <dt>Browser</dt>
-                <dd>{recording.browser ?? "–"}</dd>
+                <dd>{recording.browser || "–"}</dd>
                 <dt>System</dt>
-                <dd>{recording.os ?? "–"}</dd>
+                <dd>{recording.os || "–"}</dd>
                 <dt>Country</dt>
                 <dd>{countryName(recording.country)}</dd>
                 <dt>On disk</dt>
-                <dd className="mf-data">{recording.bytes != null ? fmtBytes(recording.bytes) : "–"}</dd>
+                <dd className="mf-data">{fmtBytes(recording.bytes)}</dd>
                 <dt>Deleted</dt>
-                <dd>{recording.expires_at ? stampAt(recording.expires_at, timezone) : "when retention runs out"}</dd>
+                <dd>{recording.expires_at != null ? stampAt(recording.expires_at, timezone) : "Never"}</dd>
               </dl>
             </Panel>
           ) : null}

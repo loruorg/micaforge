@@ -458,8 +458,10 @@ GET /api/stats/mcp/{overview,timeseries,tools,clients,calls}
                                  ?view=slowest|failing; filters and audience do not apply
 GET /api/stats/profiles          ?q= searches identified ids and traits
 GET /api/stats/profiles/:id      traits, trait history, linked visitor hashes, anonymous sessions
-GET /api/stats/sessions          session list + detail
-GET /api/stats/visitors          visitor list, traits, session count
+GET /api/stats/sessions          session list + detail; the detail's session has has_replay
+GET /api/stats/visitors          visitor list (traits: the latest identify() traits as JSON
+                                 text), session count; /:id gives session_count and sessions
+                                 (the list)
 GET /api/stats/export.csv        any of the above as CSV
 GET /api/stats/export.pdf        rendered report
 GET /api/export/raw              ZIP of raw events, errors, web vitals (csv|json), scope export:read

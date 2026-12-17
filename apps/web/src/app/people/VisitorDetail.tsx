@@ -28,19 +28,16 @@ import { Button, Empty, ErrorState, Panel, PanelHead, Readout, Sheet } from "../
 import type { Channel, Column } from "../../components/react/ui";
 import { IconChevron, IconGoals } from "../../components/react/icons";
 import { useSite } from "../providers";
-import {
-  Hand,
-  Subject,
-  apiMessage,
-  asRows,
-  dayAt,
-  sessionIdOf,
-  stampAt,
-  toMs,
-  useBase,
-} from "./SessionsScreen";
-import type { SessionRow } from "./SessionsScreen";
-import type { VisitorRow } from "./VisitorsScreen";
+import { Subject, apiMessage, dayAt, stampAt, toMs, useBase } from "./SessionsScreen";
+import { parseObject } from "./types";
+import type {
+  AnonymousSession,
+  GoalsReport,
+  ProfilePayload,
+  SessionRow,
+  VisitorDetailPayload,
+  VisitorErased,
+} from "./types";
 import "../../styles/app/people.css";
 import "../../styles/app/profiles.css";
 
@@ -186,47 +183,6 @@ export function ErasureDialog({
 
 /* ── the screen ─────────────────────────────────────────────────────────── */
 
-interface VisitorDetailPayload extends VisitorRow {
-  replays?: number;
-  events?: number;
-}
-
-/** One identify() or setTraits() call that changed something. */
-export interface TraitChange {
-  t: string;
-  traits: Record<string, unknown>;
-  changed: string[];
-}
-
-/** A session recorded under a linked daily hash before the id was attached. */
-export interface AnonymousSession {
-  session_id: string;
-  visitor_id: string;
-  started: string;
-  ended: string;
-  pageviews: number;
-  entry_path: string;
-  channel: string;
-}
-
-/** `GET /api/stats/profiles/:id`; `null` for an id the site never identified. */
-export interface ProfilePayload {
-  identified_id: string;
-  traits: Record<string, unknown>;
-  history: TraitChange[];
-  linked: { visitor_id: string; linked_at: string }[];
-  anonymous_sessions: AnonymousSession[];
-}
-
-interface GoalRow {
-  id?: string;
-  name: string;
-  conversions?: number;
-  rate?: number;
-  revenue?: number | null;
-  last_at?: number | string;
-}
-
 export function VisitorDetail() {
   const { id } = useParams();
   const base = useBase();
@@ -258,15 +214,9 @@ export function VisitorDetail() {
     enabled: siteId != null && !!visitorId,
   });
 
-  const sessionsQ = useQuery({
-    queryKey: ["stats", "sessions", siteId, "all", "all", JSON.stringify(scope.filters)],
-    queryFn: () => api.get<unknown>("/api/stats/sessions", { ...scope, limit: 25, page: 0 }),
-    enabled: siteId != null && !!visitorId,
-  });
-
   const goalsQ = useQuery({
     queryKey: ["stats", "goals", siteId, "all", "all", JSON.stringify(scope.filters)],
-    queryFn: () => api.get<unknown>("/api/stats/goals", scope),
+    queryFn: () => api.get<GoalsReport>("/api/stats/goals", scope),
     enabled: siteId != null && !!visitorId,
   });
 
@@ -283,7 +233,7 @@ export function VisitorDetail() {
   });
 
   const erase = useMutation({
-    mutationFn: () => api.del<unknown>(`/api/stats/visitors/${encodeURIComponent(visitorId)}`),
+    mutationFn: () => api.del<VisitorErased>(`/api/stats/visitors/${encodeURIComponent(visitorId)}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["stats"] });
       setConfirming(false);
@@ -292,11 +242,11 @@ export function VisitorDetail() {
   });
 
   const visitor = q.data?.data;
-  const sessions = useMemo(() => asRows<SessionRow>(sessionsQ.data?.data, "sessions"), [sessionsQ.data]);
-  const goals = useMemo(() => asRows<GoalRow>(goalsQ.data?.data, "goals"), [goalsQ.data]);
+  const sessions = visitor?.sessions ?? [];
+  const goals = useMemo(() => goalsQ.data?.data.goals ?? [], [goalsQ.data]);
   const profile = profileQ.data ?? null;
   const traits = useMemo(
-    () => Object.entries(profile?.traits ?? visitor?.traits ?? {}).filter(([, v]) => v !== undefined),
+    () => Object.entries(profile?.traits ?? parseObject(visitor?.traits)).filter(([, v]) => v !== undefined),
     [profile, visitor],
   );
   const history = useMemo(() => [...(profile?.history ?? [])].reverse(), [profile]);
@@ -306,26 +256,23 @@ export function VisitorDetail() {
 
   const channels: Channel[] = visitor
     ? [
-        { key: "sessions", label: "Sessions", value: num(visitor.sessions ?? sessions.length) },
-        { key: "pageviews", label: "Pageviews", value: num(visitor.pageviews ?? 0) },
+        { key: "sessions", label: "Sessions", value: num(visitor.session_count) },
+        { key: "pageviews", label: "Pageviews", value: num(visitor.pageviews) },
         {
           key: "goals",
           label: "Goals reached",
-          value: num(goals.reduce((n, g) => n + (g.conversions ?? 0), 0)),
+          value: num(goals.reduce((n, g) => n + g.conversions, 0)),
         },
-        ...(visitor.events != null
-          ? [{ key: "events", label: "Custom events", value: num(visitor.events) }]
-          : []),
+        { key: "events", label: "Events", value: num(visitor.events) },
       ]
     : [];
 
   const eraseLines: ErasureLine[] = visitor
     ? [
         { label: "The identifier itself", value: visitorId },
-        ...(visitor.sessions != null ? [{ label: "Sessions", value: num(visitor.sessions) }] : []),
-        ...(visitor.pageviews != null ? [{ label: "Pageviews", value: num(visitor.pageviews) }] : []),
-        ...(visitor.events != null ? [{ label: "Custom events", value: num(visitor.events) }] : []),
-        ...(visitor.replays != null ? [{ label: "Replay recordings", value: num(visitor.replays) }] : []),
+        { label: "Sessions", value: num(visitor.session_count) },
+        { label: "Pageviews", value: num(visitor.pageviews) },
+        { label: "Events", value: num(visitor.events) },
         ...(traits.length ? [{ label: "Traits", value: num(traits.length) }] : []),
         ...(history.length ? [{ label: "Trait changes", value: num(history.length) }] : []),
         ...(anonymous.length
@@ -376,7 +323,7 @@ export function VisitorDetail() {
       render: (r) => (
         <Link
           className="mf-data"
-          to={`${base}/sessions/${encodeURIComponent(sessionIdOf(r))}`}
+          to={`${base}/sessions/${encodeURIComponent(r.id)}`}
           onClick={(e) => e.stopPropagation()}
         >
           {dayAt(r.started, timezone)}
@@ -395,10 +342,9 @@ export function VisitorDetail() {
       head: "Pages",
       numeric: true,
       width: "8ch",
-      render: (r) => <span className="mf-data">{num(r.pageviews ?? 0)}</span>,
+      render: (r) => <span className="mf-data">{num(r.pageviews)}</span>,
     },
-    { key: "channel", head: "Channel", width: "16ch", render: (r) => <span>{channelLabel(r.channel ?? "direct")}</span> },
-    { key: "hand", head: "Type", width: "16ch", render: (r) => <Hand session={r} /> },
+    { key: "channel", head: "Channel", width: "16ch", render: (r) => <span>{channelLabel(r.channel || "direct")}</span> },
   ];
 
   if (missing) {
@@ -453,25 +399,21 @@ export function VisitorDetail() {
               <Panel>
                 <PanelHead
                   title="Sessions"
-                  note="Every session this id has been attached to, newest first, across all time."
+                  note="Every session this id has been attached to, newest first, up to 100."
                 />
-                {sessionsQ.isError ? (
-                  <ErrorState detail={apiMessage(sessionsQ.error)} onRetry={() => sessionsQ.refetch()} />
-                ) : (
-                  <Sheet
-                    rows={sessions}
-                    columns={sessionColumns}
-                    loading={sessionsQ.isPending}
-                    getKey={(r, i) => sessionIdOf(r) || String(i)}
-                    onRowClick={(r) => navigate(`${base}/sessions/${encodeURIComponent(sessionIdOf(r))}`)}
-                    empty={
-                      <Empty
-                        title="No session carries this id yet"
-                        body="identify() attaches the id to the session it is called in and to every session after it on the same device."
-                      />
-                    }
-                  />
-                )}
+                <Sheet
+                  rows={sessions}
+                  columns={sessionColumns}
+                  loading={q.isPending}
+                  getKey={(r) => r.id}
+                  onRowClick={(r) => navigate(`${base}/sessions/${encodeURIComponent(r.id)}`)}
+                  empty={
+                    <Empty
+                      title="No session carries this id yet"
+                      body="identify() attaches the id to the session it is called in and to every session after it on the same device."
+                    />
+                  }
+                />
               </Panel>
 
               <Panel>
@@ -516,7 +458,7 @@ export function VisitorDetail() {
                       </p>
                     ))}
                   </div>
-                ) : goals.filter((g) => (g.conversions ?? 0) > 0).length === 0 ? (
+                ) : goals.filter((g) => g.conversions > 0).length === 0 ? (
                   <Empty
                     title="No goal has been reached by this visitor"
                     body="Goals are defined per site under Settings. Once one is defined, every conversion this id makes is listed here."
@@ -524,16 +466,15 @@ export function VisitorDetail() {
                 ) : (
                   <ul className="mf-p-list">
                     {goals
-                      .filter((g) => (g.conversions ?? 0) > 0)
+                      .filter((g) => g.conversions > 0)
                       .map((g) => (
-                        <li key={g.id ?? g.name}>
+                        <li key={g.id}>
                           <span className="mf-p-inline">
                             <IconGoals size={14} />
                             {g.name}
                           </span>
                           <span className="mf-p-list__value">
-                            <b className="mf-data">{num(g.conversions ?? 0)}</b>
-                            {g.last_at ? <span className="mf-p-dim">last {ago(toMs(g.last_at))}</span> : null}
+                            <b className="mf-data">{num(g.conversions)}</b>
                           </span>
                         </li>
                       ))}

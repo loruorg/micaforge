@@ -13,7 +13,7 @@ import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 
 import { ApiError, api } from "../../lib/api";
-import { bytes as fmtBytes, channelLabel, duration, num, purposeLabel } from "../../lib/format";
+import { channelLabel, duration, num } from "../../lib/format";
 import { titleCase } from "../display";
 import {
   Disclosure,
@@ -22,7 +22,6 @@ import {
   Panel,
   PanelHead,
   Readout,
-  VerifiedMark,
 } from "../../components/react/ui";
 import type { Channel } from "../../components/react/ui";
 import {
@@ -37,21 +36,9 @@ import {
   IconVisitors,
 } from "../../components/react/icons";
 import { useSite } from "../providers";
-import {
-  Hand,
-  Subject,
-  apiMessage,
-  asRows,
-  clockAt,
-  countryName,
-  deviceLabel,
-  isAgentSession,
-  sessionIdOf,
-  stampAt,
-  toMs,
-  useBase,
-} from "./SessionsScreen";
-import type { SessionHit, SessionRow } from "./SessionsScreen";
+import { Subject, apiMessage, clockAt, countryName, deviceLabel, stampAt, useBase } from "./SessionsScreen";
+import { parseObject } from "./types";
+import type { SessionDetailPayload, SessionHit, SessionRow } from "./types";
 import "../../styles/app/people.css";
 
 /* ── the hit marks ──────────────────────────────────────────────────────── */
@@ -94,11 +81,6 @@ function hitTitle(hit: SessionHit): string {
 
 /* ── the screen ─────────────────────────────────────────────────────────── */
 
-interface SessionDetailPayload {
-  session?: SessionRow;
-  hits?: SessionHit[];
-}
-
 export function SessionDetail() {
   const { id } = useParams();
   const base = useBase();
@@ -114,22 +96,16 @@ export function SessionDetail() {
 
   const payload = q.data?.data;
   const session = payload?.session;
-  const hits = useMemo(() => {
-    const raw = asRows<SessionHit>(payload, "hits");
-    return [...raw].sort((a, b) => toMs(a.timestamp) - toMs(b.timestamp));
-  }, [payload]);
+  const hits = useMemo(() => [...(payload?.hits ?? [])].sort((a, b) => a.timestamp - b.timestamp), [payload]);
 
-  const machine = session ? isAgentSession(session) : false;
   const missing = q.isError && q.error instanceof ApiError && q.error.status === 404;
 
   const channels: Channel[] = session
     ? [
-        { key: "duration", label: "Duration", value: duration(session.duration_s), note: "first hit to last" },
-        { key: "pages", label: machine ? "Fetches" : "Pageviews", value: num(session.pageviews ?? 0) },
-        { key: "events", label: "Hits recorded", value: num(session.events ?? hits.length) },
-        ...(session.revenue != null
-          ? [{ key: "revenue", label: "Revenue", value: `${session.revenue}`, note: session.currency ?? undefined }]
-          : []),
+        { key: "duration", label: "Engaged", value: duration(session.duration_s), note: "time on the pages" },
+        { key: "pages", label: "Pageviews", value: num(session.pageviews) },
+        { key: "events", label: "Hits recorded", value: num(session.events) },
+        ...(session.revenue > 0 ? [{ key: "revenue", label: "Revenue", value: `${session.revenue}` }] : []),
       ]
     : [];
 
@@ -168,7 +144,7 @@ export function SessionDetail() {
                     {session.has_replay ? (
                       <Link
                         className="mf-btn mf-btn--key mf-btn--sm"
-                        to={`${base}/replay/${encodeURIComponent(sessionIdOf(session))}`}
+                        to={`${base}/replay/${encodeURIComponent(session.id)}`}
                       >
                         <span className="mf-btn__icon">
                           <IconReplay size={14} />
@@ -197,12 +173,8 @@ export function SessionDetail() {
           <div className="mf-p-split">
             <Panel>
               <PanelHead
-                title={machine ? "Requests" : "Timeline"}
-                note={
-                  machine
-                    ? "Every request this crawler made, in order, with the wait between them."
-                    : "Every hit in order, with the time between them."
-                }
+                title="Timeline"
+                note="Every hit in order, with the time between them."
               />
               {q.isPending ? (
                 <TrailWaiting />
@@ -222,8 +194,8 @@ export function SessionDetail() {
                 {q.isPending ? <FactsWaiting rows={6} /> : <ArrivalFacts session={session} />}
               </Panel>
               <Panel>
-                <PanelHead title={machine ? "Client" : "Device"} />
-                {q.isPending ? <FactsWaiting rows={6} /> : <ClientFacts session={session} machine={machine} />}
+                <PanelHead title="Device" />
+                {q.isPending ? <FactsWaiting rows={6} /> : <ClientFacts session={session} />}
               </Panel>
             </div>
           </div>
@@ -247,13 +219,10 @@ function Trail({
   return (
     <ol className="mf-p-trail">
       {hits.map((hit, i) => {
-        const prev = i > 0 ? toMs(hits[i - 1].timestamp) : Number.NaN;
-        const gapS = i > 0 ? (toMs(hit.timestamp) - prev) / 1000 : Number.NaN;
-        const kind = hit.kind ?? "pageview";
+        const gapS = i > 0 ? (hit.timestamp - hits[i - 1].timestamp) / 1000 : Number.NaN;
+        const kind = hit.kind || "pageview";
         const Mark = MARKS[kind] ?? IconEvents;
-        const props = hit.props && typeof hit.props === "object" ? Object.entries(hit.props) : [];
-        const query = hit.querystring ? `?${hit.querystring.replace(/^\?/, "")}` : "";
-        const hash = hit.hash ? `#${hit.hash.replace(/^#/, "")}` : "";
+        const props = Object.entries(parseObject(hit.props));
 
         return (
           <li
@@ -271,7 +240,7 @@ function Trail({
               </span>
             ) : null}
 
-            <time className="mf-p-trail__t" dateTime={new Date(toMs(hit.timestamp)).toISOString()}>
+            <time className="mf-p-trail__t" dateTime={new Date(hit.timestamp).toISOString()}>
               {clockAt(hit.timestamp, tz)}
             </time>
             <span className="mf-p-trail__mark" aria-hidden="true">
@@ -281,22 +250,14 @@ function Trail({
             <div className="mf-p-trail__body">
               <p className="mf-p-trail__title">{hitTitle(hit)}</p>
               {hit.pathname ? (
-                <p className="mf-p-trail__path">
-                  {hit.pathname}
-                  {query}
-                  {hash}
-                </p>
+                <p className="mf-p-trail__path">{hit.pathname}</p>
               ) : null}
               <p className="mf-p-trail__meta">
                 {i === 0 ? <span><b>Entry</b></span> : null}
                 {i === hits.length - 1 && hits.length > 1 ? <span><b>Exit</b></span> : null}
                 {kind !== "pageview" ? <span>{kindLabel(kind)}</span> : null}
-                {hit.method ? <span className="mf-data">{hit.method}</span> : null}
-                {hit.status ? <span className="mf-data">{hit.status}</span> : null}
-                {hit.bytes ? <span className="mf-data">{fmtBytes(hit.bytes)}</span> : null}
                 {hit.duration_ms ? <span>Engaged {duration(hit.duration_ms / 1000)}</span> : null}
                 {hit.scroll_pct ? <span>Scrolled {hit.scroll_pct}%</span> : null}
-                {hit.revenue != null ? <span>Revenue {hit.revenue}</span> : null}
               </p>
               {props.length ? (
                 <Disclosure summary={`${num(props.length)} ${props.length === 1 ? "property" : "properties"}`}>
@@ -394,28 +355,18 @@ function ArrivalFacts({ session }: { session?: SessionRow }) {
   const place = [session.city, session.region].filter(Boolean).join(", ");
   return (
     <dl className="mf-p-facts">
-      <Fact label="Channel">{channelLabel(session.channel ?? "direct")}</Fact>
+      <Fact label="Channel">{channelLabel(session.channel || "direct")}</Fact>
       {session.source ? <Fact label="Source">{titleCase(session.source)}</Fact> : null}
       {session.referrer_host ? (
         <Fact label="Referrer">
           <span className="mf-data">{session.referrer_host}</span>
         </Fact>
       ) : null}
-      {session.utm_campaign ? <Fact label="Campaign">{session.utm_campaign}</Fact> : null}
-      {session.utm_medium ? <Fact label="Medium">{session.utm_medium}</Fact> : null}
-      {session.utm_source ? <Fact label="UTM source">{session.utm_source}</Fact> : null}
-      {session.utm_term ? <Fact label="Term">{session.utm_term}</Fact> : null}
-      {session.utm_content ? <Fact label="Content">{session.utm_content}</Fact> : null}
-      {session.click_id ? (
-        <Fact label="Click id">
-          <span className="mf-data">{session.click_id}</span>
-        </Fact>
-      ) : null}
       <Fact label="Entry">
-        <span className="mf-data">{session.entry_path ?? "–"}</span>
+        <span className="mf-data">{session.entry_path || "–"}</span>
       </Fact>
       <Fact label="Exit">
-        <span className="mf-data">{session.exit_path ?? "–"}</span>
+        <span className="mf-data">{session.exit_path || "–"}</span>
       </Fact>
       <Fact label="Country">{countryName(session.country)}</Fact>
       {place ? <Fact label="Place">{place}</Fact> : null}
@@ -423,65 +374,13 @@ function ArrivalFacts({ session }: { session?: SessionRow }) {
   );
 }
 
-function ClientFacts({ session, machine }: { session?: SessionRow; machine: boolean }) {
-  if (!session) return <Empty title="No client details for this session" />;
-
-  if (machine) {
-    return (
-      <dl className="mf-p-facts">
-        <Fact label="Type">
-          <Hand session={session} />
-        </Fact>
-        {session.operator ? <Fact label="Operator">{session.operator}</Fact> : null}
-        {session.purpose ? <Fact label="Purpose">{purposeLabel(session.purpose)}</Fact> : null}
-        <Fact label="Verified">
-          <span className="mf-p-inline">
-            <VerifiedMark
-              state={session.verified === true || session.verified === 1 ? "verified" : "unverified"}
-            />
-            {session.verified === true || session.verified === 1
-              ? "Address matched the operator's published ranges"
-              : "No published range matched this address"}
-          </span>
-        </Fact>
-        {session.user_agent ? (
-          <Fact label="User agent">
-            <span className="mf-p-facts__ua">{session.user_agent}</span>
-          </Fact>
-        ) : null}
-      </dl>
-    );
-  }
-
-  const screen = session.screen_w && session.screen_h ? `${session.screen_w} × ${session.screen_h}` : null;
-  const viewport = session.viewport_w && session.viewport_h ? `${session.viewport_w} × ${session.viewport_h}` : null;
-
+function ClientFacts({ session }: { session?: SessionRow }) {
+  if (!session) return <Empty title="No device details for this session" />;
   return (
     <dl className="mf-p-facts">
-      <Fact label="Type">
-        <Hand session={session} />
-      </Fact>
       <Fact label="Device">{deviceLabel(session.device_type)}</Fact>
-      <Fact label="Browser">
-        {session.browser ?? "–"}
-        {session.browser_version ? <span className="mf-p-dim"> {session.browser_version}</span> : null}
-      </Fact>
-      <Fact label="System">
-        {session.os ?? "–"}
-        {session.os_version ? <span className="mf-p-dim"> {session.os_version}</span> : null}
-      </Fact>
-      {screen ? (
-        <Fact label="Screen">
-          <span className="mf-data">{screen}</span>
-        </Fact>
-      ) : null}
-      {viewport ? (
-        <Fact label="Viewport">
-          <span className="mf-data">{viewport}</span>
-        </Fact>
-      ) : null}
-      {session.language ? <Fact label="Language">{session.language}</Fact> : null}
-      {session.timezone ? <Fact label="Timezone">{session.timezone}</Fact> : null}
+      <Fact label="Browser">{session.browser || "–"}</Fact>
+      <Fact label="System">{session.os || "–"}</Fact>
       {session.visitor_id ? (
         <Fact label="Visitor">
           <span className="mf-p-facts__ua">{session.visitor_id}</span>

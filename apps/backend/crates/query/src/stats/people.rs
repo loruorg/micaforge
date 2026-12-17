@@ -228,6 +228,10 @@ pub struct VisitorRow {
     pub source: String,
     /// Revenue attributed, in major units.
     pub revenue: f64,
+    /// The traits of the most recent `identify` call that sent any, as JSON
+    /// text: `{}` when there is none. Kept opaque like [`Hit::props`], and so
+    /// a CSV export carries it as one cell.
+    pub traits: String,
 }
 
 #[derive(Debug, Row, Deserialize)]
@@ -246,6 +250,7 @@ struct VisitorRawRow {
     chan: String,
     src: String,
     rev: f64,
+    traits: String,
 }
 
 impl From<VisitorRawRow> for VisitorRow {
@@ -265,6 +270,11 @@ impl From<VisitorRawRow> for VisitorRow {
             channel: r.chan,
             source: r.src,
             revenue: round2(r.rev),
+            traits: if r.traits.is_empty() {
+                "{}".to_string()
+            } else {
+                r.traits
+            },
         }
     }
 }
@@ -561,7 +571,7 @@ GROUP BY visitor_id
 HAVING {SESSION_COUNTS}
 ORDER BY last_seen DESC
 LIMIT {limit} OFFSET {offset}",
-        projection = visitor_projection(),
+        projection = visitor_projection("visitor_id"),
         limit = env.limit.clamp(1, 10_000),
         offset = env.offset(),
     );
@@ -573,10 +583,11 @@ LIMIT {limit} OFFSET {offset}",
     ))
 }
 
-/// The `SELECT` list every visitor row is built from.
-fn visitor_projection() -> String {
+/// The `SELECT` list every visitor row is built from, with `vid` read by
+/// `key`: the grouping column for a list, an aggregate for one record.
+fn visitor_projection(key: &str) -> String {
     format!(
-        "  visitor_id AS vid,
+        "  {key} AS vid,
   argMax(identified_id, timestamp) AS ident,
   {first} AS first_seen,
   {last} AS last_seen,
@@ -589,7 +600,8 @@ fn visitor_projection() -> String {
   any(toString(os)) AS osn,
   argMin(toString(channel), timestamp) AS chan,
   argMin({source}, timestamp) AS src,
-  toFloat64(sum(ifNull(revenue, 0))) AS rev",
+  toFloat64(sum(ifNull(revenue, 0))) AS rev,
+  argMaxIf(toJSONString(props), timestamp, kind = 'identify' AND toJSONString(props) != '{{}}') AS traits_json",
         source = micaforge_core::Dimension::Source.column_expr().0,
         sessions = Metric::Sessions.select_expr(),
         first = millis("min(timestamp)"),
@@ -611,13 +623,17 @@ pub async fn visitor_detail(ch: &Ch, env: &QueryEnvelope, id: &str) -> Result<Vi
     params.push(Param::Str(id.to_string()));
     let matches_id = "(visitor_id = ? OR identified_id = ?)";
 
+    // One row across every daily hash the id matched. An identified id spans
+    // one hash per day, so grouping by the hash would describe one day only.
+    // Grouping by the site, which every row in scope shares, still yields no
+    // row, and so a 404, for an id that matched nothing.
     let profile_sql = format!(
         "SELECT
 {projection}
 FROM events
 WHERE {scope} AND {matches_id}
-GROUP BY visitor_id",
-        projection = visitor_projection(),
+GROUP BY site_id",
+        projection = visitor_projection("argMax(visitor_id, timestamp)"),
     );
 
     let profile = fetch_optional::<VisitorRawRow>(ch, "visitor_detail", &profile_sql, &params)

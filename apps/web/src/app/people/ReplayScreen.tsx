@@ -16,43 +16,22 @@ import type { Column } from "../../components/react/ui";
 import { useAppState } from "../state";
 import { useSite } from "../providers";
 import {
-  Hand,
   Pager,
   PEOPLE_PAGE_SIZE,
   apiMessage,
-  asRows,
   countryName,
   dayAt,
   deviceLabel,
   statsKey,
   stampAt,
-  totalOf,
   useBase,
   useEnvelope,
 } from "./SessionsScreen";
 import { ErasureDialog, IconErase } from "./VisitorDetail";
 import type { ErasureLine } from "./VisitorDetail";
 import { SessionQuestions } from "./SessionQuestions";
+import type { ReplayErased, ReplayList, ReplayRow } from "./types";
 import "../../styles/app/people.css";
-
-export interface ReplayRow {
-  session_id: string;
-  started: number | string;
-  ended?: number | string;
-  duration_s?: number;
-  pageviews?: number;
-  events?: number;
-  bytes?: number;
-  device_type?: string;
-  browser?: string;
-  os?: string;
-  country?: string;
-  identified_id?: string;
-  is_agent?: boolean | number;
-  agent_id?: string;
-  agent_name?: string;
-  expires_at?: number | string;
-}
 
 export function ReplayScreen() {
   const navigate = useNavigate();
@@ -72,22 +51,23 @@ export function ReplayScreen() {
 
   const q = useQuery({
     queryKey: statsKey("replay", siteId, range, audience, envelope.filters, page),
-    queryFn: () => api.get<unknown>("/api/replay", envelope),
+    queryFn: () => api.get<ReplayList>("/api/replay", envelope),
     enabled: siteId != null,
     placeholderData: keepPreviousData,
   });
 
   const erase = useMutation({
-    mutationFn: (sessionId: string) => api.del<unknown>(`/api/replay/${encodeURIComponent(sessionId)}`),
+    mutationFn: (sessionId: string) => api.del<ReplayErased>(`/api/replay/${encodeURIComponent(sessionId)}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["stats", "replay"] });
       setPending(null);
     },
   });
 
-  const rows = useMemo(() => asRows<ReplayRow>(q.data?.data, "recordings"), [q.data]);
-  const total = totalOf(q.data?.data);
-  const held = rows.reduce((n, r) => n + (r.bytes ?? 0), 0);
+  const rows = useMemo(() => q.data?.data.rows ?? [], [q.data]);
+  const total = q.data?.data.total ?? null;
+  const retention = q.data?.data.retention_days ?? 0;
+  const held = rows.reduce((n, r) => n + r.bytes, 0);
 
   const columns: Column<ReplayRow>[] = [
     {
@@ -116,7 +96,7 @@ export function ReplayScreen() {
       head: "Pages",
       numeric: true,
       width: "8ch",
-      render: (r) => <span className="mf-data">{num(r.pageviews ?? 0)}</span>,
+      render: (r) => <span className="mf-data">{num(r.pageviews)}</span>,
     },
     {
       key: "device",
@@ -136,13 +116,7 @@ export function ReplayScreen() {
       head: "On disk",
       numeric: true,
       width: "10ch",
-      render: (r) => <span className="mf-data">{r.bytes != null ? fmtBytes(r.bytes) : "–"}</span>,
-    },
-    {
-      key: "hand",
-      head: "Type",
-      width: "15ch",
-      render: (r) => <Hand session={r} />,
+      render: (r) => <span className="mf-data">{fmtBytes(r.bytes)}</span>,
     },
     {
       key: "erase",
@@ -168,9 +142,9 @@ export function ReplayScreen() {
     ? [
         { label: "Recorded", value: stampAt(pending.started, timezone) },
         { label: "Length", value: duration(pending.duration_s) },
-        ...(pending.pageviews != null ? [{ label: "Pages", value: num(pending.pageviews) }] : []),
-        ...(pending.events != null ? [{ label: "Recorded events", value: num(pending.events) }] : []),
-        ...(pending.bytes != null ? [{ label: "On disk", value: fmtBytes(pending.bytes) }] : []),
+        { label: "Pages", value: num(pending.pageviews) },
+        { label: "Frames", value: num(pending.frames) },
+        { label: "On disk", value: fmtBytes(pending.bytes) },
       ]
     : [];
 
@@ -181,9 +155,10 @@ export function ReplayScreen() {
         <PanelHead
           title="Replay"
           note={
-            q.isSuccess && rows.length
-              ? `${total != null ? `${num(total)} recorded ${total === 1 ? "session" : "sessions"}, ` : ""}${fmtBytes(held)} on this page. Recordings are deleted when this site's replay retention runs out.`
-              : "Recordings are stored on your own server and deleted when this site's replay retention runs out."
+            (q.isSuccess && rows.length
+              ? `${total != null ? `${num(total)} recorded ${total === 1 ? "session" : "sessions"}, ` : ""}${fmtBytes(held)} on this page. `
+              : "Recordings are stored on your own server. ") +
+            (retention > 0 ? `Each is deleted ${num(retention)} days after it was recorded.` : "Recordings are kept until you erase them.")
           }
         />
 
@@ -195,7 +170,7 @@ export function ReplayScreen() {
               rows={rows}
               columns={columns}
               loading={q.isPending}
-              getKey={(r, i) => r.session_id || String(i)}
+              getKey={(r) => r.session_id}
               onRowClick={(r) => navigate(`${base}/replay/${encodeURIComponent(r.session_id)}`)}
               empty={
                 <Empty
