@@ -22,19 +22,11 @@ you.
 
 ## Status
 
-Pre-release, and approaching its first tagged version.
-
-The data model, the HTTP surface and the tracker payload are settled and written
-down in [`docs/CONTRACT.md`](docs/CONTRACT.md), and the code behind them is
-written and tested: the Rust workspace, the tracker and SDKs, and the web app
-each have their own suites in CI, and the self-hosting stack is started and
-checked in CI as well. Tagging a version publishes multi-architecture images and
-the npm packages (see [`.github/workflows/release.yml`](.github/workflows/release.yml)).
-
-There is no public benchmark and no production install with years of data
-behind it yet. Where something is not finished, the interface says so rather
-than showing you a number that is not real. If you want to shape what it
-becomes, now is the useful moment.
+Version 1.0.0 is the first release. The data model, the HTTP surface and the
+tracker payload are in [`docs/CONTRACT.md`](docs/CONTRACT.md). Each tag publishes
+signed multi-architecture images and the npm packages (see
+[`.github/workflows/release.yml`](.github/workflows/release.yml)). What changed
+is in the [changelog](https://micaforge.com/changelog).
 
 ## Hosted
 

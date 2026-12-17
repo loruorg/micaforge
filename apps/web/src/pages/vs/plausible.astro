@@ -50,7 +50,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
   {
     q: "Release cadence",
     cells: [
-      { s: "no", w: "Early", n: "A hosted service, but no tagged release and no track record yet. That is the honest state today." },
+      { s: "partial", w: "New", n: "Version 1.0.0 is the first release. The hosted service runs main, so it gets each change first." },
       { s: "partial", w: "Twice a year", n: "Their README calls CE a long term release, so new work reaches it late." },
       { s: "yes", w: "Continuously", n: "Their README says multiple times per week." },
     ],
@@ -205,7 +205,7 @@ const sections = [
         <dl>
           <dt>It is finished, and this is not</dt>
           <dd>
-            Micaforge has a hosted service but no tagged release and no benchmark. Plausible
+            Micaforge reached 1.0.0 in December 2026 and has no public benchmark. Plausible
             has years of other people's edge cases already found and fixed. That is worth more
             than any row in the table below.
           </dd>

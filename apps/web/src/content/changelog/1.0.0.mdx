@@ -1,0 +1,31 @@
+---
+title: "1.0.0"
+description: "The first release: web, product and AI agent analytics, paid plans on micaforge.com, signed images and npm packages."
+updated: 2026-12-18
+order: 1
+group: "release"
+---
+
+## In this release
+
+- **Web and product analytics.** Pageviews, sessions, sources, goals, funnels, journeys,
+  retention, session replay, errors, Web Vitals, feature flags and experiments. No cookies
+  and no stored identifier.
+- **AI agents.** Named crawlers and assistants, checked against the address ranges their
+  operators publish. The Citation Gap for each URL. Audits of `robots.txt` and `llms.txt`.
+  The formats agents read: HTML, Markdown, `llms.txt`, sitemaps, feeds.
+- **Better counts.** Bots go into classes: AI agent, crawler, monitor, preview, tool,
+  automation, spoofed browser and suspect. A visitor stays one visitor when the IP address
+  changes during a visit. A prerendered page that nobody opens does not count. A change of
+  the query string only is not a new pageview. Engagement pings do not open sessions.
+- **New tracking.** Copy tracking (`data-copy`), 404 pages from the HTTP status, and
+  README badges for public dashboards.
+- **Hosted plans.** micaforge.com has a free plan and paid plans from $19 a month. See
+  [pricing](/pricing).
+- **Release artifacts.** Images for amd64 and arm64 on ghcr.io, signed with cosign. Six npm
+  packages with provenance. The Swift package from this tag.
+
+## Upgrade
+
+Run `./install.sh --version 1.0.0`, or set `MICAFORGE_VERSION=1.0.0` in `.env` and run
+`./update.sh`. The server applies the migrations and the ClickHouse schema when it starts.
