@@ -358,7 +358,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # The `ci` profile is the release build without link-time optimisation,
+      # The `ci` profile is the release build with less optimisation,
       # which saves minutes. The release workflow smoke tests the real images.
       # Only main writes the layer cache, so pull requests do not evict it.
       - name: Build the server image

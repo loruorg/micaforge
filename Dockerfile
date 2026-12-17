@@ -106,7 +106,7 @@ RUN cargo chef prepare --recipe-path recipe.json
 FROM chef AS builder
 
 # `release` for every image anyone runs. CI's smoke test builds `ci`, the same
-# code without link-time optimisation (see apps/backend/Cargo.toml).
+# code with less optimisation (see apps/backend/Cargo.toml).
 ARG BUILD_PROFILE=release
 
 COPY --from=planner /app/recipe.json recipe.json
