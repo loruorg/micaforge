@@ -254,6 +254,26 @@ pub(super) async fn remember_page(
         .await;
 }
 
+/// True when the device's last page in this visit was `page`: a history call
+/// that changed only the query, which is the same page updated in place.
+pub(super) async fn is_same_page(
+    state: &AppState,
+    site_id: u16,
+    link: &NavLink,
+    visit: &Visit,
+    page: &str,
+) -> bool {
+    let raw: Option<String> = state
+        .kv
+        .get_json(&nav_key(site_id, &link.key))
+        .await
+        .ok()
+        .flatten();
+    raw.as_deref()
+        .and_then(decode_link)
+        .is_some_and(|(_, session, path)| session == visit.session && path == page)
+}
+
 async fn entry_of(state: &AppState, site_id: u16, visitor: &str, fallback: &str) -> String {
     state
         .kv

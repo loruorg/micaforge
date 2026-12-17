@@ -478,20 +478,27 @@ async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx, beacon: bool
         return Verdict::Accepted;
     }
 
-    let Some(kind) = kind else {
+    let Some(mut kind) = kind else {
         // An unknown `t` is dropped rather than counted as a pageview. A typo in
         // an integration must not silently inflate the headline number.
         return Verdict::Accepted;
     };
 
+    // The tracker sends `d`, the time spent on the previous page, only on a
+    // pageview after the first in the same document: a history navigation.
+    let in_page = beacon && p.d.unwrap_or(0) > 0;
+    let page_key = match url.fragment() {
+        Some(f) if !f.is_empty() => format!("{pathname}#{f}"),
+        _ => pathname.clone(),
+    };
     let link = (kind == EventKind::Pageview).then(|| {
-        let from_path = if p.k == 1 {
+        let from_path = if in_page {
             None
         } else {
             visit::same_site_from(p.r.as_deref(), &hostname)
                 .map(|path| url_norm::normalise_path(&path, site.trailing_slash))
         };
-        let is_nav = p.k == 1 || from_path.is_some();
+        let is_nav = in_page || from_path.is_some();
         let link = visit::NavLink::new(
             &salt,
             site_id,
@@ -509,7 +516,13 @@ async fn ingest_one(state: &AppState, p: Payload, ctx: &RequestCtx, beacon: bool
         return Verdict::Accepted;
     };
     if let Some((link, _)) = &link {
-        visit::remember_page(state, site_id, link, &placed, &pathname).await;
+        if in_page && visit::is_same_page(state, site_id, link, &placed, &page_key).await {
+            // Only the query changed: the same page, updated in place. Its `d`
+            // is still time on this page, so it is kept as engagement.
+            kind = EventKind::Engagement;
+        } else {
+            visit::remember_page(state, site_id, link, &placed, &page_key).await;
+        }
     }
 
     // Where the person is: the device's time zone beats a VPN exit.
@@ -2134,10 +2147,6 @@ struct Payload {
     /// Browser automation the tracker saw, as the §4 bitmask. 0 when absent.
     #[serde(default, deserialize_with = "flexible_u32")]
     a: u32,
-    /// `1` when the tracker sent this pageview for a navigation inside the
-    /// page (history API), not a page load.
-    #[serde(default, deserialize_with = "flexible_u32")]
-    k: u32,
 
     /// Page title. Not sent by the browser tracker, which has no room for it;
     /// filled in by the server SDKs, which do.
