@@ -26,37 +26,31 @@ import {
   readConditions,
   writeConditions,
   type ConditionSet,
+  type ConditionsWire,
 } from "./ConditionEditor";
 import "../../styles/app/flags.css";
 
 /* ═══ the model ═══════════════════════════════════════════════════════════ */
 
-export interface TargetGroup {
+/** One group as `GET /api/flags/groups` and every group write answer it. */
+export interface TargetGroupWire {
   id: string;
+  /** The site's UUID. */
   site_id: string;
   name: string;
   description: string;
-  conditions: ConditionSet;
-  /** Keys of the flags that list this group. */
+  conditions: ConditionsWire;
+  /** Keys of the flags that list this group. A create answers an empty list. */
   flags: string[];
-  created_at?: string;
-  updated_at?: string;
+  created_at: string;
+  updated_at: string;
 }
+
+export type TargetGroup = Omit<TargetGroupWire, "conditions"> & { conditions: ConditionSet };
 
 export const groupsKey = (siteId: number | undefined) => ["bench", "flag-groups", siteId];
 
-function normaliseGroup(raw: Record<string, unknown>): TargetGroup {
-  return {
-    id: String(raw.id ?? ""),
-    site_id: String(raw.site_id ?? ""),
-    name: String(raw.name ?? ""),
-    description: String(raw.description ?? ""),
-    conditions: readConditions(raw.conditions),
-    flags: Array.isArray(raw.flags) ? raw.flags.map(String) : [],
-    created_at: raw.created_at as string | undefined,
-    updated_at: raw.updated_at as string | undefined,
-  };
-}
+const normaliseGroup = (raw: TargetGroupWire): TargetGroup => ({ ...raw, conditions: readConditions(raw.conditions) });
 
 /** The site's target groups, shared by this panel and the flag editor. */
 export function useTargetGroups(siteId: number | undefined) {
@@ -64,7 +58,7 @@ export function useTargetGroups(siteId: number | undefined) {
     queryKey: groupsKey(siteId),
     enabled: siteId != null,
     queryFn: async () => {
-      const res = await api.get<Record<string, unknown>[]>("/api/flags/groups", { site: siteId as number });
+      const res = await api.get<TargetGroupWire[]>("/api/flags/groups", { site: siteId as number });
       return (res.data ?? []).map(normaliseGroup);
     },
   });
@@ -106,8 +100,8 @@ export function TargetGroupsPanel({ siteId }: { siteId: number | undefined }) {
         conditions: writeConditions(d.conditions),
       };
       return d.id
-        ? api.patch<unknown>(`/api/flags/groups/${d.id}`, body)
-        : api.post<unknown>(`/api/flags/groups?site=${encodeURIComponent(String(siteId ?? ""))}`, body);
+        ? api.patch<TargetGroupWire>(`/api/flags/groups/${d.id}`, body)
+        : api.post<TargetGroupWire>(`/api/flags/groups?site=${encodeURIComponent(String(siteId ?? ""))}`, body);
     },
     onSuccess: () => {
       setDraft(null);
@@ -119,7 +113,7 @@ export function TargetGroupsPanel({ siteId }: { siteId: number | undefined }) {
   const remove = useMutation({
     mutationFn: (g: TargetGroup) =>
       api
-        .del<{ deleted: string; detached_from?: string[] }>(`/api/flags/groups/${g.id}`)
+        .del<{ deleted: string; detached_from: string[] }>(`/api/flags/groups/${g.id}`)
         .then((r) => ({ name: g.name, from: r.data?.detached_from ?? [] })),
     onSuccess: (result) => {
       setConfirming(null);

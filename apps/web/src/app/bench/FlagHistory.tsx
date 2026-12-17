@@ -18,15 +18,31 @@ import { IconReplay } from "../../components/react/icons";
 import { ago } from "../../lib/format";
 import { Reading, errText } from "./QueryScreen";
 import { describeConditions, readConditions } from "./ConditionEditor";
+import type { FlagWire } from "./FlagEditor";
 import "../../styles/app/flags.css";
 
+/** A flag's editable definition, as a change stores it. */
+export type FlagSnapshot = Pick<
+  FlagWire,
+  "key" | "name" | "description" | "enabled" | "rollout_pct" | "variants" | "conditions" | "target_groups" | "dependencies" | "environments"
+>;
+
+/** One field two snapshots disagree on. A side the snapshot lacks is null. */
+export type FlagDiff = {
+  [K in keyof FlagSnapshot]: { field: K; before: FlagSnapshot[K] | null; after: FlagSnapshot[K] | null };
+}[keyof FlagSnapshot];
+
+/** `GET /api/flags/{id}/history`, one row. */
 export interface FlagChange {
   id: string;
   flag_id: string;
   action: "created" | "updated" | "toggled" | "reverted";
   actor: Actor;
   created_at: string;
-  diff: { field: string; before: unknown; after: unknown }[];
+  diff: FlagDiff[];
+  /** Null for the change that created the flag. */
+  before: FlagSnapshot | null;
+  after: FlagSnapshot | null;
   revertable: boolean;
 }
 
@@ -53,48 +69,59 @@ export function actorText(a: Actor | null | undefined): string {
   return a.label || "A member";
 }
 
-/** A stored value, in the words the editor uses for it. */
-function fieldValue(field: string, v: unknown, groupName: (id: string) => string): string {
-  if (v === null || v === undefined) return "not set";
-  switch (field) {
-    case "enabled":
-      return v ? "On" : "Off";
-    case "rollout_pct":
-      return `${String(v)}%`;
-    case "variants":
-      return Array.isArray(v) && v.length
-        ? v.map((x: { key?: unknown; weight?: unknown }) => `${String(x?.key ?? "?")} ${String(x?.weight ?? 1)}`).join(", ")
-        : "none (on or off)";
-    case "conditions":
-      return describeConditions(readConditions(v));
-    case "target_groups":
-      return Array.isArray(v) && v.length ? v.map((id) => groupName(String(id))).join(", ") : "none";
-    case "dependencies":
-      return Array.isArray(v) && v.length
-        ? v
-            .map((d: { flag?: unknown; enabled?: unknown; variant?: unknown }) =>
-              `${String(d?.flag ?? "?")} ${d?.enabled === false ? "off" : "on"}${d?.variant ? ` (${String(d.variant)})` : ""}`,
-            )
-            .join(", ")
+/** One side of a change, in the words the editor uses for it. */
+function fieldValue(d: FlagDiff, side: "before" | "after", groupName: (id: string) => string): string {
+  const none = "not set";
+  switch (d.field) {
+    case "enabled": {
+      const v = d[side];
+      return v == null ? none : v ? "On" : "Off";
+    }
+    case "rollout_pct": {
+      const v = d[side];
+      return v == null ? none : `${v}%`;
+    }
+    case "variants": {
+      const v = d[side];
+      if (v == null) return none;
+      return v.length ? v.map((x) => `${x.key} ${x.weight ?? 1}`).join(", ") : "none (on or off)";
+    }
+    case "conditions": {
+      const v = d[side];
+      return v == null ? none : describeConditions(readConditions(v));
+    }
+    case "target_groups": {
+      const v = d[side];
+      if (v == null) return none;
+      return v.length ? v.map(groupName).join(", ") : "none";
+    }
+    case "dependencies": {
+      const v = d[side];
+      if (v == null) return none;
+      return v.length
+        ? v.map((x) => `${x.flag} ${x.enabled ? "on" : "off"}${x.variant ? ` (${x.variant})` : ""}`).join(", ")
         : "none";
+    }
     case "environments": {
-      const entries = v && typeof v === "object" ? Object.entries(v as Record<string, { enabled?: boolean; rollout_pct?: number }>) : [];
+      const v = d[side];
+      if (v == null) return none;
+      const entries = Object.entries(v);
       return entries.length
         ? entries
             .map(([name, e]) => {
               const parts = [
-                e?.enabled === undefined ? null : e.enabled ? "on" : "off",
-                e?.rollout_pct === undefined ? null : `${e.rollout_pct}%`,
+                e.enabled === undefined ? null : e.enabled ? "on" : "off",
+                e.rollout_pct === undefined ? null : `${e.rollout_pct}%`,
               ].filter(Boolean);
               return `${name}: ${parts.length ? parts.join(", ") : "as main"}`;
             })
             .join("; ")
         : "none";
     }
-    default:
-      if (typeof v === "string") return v === "" ? "empty" : v;
-      if (typeof v === "number" || typeof v === "boolean") return String(v);
-      return JSON.stringify(v);
+    default: {
+      const v = d[side];
+      return v == null ? none : v === "" ? "empty" : v;
+    }
   }
 }
 
@@ -119,7 +146,7 @@ export function FlagHistory({
   /** Names a target group id, for changes to the groups a flag lists. */
   groupName: (id: string) => string;
   /** The flag as it stands after a revert, so the editor shows it at once. */
-  onReverted: (flag: Record<string, unknown>) => void;
+  onReverted: (flag: FlagWire) => void;
 }) {
   const qc = useQueryClient();
   const [showAll, setShowAll] = useState(false);
@@ -134,7 +161,7 @@ export function FlagHistory({
   const revert = useMutation({
     mutationFn: (changeId: string) =>
       api
-        .post<Record<string, unknown>>(`/api/flags/${encodeURIComponent(flagId)}/revert`, { change_id: changeId })
+        .post<FlagWire>(`/api/flags/${encodeURIComponent(flagId)}/revert`, { change_id: changeId })
         .then((r) => r.data),
     onSuccess: (flag) => {
       void qc.invalidateQueries({ queryKey: ["bench", "flag-history", flagId] });
@@ -199,14 +226,14 @@ export function FlagHistory({
                         <dd className="mf-fl-diff__change">
                           <span className="mf-fl-diff__from mf-data">
                             <span className="mf-sr">before: </span>
-                            {fieldValue(d.field, d.before, groupName)}
+                            {fieldValue(d, "before", groupName)}
                           </span>
                           <span className="mf-fl-diff__arrow" aria-hidden="true">
                             →
                           </span>
                           <span className="mf-fl-diff__to mf-data">
                             <span className="mf-sr">after: </span>
-                            {fieldValue(d.field, d.after, groupName)}
+                            {fieldValue(d, "after", groupName)}
                           </span>
                         </dd>
                       </div>

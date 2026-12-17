@@ -28,7 +28,7 @@ import { Button, Empty, ErrorState, Panel, Readout, Sheet } from "../../componen
 import type { Channel, Column } from "../../components/react/ui";
 import { Drum } from "../../components/react/Drum";
 import { IconClose, IconPlus, IconSettings } from "../../components/react/icons";
-import { ago, pct } from "../../lib/format";
+import { pct } from "../../lib/format";
 import { useAppState } from "../state";
 import { useSite } from "../providers";
 import {
@@ -45,7 +45,10 @@ import {
   dimensionLabel,
   errText,
   metricDef,
+  metricOf,
+  metricText,
   statsKey,
+  wireMetric,
 } from "./QueryScreen";
 import type { MetricKey } from "./QueryScreen";
 import {
@@ -193,7 +196,7 @@ function CardReading({ card }: { card: DashCard }) {
   const env = useMemo<Envelope>(() => {
     const e: Envelope = { site: siteId ?? 0, range, audience: aud, filters: merged };
     if (card.vis === "record") {
-      e.metric = card.metric;
+      e.metric = wireMetric(card.metric);
       if (card.granularity) e.granularity = card.granularity;
     }
     if (card.vis === "sheet" || card.vis === "distribution") {
@@ -249,7 +252,7 @@ function CardReading({ card }: { card: DashCard }) {
               {
                 key: card.metric,
                 label: def.label,
-                value: def.fmt(Number((data as unknown as Record<string, number>)?.[card.metric] ?? 0)),
+                value: metricText(def, metricOf(data as Overview, card.metric)),
                 note: aud === "agent" ? "AI crawlers" : aud === "all" ? "people and AI crawlers" : "people",
               } as Channel,
             ]}
@@ -291,7 +294,7 @@ function CardReading({ card }: { card: DashCard }) {
                   numeric: true,
                   render: (r: BreakdownRow) => (
                     <span className="mf-data">
-                      {def.fmt(Number((r as unknown as Record<string, number>)[card.metric] ?? 0))}
+                      {metricText(def, metricOf(r, card.metric))}
                     </span>
                   ),
                 },
@@ -344,7 +347,7 @@ function Distribution({ rows, metric }: { rows: BreakdownRow[]; metric: MetricKe
             </span>
             <span className="mf-bn-dist__pct mf-data">{pct(r.share)}</span>
             <span className="mf-bn-dist__val mf-data">
-              {def.fmt(Number((r as unknown as Record<string, number>)[metric] ?? 0))}
+              {metricText(def, metricOf(r, metric))}
             </span>
           </li>
         ))}
@@ -788,11 +791,7 @@ export function DashboardEditor({ id: idProp }: { id?: string } = {}) {
             <p className="mf-bn-board__state">
               <span className="mf-data">{layout.cards.length}</span>{" "}
               {layout.cards.length === 1 ? "card" : "cards"}
-              {dirty ? (
-                <> · unsaved changes</>
-              ) : q.data?.updated_at ? (
-                <> · saved {ago(q.data.updated_at)}</>
-              ) : null}
+              {dirty ? <> · unsaved changes</> : null}
             </p>
           </div>
 

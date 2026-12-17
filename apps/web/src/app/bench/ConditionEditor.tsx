@@ -36,6 +36,22 @@ export interface ConditionLeaf {
   value: string;
 }
 
+/** One condition as the server stores it. */
+export interface ConditionLeafWire {
+  dimension: string;
+  op?: ConditionOp;
+  value?: string | number | boolean | (string | number | boolean)[];
+}
+
+/** A `{ logic, filters }` group. The server stores every saved document in this form. */
+export interface ConditionGroupWire {
+  logic?: "and" | "or" | null;
+  filters?: (ConditionLeafWire | ConditionGroupWire)[] | null;
+}
+
+/** What the server reads: a list (every one must match), one leaf, or a group. */
+export type ConditionsWire = ConditionGroupWire | ConditionLeafWire[] | ConditionLeafWire;
+
 export interface ConditionSet {
   logic: "and" | "or";
   leaves: ConditionLeaf[];
@@ -43,7 +59,7 @@ export interface ConditionSet {
    * Conditions in a shape this editor cannot show as a list (nested groups),
    * kept verbatim so saving the flag does not rewrite them. Null otherwise.
    */
-  verbatim: unknown;
+  verbatim: ConditionsWire | null;
 }
 
 /** The operators a person can choose. `matches` is left out on purpose. */
@@ -105,7 +121,7 @@ export function readConditions(raw: unknown): ConditionSet {
   if (v == null) return emptyConditions();
   if (Array.isArray(v)) {
     if (v.every(isLeafShape)) return { logic: "and", leaves: v.map(toLeaf), verbatim: null };
-    return { logic: "and", leaves: [], verbatim: v };
+    return { logic: "and", leaves: [], verbatim: v as ConditionsWire };
   }
   if (typeof v !== "object") return emptyConditions();
   if (isLeafShape(v)) return { logic: "and", leaves: [toLeaf(v)], verbatim: null };
@@ -116,7 +132,7 @@ export function readConditions(raw: unknown): ConditionSet {
   if (filters && filters.every(isLeafShape)) {
     return { logic: group.logic === "or" ? "or" : "and", leaves: filters.map(toLeaf), verbatim: null };
   }
-  return { logic: "and", leaves: [], verbatim: v };
+  return { logic: "and", leaves: [], verbatim: v as ConditionsWire };
 }
 
 function leafValue(l: ConditionLeaf): string | string[] | undefined {
@@ -132,7 +148,7 @@ function leafValue(l: ConditionLeaf): string | string[] | undefined {
 }
 
 /** Writes the editor's model in the shape the server and every SDK evaluate. */
-export function writeConditions(set: ConditionSet): unknown {
+export function writeConditions(set: ConditionSet): ConditionsWire {
   if (set.verbatim != null) return set.verbatim;
   const leaves = set.leaves.map((l) => {
     const value = leafValue(l);

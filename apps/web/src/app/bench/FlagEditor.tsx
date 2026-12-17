@@ -45,6 +45,7 @@ import {
   readConditions,
   writeConditions,
   type ConditionSet,
+  type ConditionsWire,
 } from "./ConditionEditor";
 import { DependencyEditor, EnvironmentEditor, cleanEnvironments, dependencyProblem } from "./FlagRules";
 import { FlagStats, useFlagStats, type StatsRange } from "./FlagStats";
@@ -74,9 +75,41 @@ export interface FlagEnvironment {
   rollout_pct?: number;
 }
 
+/** One flag as `GET /api/flags` and every flag write answer it. */
+export interface FlagWire {
+  id: string;
+  /** The site's UUID. */
+  site_id: string;
+  key: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  rollout_pct: number;
+  /** Stored as sent. A variant with no weight weighs 1. */
+  variants: { key: string; weight?: number | null }[];
+  /** Always a `{ logic, filters }` group once saved. */
+  conditions: ConditionsWire;
+  target_groups: string[];
+  dependencies: FlagDependency[];
+  environments: Record<string, FlagEnvironment>;
+  created_at: string;
+  updated_at: string;
+  /** Who made the latest change. Only the list sends it; a write answers null. */
+  updated_by: Actor | null;
+}
+
+/** The fields a template fills in (`GET /api/flags/templates`, `flag`). */
+export type FlagPreset = Partial<
+  Pick<
+    FlagWire,
+    "name" | "description" | "enabled" | "rollout_pct" | "variants" | "conditions" | "target_groups" | "dependencies" | "environments"
+  >
+>;
+
 export interface FeatureFlag {
   id: string;
-  site_id: string | number;
+  /** The site's UUID; empty for a flag not saved yet. */
+  site_id: string;
   key: string;
   /** A readable name for the list. The key is what code reads. */
   name: string;
@@ -98,69 +131,43 @@ export interface FeatureFlag {
 
 export const flagsKey = (siteId: number | undefined) => ["bench", "flags", siteId];
 
-function parseJson<T>(v: unknown, fallback: T): T {
-  if (v == null) return fallback;
-  if (typeof v === "string") {
-    try {
-      return JSON.parse(v) as T;
-    } catch {
-      return fallback;
-    }
-  }
-  return v as T;
-}
-
-/** jsonb columns arrive as whatever was written; nothing here trusts the shape. */
-export function normaliseFlag(raw: Record<string, unknown>): FeatureFlag {
-  const variants = parseJson<unknown>(raw.variants, []);
-  const groups = parseJson<unknown>(raw.target_groups, []);
-  const deps = parseJson<unknown>(raw.dependencies, []);
-  const envs = parseJson<unknown>(raw.environments, {});
-
+/** A flag from the server, or a template's preset, in the editor's model. */
+export function normaliseFlag(raw: FlagPreset & Partial<FlagWire>): FeatureFlag {
   const environments: Record<string, FlagEnvironment> = {};
-  if (envs && typeof envs === "object" && !Array.isArray(envs)) {
-    for (const [name, e] of Object.entries(envs as Record<string, Record<string, unknown> | null>)) {
-      const env: FlagEnvironment = {};
-      if (typeof e?.enabled === "boolean") env.enabled = e.enabled;
-      if (typeof e?.rollout_pct === "number" && Number.isFinite(e.rollout_pct)) env.rollout_pct = e.rollout_pct;
-      environments[name] = env;
-    }
+  for (const [name, e] of Object.entries(raw.environments ?? {})) {
+    const env: FlagEnvironment = {};
+    if (typeof e.enabled === "boolean") env.enabled = e.enabled;
+    if (typeof e.rollout_pct === "number") env.rollout_pct = e.rollout_pct;
+    environments[name] = env;
   }
 
   return {
-    id: String(raw.id ?? ""),
-    site_id: (raw.site_id as string | number | undefined) ?? "",
-    key: String(raw.key ?? ""),
-    name: String(raw.name ?? ""),
-    description: String(raw.description ?? ""),
-    enabled: !!raw.enabled,
-    rollout_pct: Math.max(0, Math.min(100, Number(raw.rollout_pct ?? 0) || 0)),
-    variants: Array.isArray(variants)
-      ? variants.map((v: { key?: unknown; weight?: unknown }) => ({
-          key: String(v?.key ?? ""),
-          weight: Number(v?.weight ?? 0) || 0,
-        }))
-      : [],
-    conditions: readConditions(raw.conditions),
-    target_groups: Array.isArray(groups) ? groups.map(String) : [],
-    dependencies: Array.isArray(deps)
-      ? deps.map((d: { flag?: unknown; enabled?: unknown; variant?: unknown }) => ({
-          flag: String(d?.flag ?? ""),
-          enabled: d?.enabled !== false,
-          variant: typeof d?.variant === "string" && d.variant ? d.variant : null,
-        }))
-      : [],
+    id: raw.id ?? "",
+    site_id: raw.site_id ?? "",
+    key: raw.key ?? "",
+    name: raw.name ?? "",
+    description: raw.description ?? "",
+    enabled: raw.enabled ?? false,
+    rollout_pct: Math.max(0, Math.min(100, raw.rollout_pct ?? 0)),
+    variants: (raw.variants ?? []).map((v) => ({ key: v.key, weight: v.weight ?? 1 })),
+    conditions: readConditions(raw.conditions ?? null),
+    target_groups: raw.target_groups ?? [],
+    dependencies: (raw.dependencies ?? []).map((d) => ({
+      flag: d.flag,
+      enabled: d.enabled,
+      variant: d.variant || null,
+    })),
     environments,
-    created_at: raw.created_at as string | undefined,
-    updated_at: raw.updated_at as string | undefined,
-    updated_by: (raw.updated_by as Actor | null | undefined) ?? null,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+    updated_by: raw.updated_by ?? null,
   };
 }
 
-export function blankFlag(siteId: number | undefined): FeatureFlag {
+export function blankFlag(): FeatureFlag {
   return {
     id: "",
-    site_id: siteId ?? "",
+    site_id: "",
     key: "",
     name: "",
     description: "",
@@ -175,10 +182,8 @@ export function blankFlag(siteId: number | undefined): FeatureFlag {
 }
 
 /** A new flag pre-filled from a template's partial flag. The key is still yours to choose. */
-export function flagFromTemplate(partial: Record<string, unknown>, siteId: number | undefined): FeatureFlag {
-  const blank = blankFlag(siteId);
-  const merged = normaliseFlag({ ...blank, conditions: [], ...partial, id: "" });
-  return { ...merged, site_id: blank.site_id };
+export function flagFromTemplate(preset: FlagPreset): FeatureFlag {
+  return normaliseFlag(preset);
 }
 
 /** A boolean flag still has one branch worth drawing: the enrolled side. */
@@ -503,7 +508,7 @@ export function FlagEditor({
   allFlags,
   onDone,
 }: {
-  /** An existing flag, `blankFlag(siteId)`, or a template's pre-filled flag. */
+  /** An existing flag, `blankFlag()`, or a template's pre-filled flag. */
   flag: FeatureFlag;
   /** The template the new flag started from, sent with the create call. */
   template?: string | null;

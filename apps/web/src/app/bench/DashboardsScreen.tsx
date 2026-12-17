@@ -18,7 +18,6 @@ import { api } from "../../lib/api";
 import type { Audience, Filter, Granularity } from "../../lib/api";
 import { Button, Empty, Panel, PanelHead } from "../../components/react/ui";
 import { IconClose, IconCopy, IconPlus } from "../../components/react/icons";
-import { ago } from "../../lib/format";
 import { useSite } from "../providers";
 import { Reading, TextInput, dimensionLabel, metricDef } from "./QueryScreen";
 import type { MetricKey } from "./QueryScreen";
@@ -66,11 +65,10 @@ export interface DashLayout {
 
 export interface Dashboard {
   id: string;
-  site_id: number;
+  /** The site's UUID. */
+  site_id: string;
   name: string;
   layout: DashLayout;
-  updated_at?: string;
-  created_at?: string;
 }
 
 /** The arrangement grid: twelve columns. */
@@ -212,8 +210,7 @@ export function DashboardsScreen() {
 
   const create = useMutation({
     mutationFn: (input: { name: string; layout: DashLayout }) =>
-      api.post<Dashboard>("/api/dashboards", {
-        site_id: siteId,
+      api.post<Dashboard>(`/api/dashboards?site=${siteId}`, {
         name: input.name,
         layout: input.layout,
       }),
@@ -327,7 +324,6 @@ export function DashboardsScreen() {
                       <p className="mf-bn-index__meta">
                         <span className="mf-data">{d.layout.cards.length}</span>{" "}
                         {d.layout.cards.length === 1 ? "card" : "cards"}
-                        {d.updated_at ? <> · changed {ago(d.updated_at)}</> : null}
                       </p>
                       {titles.length ? (
                         <p className="mf-bn-index__cards">

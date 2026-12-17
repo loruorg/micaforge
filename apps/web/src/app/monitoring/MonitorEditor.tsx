@@ -28,7 +28,7 @@ import { Button, Panel, PanelHead } from "../../components/react/ui";
 import { IconCheck } from "../../components/react/icons";
 import { api } from "../../lib/api";
 import { CheckOutcome, Check, Field, Input, Say, Select, TextArea } from "./parts";
-import type { CheckResult, Method, Monitor, MonitorInput } from "./types";
+import type { CheckResult, Method, Monitor, MonitorChannels, MonitorInput } from "./types";
 import { fieldOf, isHttpUrl, keys, problem } from "./types";
 
 /* ── the draft, in the units a person types ──────────────────────────────── */
@@ -78,15 +78,22 @@ const BLANK: Draft = {
   slack: "",
 };
 
-/** The channels document is stored as written; nothing here trusts its shape. */
-function readChannels(raw: unknown): { emails: string[]; webhook: string; slack: string } {
-  const doc = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  const emails = Array.isArray(doc.emails) ? doc.emails.filter((e): e is string => typeof e === "string") : [];
-  return {
-    emails,
-    webhook: typeof doc.webhook === "string" ? doc.webhook : "",
-    slack: typeof doc.slack === "string" ? doc.slack : "",
-  };
+const list = (v: string | string[] | undefined): string[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
+/**
+ * The channels the form edits. The server reads addresses from `email`,
+ * `emails`, `recipients` and `to`, or from a bare list, so this does too.
+ */
+function readChannels(raw: MonitorChannels): { emails: string[]; webhook: string; slack: string } {
+  if (typeof raw === "string" || Array.isArray(raw)) return { emails: list(raw), webhook: "", slack: "" };
+  const emails = [raw.email, raw.emails, raw.recipients, raw.to].flatMap(list);
+  return { emails: [...new Set(emails)], webhook: raw.webhook ?? "", slack: raw.slack ?? "" };
+}
+
+/** Channels the form does not show, kept so a save does not drop them. */
+function otherChannels(raw: MonitorChannels | undefined): Pick<Exclude<MonitorChannels, string | string[]>, "discord" | "telegram"> {
+  if (raw == null || typeof raw === "string" || Array.isArray(raw)) return {};
+  return { ...(raw.discord ? { discord: raw.discord } : {}), ...(raw.telegram ? { telegram: raw.telegram } : {}) };
 }
 
 function fromMonitor(m: Monitor): Draft {
@@ -114,9 +121,9 @@ function fromMonitor(m: Monitor): Draft {
 
 const splitEmails = (v: string): string[] => v.split(/[\s,;]+/).filter(Boolean);
 
-function toInput(d: Draft): MonitorInput {
+function toInput(d: Draft, saved?: MonitorChannels): MonitorInput {
   const emails = splitEmails(d.emails);
-  const channels: { emails?: string[]; webhook?: string; slack?: string } = {};
+  const channels: Exclude<MonitorChannels, string | string[]> = otherChannels(saved);
   if (emails.length) channels.emails = emails;
   if (d.webhook.trim()) channels.webhook = d.webhook.trim();
   if (d.slack.trim()) channels.slack = d.slack.trim();
@@ -255,7 +262,7 @@ export function MonitorEditor({
     setTried(true);
     setServer(null);
     if (Object.keys(check(draft)).length) return;
-    const input = toInput(draft);
+    const input = toInput(draft, monitor?.channels);
     if (what === "save") save.mutate(input);
     else test.mutate(input);
   };

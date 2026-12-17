@@ -36,15 +36,27 @@ import {
   goalsKey,
   normaliseExperiment,
 } from "./ExperimentResults";
-import type { Experiment, ExperimentStatus, Goal } from "./ExperimentResults";
+import type { Experiment, ExperimentStatus, ExperimentWire, Goal } from "./ExperimentResults";
 
 const KEY_RE = /^[a-z0-9][a-z0-9._-]*$/;
 
-const STATUSES: { v: ExperimentStatus; label: string }[] = [
-  { v: "draft", label: "Draft" },
-  { v: "running", label: "Running" },
-  { v: "stopped", label: "Stopped" },
-];
+const STATUS_WORD: Record<ExperimentStatus, string> = {
+  draft: "Draft",
+  running: "Running",
+  paused: "Paused",
+  finished: "Finished",
+};
+
+/** Where an experiment can go from `from`. A finished one has closed its window. */
+function statusesFrom(from: Experiment): { v: ExperimentStatus; label: string }[] {
+  const next: ExperimentStatus[] =
+    from.status === "finished"
+      ? ["finished"]
+      : from.started_at
+        ? ["running", "paused", "finished"]
+        : ["draft", "running"];
+  return next.map((v) => ({ v, label: STATUS_WORD[v] }));
+}
 
 function problemsOf(e: Experiment): Record<string, string> {
   const out: Record<string, string> = {};
@@ -60,17 +72,22 @@ function problemsOf(e: Experiment): Record<string, string> {
     else if (e.variants.reduce((s, v) => s + Math.max(0, v.weight), 0) <= 0)
       out.variants = "At least one variant needs a weight above zero.";
   }
-  if (e.status !== "draft" && !e.goal_id)
+  if (!e.hypothesis.trim()) out.hypothesis = "Write down what you expect to happen. A result with no prediction proves nothing.";
+  else if (e.hypothesis.trim().length > 1000) out.hypothesis = "Keep the hypothesis under 1000 characters.";
+  if (e.status === "running" && !e.goal_id)
     out.goal = "A running experiment needs the goal it is meant to move, or it can never report.";
   return out;
 }
+
+/** A fieldset that only disables: it adds no box to the layout. */
+const FIXED = { display: "contents", border: 0, margin: 0, padding: 0 } as const;
 
 /** A plain sentence about where the experiment is, never a coloured chip. */
 function statusLine(e: Experiment): string {
   if (e.status === "running")
     return e.started_at ? `Running since ${new Date(e.started_at).toLocaleDateString()}` : "Running";
-  if (e.status === "stopped")
-    return e.ended_at ? `Stopped ${ago(e.ended_at)}` : "Stopped";
+  if (e.status === "paused") return "Paused";
+  if (e.status === "finished") return e.ended_at ? `Finished ${ago(e.ended_at)}` : "Finished";
   return "Not started";
 }
 
@@ -97,21 +114,27 @@ function Composer({
   const isNew = !e.id;
   const err = (k: string) => (show ? problems[k] : undefined);
 
+  // The definition is fixed once the experiment has run; the state moves on its own route.
+  const locked = !value.editable;
+
   const save = useMutation({
-    mutationFn: () => {
-      const body = {
-        site_id: siteId,
-        key: e.key.trim(),
-        hypothesis: e.hypothesis.trim(),
-        variants: e.variants.map((v) => ({ key: v.key.trim(), weight: v.weight, control: !!v.control })),
-        goal_id: e.goal_id,
-        status: e.status,
-        started_at: e.started_at,
-        ended_at: e.ended_at,
-      };
-      return isNew
-        ? api.post<Experiment>("/api/experiments", body)
-        : api.patch<Experiment>(`/api/experiments/${e.id}`, body);
+    mutationFn: async () => {
+      let saved: ExperimentWire | null = null;
+      if (!locked) {
+        const body = {
+          key: e.key.trim(),
+          hypothesis: e.hypothesis.trim(),
+          variants: e.variants.map((v) => ({ key: v.key.trim(), weight: v.weight, control: !!v.control })),
+          goal_id: e.goal_id,
+        };
+        const res = isNew
+          ? await api.post<ExperimentWire>(`/api/experiments?site=${siteId}`, body)
+          : await api.patch<ExperimentWire>(`/api/experiments/${e.id}`, body);
+        saved = res.data;
+      }
+      const id = saved?.id ?? e.id;
+      const was = saved?.status ?? value.status;
+      if (e.status !== was) await api.post<ExperimentWire>(`/api/experiments/${id}/status`, { status: e.status });
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: experimentsKey(siteId) });
@@ -120,26 +143,25 @@ function Composer({
   });
 
   const remove = useMutation({
-    mutationFn: () => api.del<void>(`/api/experiments/${e.id}`),
+    mutationFn: () => api.del<{ deleted: string; note: string }>(`/api/experiments/${e.id}`),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: experimentsKey(siteId) });
       onDone("deleted");
     },
   });
 
-  /** Moving to running stamps the start; stopping stamps the end. */
-  const setStatus = (next: ExperimentStatus) => {
-    const now = new Date().toISOString();
-    if (next === "running") set({ status: next, started_at: e.started_at ?? now, ended_at: null });
-    else if (next === "stopped") set({ status: next, ended_at: e.ended_at ?? now });
-    else set({ status: next });
-  };
+  /** The server stamps the start and the end when the state moves. */
+  const setStatus = (next: ExperimentStatus) => set({ status: next });
 
   return (
     <Panel className="mf-bn-editor">
       <PanelHead
         title={isNew ? "New experiment" : `Edit ${e.key || "experiment"}`}
-        note="Decide the split and the goal before any traffic arrives. Changing them while it runs makes the results unreliable."
+        note={
+          locked
+            ? "This experiment has run, so its key, goal, hypothesis and variants are fixed. Only its state can change."
+            : "Decide the split and the goal before any traffic arrives. They are fixed once it runs."
+        }
         actions={
           <Button tone="quiet" onClick={() => onDone("cancelled")}>
             Close
@@ -149,6 +171,7 @@ function Composer({
 
       <div className="mf-bn-editor__body">
         <div className="mf-bn-build__row">
+          <fieldset disabled={locked} style={FIXED}>
           <Field
             label="Key"
             error={err("key")}
@@ -193,6 +216,7 @@ function Composer({
               )
             }
           />
+          </fieldset>
           <Field
             label="State"
             control={(id) => (
@@ -201,16 +225,18 @@ function Composer({
                 label="State"
                 value={e.status}
                 onChange={setStatus}
-                options={STATUSES}
+                options={statusesFrom(value)}
               />
             )}
           />
         </div>
 
+        <fieldset disabled={locked} style={FIXED}>
         <div className="mf-bn-build__row">
           <Field
             label="Hypothesis"
             wide
+            error={err("hypothesis")}
             hint="One sentence, written before the data: what you expect to change, and roughly by how much."
             control={(id) => (
               <TextArea
@@ -290,6 +316,7 @@ function Composer({
             Add a variant
           </Button>
         </section>
+        </fieldset>
       </div>
 
       <div className="mf-bn-editor__foot">
@@ -360,8 +387,8 @@ export function ExperimentsScreen() {
     queryKey: experimentsKey(siteId),
     enabled: siteId != null,
     queryFn: async () => {
-      const res = await api.get<Experiment[]>("/api/experiments", { site: siteId as number });
-      return (res.data ?? []).map((x) => normaliseExperiment(x as unknown as Record<string, unknown>));
+      const res = await api.get<ExperimentWire[]>("/api/experiments", { site: siteId as number });
+      return (res.data ?? []).map(normaliseExperiment);
     },
   });
 
@@ -388,7 +415,7 @@ export function ExperimentsScreen() {
             <Button
               tone="primary"
               icon={<IconPlus size={13} />}
-              onClick={() => setView({ mode: "edit", exp: blankExperiment(siteId) })}
+              onClick={() => setView({ mode: "edit", exp: blankExperiment() })}
             >
               New experiment
             </Button>
@@ -410,7 +437,7 @@ export function ExperimentsScreen() {
                   <Button
                     tone="primary"
                     icon={<IconPlus size={13} />}
-                    onClick={() => setView({ mode: "edit", exp: blankExperiment(siteId) })}
+                    onClick={() => setView({ mode: "edit", exp: blankExperiment() })}
                   >
                     New experiment
                   </Button>

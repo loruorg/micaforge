@@ -83,6 +83,18 @@ export const BREAKDOWN_METRICS = METRICS.filter((m) => m.v !== "views_per_sessio
 export const metricDef = (k: MetricKey): MetricDef =>
   METRICS.find((m) => m.v === k) ?? METRICS[0];
 
+/** What `metric=` takes. The response field is `avg_duration_s`, the parameter `avg_duration`. */
+export const wireMetric = (k: MetricKey): string => (k === "avg_duration_s" ? "avg_duration" : k);
+
+/** One metric off a totals object or a row. Null where the server sent none (agents have no bounce rate). */
+export function metricOf(o: Partial<Record<MetricKey, number | null>> | null | undefined, k: MetricKey): number | null {
+  const v = o?.[k];
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+/** A metric as text, or a dash where there is none. */
+export const metricText = (def: MetricDef, v: number | null): string => (v == null ? "–" : def.fmt(v));
+
 /**
  * The dimension list is CONTRACT.md section 3.2, verbatim and grouped. Nothing is
  * added to it here; a dimension the contract does not list does not exist.
@@ -761,7 +773,7 @@ export function QueryScreen() {
     };
     if (b.compare !== "none") env.compare = b.compare;
     if (b.shape === "series") {
-      env.metric = b.metric;
+      env.metric = wireMetric(b.metric);
       if (b.grain) env.granularity = b.grain;
     }
     if (b.shape === "breakdown") {
@@ -1211,10 +1223,9 @@ function isResultEmpty(shape: Shape, data: unknown): boolean {
 }
 
 function sortRows(rows: BreakdownRow[], by: MetricKey, dir: "desc" | "asc"): BreakdownRow[] {
-  const key = by as keyof BreakdownRow;
   return [...rows].sort((a, b) => {
-    const av = Number(a[key] ?? 0);
-    const bv = Number(b[key] ?? 0);
+    const av = metricOf(a, by) ?? -Infinity;
+    const bv = metricOf(b, by) ?? -Infinity;
     return dir === "desc" ? bv - av : av - bv;
   });
 }
@@ -1224,13 +1235,13 @@ function ResultView({ ran, data, builder }: { ran: RanRequest; data: unknown; bu
     const o = data as Overview;
     const prev = o.compare ?? null;
     const channels: Channel[] = METRICS.map((m) => {
-      const now = Number((o as unknown as Record<string, number>)[m.v] ?? 0);
-      const before = prev ? Number((prev as unknown as Record<string, number>)[m.v] ?? 0) : null;
+      const now = metricOf(o, m.v);
+      const before = metricOf(prev, m.v);
       return {
         key: m.v,
         label: m.label,
-        value: m.fmt(now),
-        delta: before == null || before === 0 ? null : (now - before) / before,
+        value: metricText(m, now),
+        delta: now == null || before == null || before === 0 ? null : (now - before) / before,
         inverse: m.inverse,
       };
     });
@@ -1288,7 +1299,7 @@ function ResultView({ ran, data, builder }: { ran: RanRequest; data: unknown; bu
         head: def.label,
         numeric: true,
         render: (r) => (
-          <span className="mf-data">{def.fmt(Number((r as unknown as Record<string, number>)[c] ?? 0))}</span>
+          <span className="mf-data">{metricText(def, metricOf(r, c))}</span>
         ),
       };
     }),
@@ -1327,7 +1338,7 @@ function ExportKey({
             `micaforge-totals-${stamp}.csv`,
             toCsv(
               METRICS.map((m) => m.label),
-              [METRICS.map((m) => Number((o as unknown as Record<string, number>)[m.v] ?? 0))],
+              [METRICS.map((m) => metricOf(o, m.v) ?? "")],
             ),
           );
           return;
@@ -1350,7 +1361,7 @@ function ExportKey({
             [dimensionLabel(String(ran.env.dimension ?? "")), ...builder.columns.map((c) => metricDef(c).label), "share"],
             rows.map((r) => [
               r.label || r.key,
-              ...builder.columns.map((c) => Number((r as unknown as Record<string, number>)[c] ?? 0)),
+              ...builder.columns.map((c) => metricOf(r, c) ?? ""),
               r.share,
             ]),
           ),

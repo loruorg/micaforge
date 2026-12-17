@@ -29,7 +29,7 @@ import {
   flagsKey,
   normaliseFlag,
 } from "./FlagEditor";
-import type { FeatureFlag } from "./FlagEditor";
+import type { FeatureFlag, FlagPreset, FlagWire } from "./FlagEditor";
 import { conditionCount, readConditions } from "./ConditionEditor";
 import { TargetGroupsPanel } from "./TargetGroups";
 import "../../styles/app/flags.css";
@@ -39,7 +39,7 @@ interface FlagTemplate {
   id: string;
   name: string;
   description: string;
-  flag: Record<string, unknown>;
+  flag: FlagPreset;
 }
 
 /** What a template sets, in a line: "starts off · 10% rollout · variants control, treatment". */
@@ -48,9 +48,8 @@ function templateSummary(t: FlagTemplate): string {
   const parts: string[] = [];
   if (typeof f.enabled === "boolean") parts.push(f.enabled ? "starts serving" : "starts off");
   if (typeof f.rollout_pct === "number") parts.push(`${f.rollout_pct}% rollout`);
-  if (Array.isArray(f.variants) && f.variants.length)
-    parts.push(`variants ${f.variants.map((v: { key?: unknown }) => String(v?.key ?? "?")).join(", ")}`);
-  const conds = conditionCount(readConditions(f.conditions));
+  if (f.variants?.length) parts.push(`variants ${f.variants.map((v) => v.key).join(", ")}`);
+  const conds = conditionCount(readConditions(f.conditions ?? null));
   if (conds) parts.push(`${conds} targeting condition${conds === 1 ? "" : "s"}`);
   return parts.join(" · ");
 }
@@ -75,7 +74,7 @@ function TemplateChooser({
   onPick,
   onCancel,
 }: {
-  onPick: (flag: Record<string, unknown>, template: string | null) => void;
+  onPick: (flag: FlagPreset, template: string | null) => void;
   onCancel: () => void;
 }) {
   const templates = useQuery({
@@ -151,14 +150,14 @@ export function FlagsScreen() {
     queryKey: flagsKey(siteId),
     enabled: siteId != null,
     queryFn: async () => {
-      const res = await api.get<Record<string, unknown>[]>("/api/flags", { site: siteId as number });
+      const res = await api.get<FlagWire[]>("/api/flags", { site: siteId as number });
       return (res.data ?? []).map((f) => normaliseFlag(f));
     },
   });
 
   const toggle = useMutation({
     mutationFn: (input: { flag: FeatureFlag; enabled: boolean }) =>
-      api.post<FeatureFlag>(`/api/flags/${input.flag.id}/toggle`, { enabled: input.enabled }),
+      api.post<FlagWire>(`/api/flags/${input.flag.id}/toggle`, { enabled: input.enabled }),
     onSuccess: (_, input) => {
       void qc.invalidateQueries({ queryKey: flagsKey(siteId) });
       void qc.invalidateQueries({ queryKey: ["bench", "flag-history", input.flag.id] });
@@ -302,7 +301,7 @@ export function FlagsScreen() {
           onPick={(partial, id) => {
             setChoosing(false);
             setTemplate(id);
-            setOpen(id ? flagFromTemplate(partial, siteId) : blankFlag(siteId));
+            setOpen(id ? flagFromTemplate(partial) : blankFlag());
           }}
         />
       ) : null}

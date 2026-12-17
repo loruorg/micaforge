@@ -40,7 +40,7 @@ export interface Monitor {
   ssl_check: boolean;
   ssl_expiry_days: number;
   failure_threshold: number;
-  channels: unknown;
+  channels: MonitorChannels;
   enabled: boolean;
   state: MonitorState;
   consecutive_failures: number;
@@ -49,6 +49,24 @@ export interface Monitor {
   region: string;
   created_at: string;
 }
+
+/**
+ * The channels document as the server stores it: written as sent, so an older
+ * monitor may hold a bare address list. The Telegram bot token is sealed.
+ */
+export type MonitorChannels =
+  | string
+  | string[]
+  | {
+      email?: string | string[];
+      emails?: string | string[];
+      recipients?: string | string[];
+      to?: string | string[];
+      webhook?: string;
+      slack?: string;
+      discord?: string;
+      telegram?: { chat_id: string | number; bot_token_sealed?: string };
+    };
 
 export type MonitorInput = Omit<
   Monitor,
@@ -60,7 +78,8 @@ export type MonitorInput = Omit<
   | "next_check_at"
   | "region"
   | "created_at"
->;
+  | "channels"
+> & { channels: MonitorChannels | null };
 
 export interface CheckResult {
   ok: boolean;

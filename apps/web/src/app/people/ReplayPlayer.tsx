@@ -37,12 +37,20 @@ import { useSite } from "../providers";
 import { apiMessage, countryName, deviceLabel, stampAt, useBase } from "./SessionsScreen";
 import { ErasureDialog, IconErase } from "./VisitorDetail";
 import type { ErasureLine } from "./VisitorDetail";
-import type { ReplayDetailPayload, ReplayErased, ReplayEvent } from "./types";
+import type { ReplayDetailPayload, ReplayErased } from "./types";
 import "../../styles/app/people.css";
 
 /* ── the recorded format ────────────────────────────────────────────────── */
 
-export type { ReplayEvent };
+export interface ReplayEvent {
+  type: number;
+  /** Epoch milliseconds. */
+  timestamp: number;
+  /** The rrweb payload is a union discriminated by `type` and `data.source`;
+      each branch is narrowed where it is read. `null` for a frame stored
+      malformed. */
+  data: any;
+}
 
 interface SNode {
   type: number;

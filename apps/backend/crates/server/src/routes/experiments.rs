@@ -410,7 +410,8 @@ fn variant_result(row: &VariantRow, baseline: Option<&VariantRow>, value_cents: 
         "visitors": row.visitors,
         "exposures": row.exposures,
         "conversions": row.conversions,
-        "conversion_rate": rate,
+        // A percentage, 0 to 100, as every rate on the wire is.
+        "conversion_rate": (rate * 10_000.0).round() / 100.0,
         "revenue_cents": row.conversions as i64 * value_cents,
         "lift": lift,
         "p_value": p_value,
@@ -691,6 +692,11 @@ mod tests {
         assert_eq!(shaped["significant"], Value::Null);
         // The counts themselves are still reported honestly.
         assert_eq!(shaped["conversions"], json!(8));
+        assert_eq!(
+            shaped["conversion_rate"],
+            json!(40.0),
+            "a percentage, 0 to 100"
+        );
     }
 
     #[test]

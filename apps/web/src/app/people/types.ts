@@ -1,3 +1,4 @@
+import type { ReplayEvent } from "./ReplayPlayer";
 /**
  * PEOPLE: the response shapes, as the server serialises them.
  *
@@ -225,16 +226,7 @@ export interface ReplayList extends Paged<ReplayRow> {
 }
 
 /** One rrweb frame. */
-export interface ReplayEvent {
-  type: number;
-  /** Epoch milliseconds. */
-  timestamp: number;
-  /** The rrweb payload is a union discriminated by `type` and `data.source`;
-      each branch is narrowed where it is read. `null` for a frame stored
-      malformed. */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  data: any;
-}
+export type { ReplayEvent } from "./ReplayPlayer";
 
 /** `GET /api/replay/:session`. */
 export interface ReplayDetailPayload {

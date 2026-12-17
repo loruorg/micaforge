@@ -38,73 +38,63 @@ export interface ExperimentVariant {
   control?: boolean;
 }
 
-export type ExperimentStatus = "draft" | "running" | "stopped";
+/** `POST /api/experiments/{id}/status` moves between these. A finished one stays finished. */
+export type ExperimentStatus = "draft" | "running" | "paused" | "finished";
 
-export interface Experiment {
+/** One experiment as every experiment route answers it. */
+export interface ExperimentWire {
   id: string;
-  site_id: number;
+  /** The site's UUID. */
+  site_id: string;
   key: string;
   hypothesis: string;
-  variants: ExperimentVariant[];
+  /** Stored as sent. A variant with no weight weighs 1. */
+  variants: { key: string; weight?: number | null; control?: boolean }[];
   goal_id: string | null;
   status: ExperimentStatus;
+  /** Set by the server the first time it runs. */
   started_at: string | null;
+  /** Set by the server when it finishes. */
   ended_at: string | null;
-  created_at?: string;
-  updated_at?: string;
+  /** False once it has run: the definition is then fixed. */
+  editable: boolean;
 }
 
+export interface Experiment extends Omit<ExperimentWire, "variants"> {
+  variants: ExperimentVariant[];
+}
+
+/** A goal's rule: the §3.2 filter group. */
+export interface GoalConditions {
+  logic?: "and" | "or";
+  filters: (Filter | GoalConditions)[];
+}
+
+/** `GET /api/goals`, one row. */
 export interface Goal {
   id: string;
-  site_id: number;
+  site_id: string;
   name: string;
-  kind: string;
-  value_cents?: number | null;
+  kind: "path" | "event" | "outbound" | "file" | "revenue";
+  conditions: GoalConditions;
+  /** Money per conversion, in minor units. */
+  value_cents: number;
 }
 
 export const experimentsKey = (siteId: number | undefined) => ["bench", "experiments", siteId];
 export const goalsKey = (siteId: number | undefined) => ["bench", "goals", siteId];
 
-const parseJson = <T,>(v: unknown, fallback: T): T => {
-  if (v == null) return fallback;
-  if (typeof v === "string") {
-    try {
-      return JSON.parse(v) as T;
-    } catch {
-      return fallback;
-    }
-  }
-  return v as T;
-};
-
-export function normaliseExperiment(raw: Record<string, unknown>): Experiment {
-  const variants = parseJson<ExperimentVariant[]>(raw.variants, []);
-  const status = String(raw.status ?? "draft");
+export function normaliseExperiment(raw: ExperimentWire): Experiment {
   return {
-    id: String(raw.id ?? ""),
-    site_id: Number(raw.site_id ?? 0),
-    key: String(raw.key ?? ""),
-    hypothesis: String(raw.hypothesis ?? ""),
-    variants: Array.isArray(variants)
-      ? variants.map((v) => ({
-          key: String(v?.key ?? ""),
-          weight: Number(v?.weight ?? 0) || 0,
-          control: !!v?.control,
-        }))
-      : [],
-    goal_id: (raw.goal_id as string | null) ?? null,
-    status: status === "running" || status === "stopped" ? status : "draft",
-    started_at: (raw.started_at as string | null) ?? null,
-    ended_at: (raw.ended_at as string | null) ?? null,
-    created_at: raw.created_at as string | undefined,
-    updated_at: raw.updated_at as string | undefined,
+    ...raw,
+    variants: raw.variants.map((v) => ({ key: v.key, weight: v.weight ?? 1, control: !!v.control })),
   };
 }
 
-export function blankExperiment(siteId: number | undefined): Experiment {
+export function blankExperiment(): Experiment {
   return {
     id: "",
-    site_id: siteId ?? 0,
+    site_id: "",
     key: "",
     hypothesis: "",
     variants: [
@@ -115,6 +105,7 @@ export function blankExperiment(siteId: number | undefined): Experiment {
     status: "draft",
     started_at: null,
     ended_at: null,
+    editable: true,
   };
 }
 
