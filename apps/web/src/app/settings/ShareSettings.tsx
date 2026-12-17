@@ -19,7 +19,7 @@ import {
   type Column,
 } from "../../components/react/ui";
 import { IconCheck, IconClose, IconCopy, IconPlus } from "../../components/react/icons";
-import { api } from "../../lib/api";
+import { api, publicOrigin } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { useSite } from "../providers";
 import {
@@ -74,6 +74,20 @@ const SCOPES: { key: string; label: string; hint: string }[] = [
 ];
 
 const ALL_SCOPES = SCOPES.map((s) => s.key);
+
+/** What a badge can show, and the share scope each one needs. */
+const BADGE_METRICS = [
+  { key: "visitors", label: "Visitors", scope: "overview" },
+  { key: "pageviews", label: "Pageviews", scope: "overview" },
+  { key: "agent_fetches", label: "AI crawls", scope: "agents" },
+];
+
+const BADGE_RANGES = [
+  { key: "7d", label: "Last 7 days" },
+  { key: "30d", label: "Last 30 days" },
+  { key: "90d", label: "Last 90 days" },
+  { key: "12mo", label: "Last 12 months" },
+];
 
 function origin(): string {
   return typeof window === "undefined" ? "" : window.location.origin;
@@ -153,6 +167,9 @@ export function ShareSettings() {
   });
 
   const [embedSlug, setEmbedSlug] = useState("");
+  const [badgeSlug, setBadgeSlug] = useState("");
+  const [badgeMetric, setBadgeMetric] = useState("visitors");
+  const [badgeRange, setBadgeRange] = useState("30d");
 
   const columns: Column<ShareLink>[] = [
     {
@@ -215,6 +232,15 @@ export function ShareSettings() {
   const embedTargets = (s: ShareState) => [
     ...(s.public && s.public_slug ? [{ slug: s.public_slug, label: "The public dashboard" }] : []),
     ...s.links.map((l) => ({ slug: l.slug, label: `/share/${l.slug}` })),
+  ];
+
+  /* A badge reads the share as an image in somebody's README, which cannot
+     carry a password, so only the public dashboard and open links have one. */
+  const badgeTargets = (s: ShareState) => [
+    ...(s.public && s.public_slug ? [{ slug: s.public_slug, label: "The public dashboard", scopes: ALL_SCOPES }] : []),
+    ...s.links
+      .filter((l) => !l.has_password)
+      .map((l) => ({ slug: l.slug, label: `/share/${l.slug}`, scopes: l.scopes?.length ? l.scopes : ["overview"] })),
   ];
 
   return (
@@ -386,6 +412,75 @@ export function ShareSettings() {
                   </Caution>
                 </Foot>
               </>
+            );
+          }}
+        </QueryState>
+      </Panel>
+
+      <Panel>
+        <PanelHead
+          title="Badge"
+          note="One figure of a share as an image, for a README or a footer. It updates every ten minutes."
+        />
+        <QueryState query={share}>
+          {(s) => {
+            const targets = badgeTargets(s);
+            if (!targets.length)
+              return (
+                <Empty
+                  title="No badge yet"
+                  body="Publish the dashboard or create a link with no password, and its badge appears here."
+                />
+              );
+            const chosen = targets.find((t) => t.slug === badgeSlug) ?? targets[0];
+            const metrics = BADGE_METRICS.filter((m) => chosen.scopes.includes(m.scope));
+            const metric = metrics.find((m) => m.key === badgeMetric) ?? metrics[0];
+            if (!metric)
+              return (
+                <Empty
+                  title="This link shows no figure a badge can carry"
+                  body="A badge shows visitors or pageviews from the Dashboard scope, or AI crawls from the AI crawlers scope."
+                />
+              );
+            const src = `${publicOrigin()}/api/share/${chosen.slug}/badge.svg?metric=${metric.key}&range=${badgeRange}`;
+            const alt = `${metric.label}, ${domain ?? "this site"}`;
+            return (
+              <Spec>
+                <SpecRow name="Share" htmlFor="badge-target">
+                  <Select id="badge-target" value={chosen.slug} onChange={(e) => setBadgeSlug(e.target.value)}>
+                    {targets.map((t) => (
+                      <option key={t.slug} value={t.slug}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </Select>
+                </SpecRow>
+                <SpecRow name="Figure" htmlFor="badge-metric">
+                  <Select id="badge-metric" value={metric.key} onChange={(e) => setBadgeMetric(e.target.value)}>
+                    {metrics.map((m) => (
+                      <option key={m.key} value={m.key}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </Select>
+                </SpecRow>
+                <SpecRow name="Period" htmlFor="badge-range">
+                  <Select id="badge-range" value={badgeRange} onChange={(e) => setBadgeRange(e.target.value)}>
+                    {BADGE_RANGES.map((r) => (
+                      <option key={r.key} value={r.key}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </Select>
+                </SpecRow>
+                <SpecRow name="Preview">
+                  <img src={src} alt={alt} height={20} />
+                </SpecRow>
+                <SpecRow name="Snippet" stack>
+                  <CopyField label="Markdown" value={`[![${alt}](${src})](${origin()}/share/${chosen.slug})`} />
+                  <CopyField label="HTML" value={`<a href="${origin()}/share/${chosen.slug}"><img src="${src}" alt="${alt}" height="20"></a>`} />
+                </SpecRow>
+              </Spec>
             );
           }}
         </QueryState>

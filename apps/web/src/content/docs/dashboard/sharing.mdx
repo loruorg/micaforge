@@ -63,6 +63,31 @@ answering. Both are optional and both are worth using on anything you would not 
 Revoking a link is immediate. There is no cache to wait out, and no signed URL that keeps
 working after you have removed it.
 
+## Badges
+
+A badge is one figure of a share as an image, for a README or a site footer. Pick the share,
+the figure and the period under **Settings → Share → Badge**, and copy the Markdown or HTML.
+The address has this form:
+
+```
+https://analytics.example.com/api/share/<slug>/badge.svg?metric=visitors&range=30d
+```
+
+| Parameter | Values |
+|---|---|
+| `metric` | `visitors` (the default) or `pageviews`, which need the **Dashboard** scope; `agent_fetches` (AI crawls), which needs the **AI crawlers** scope |
+| `range` | `7d`, `30d` (the default), `90d` or `12mo` |
+
+```markdown
+[![Visitors](https://analytics.example.com/api/share/<slug>/badge.svg)](https://analytics.example.com/share/<slug>)
+```
+
+Only the public dashboard and links with no password have a badge: an image in a README
+cannot carry a password. An unknown, expired or password-protected link, or a figure the
+link's scopes do not include, answers `404`. The figure is read at most every ten minutes
+per site, figure and period, and the image may be cached for as long. Revoking the link or
+unpublishing the site stops the badge at once.
+
 ## Before you make a site public
 
 - Check your paths. URLs are the content of the pages report, and a path can carry a

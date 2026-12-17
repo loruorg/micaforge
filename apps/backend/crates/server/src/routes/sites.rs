@@ -1008,7 +1008,10 @@ async fn load_share_link(pg: &PgPool, id: Uuid) -> Result<Option<sites::ShareLin
 /// not hide an expired link, so the shared view can say "this link has expired"
 /// rather than "nothing is here". Every caller checks `is_live` itself before
 /// it publishes anything.
-async fn load_share_link_by_slug(pg: &PgPool, slug: &str) -> Result<Option<sites::ShareLink>> {
+pub(crate) async fn load_share_link_by_slug(
+    pg: &PgPool,
+    slug: &str,
+) -> Result<Option<sites::ShareLink>> {
     let link = sqlx::query_as::<_, sites::ShareLink>(AssertSqlSafe(format!(
         "SELECT {SHARE_COLS} FROM share_links WHERE slug = $1"
     )))
@@ -1238,7 +1241,7 @@ async fn unlocked_link(st: &AppState, token: &str) -> Result<Option<sites::Share
 }
 
 /// The public site whose public slug this is, while it is still public.
-async fn public_site_by_slug(pg: &PgPool, slug: &str) -> Result<Option<Site>> {
+pub(crate) async fn public_site_by_slug(pg: &PgPool, slug: &str) -> Result<Option<Site>> {
     let id: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM sites WHERE \"public\" AND settings->>'public_slug' = $1 LIMIT 1",
     )
@@ -1568,7 +1571,7 @@ fn clean_share_scopes(requested: Option<&Value>) -> Result<Vec<String>> {
 /// Whatever is not in [`SHARE_SCOPES`] is ignored, so a row written before the
 /// vocabulary was enforced can only ever read as narrower, never wider. An empty
 /// result is the overview alone: a link never widens by saying nothing.
-fn share_scopes_of(stored: &Value) -> Vec<String> {
+pub(crate) fn share_scopes_of(stored: &Value) -> Vec<String> {
     let known: Vec<String> = crate::extract::string_list(stored)
         .into_iter()
         .map(|s| s.trim().to_lowercase())

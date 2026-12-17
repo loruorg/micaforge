@@ -60,6 +60,7 @@ pub mod ai;
 pub mod annotations;
 pub mod audit_log;
 pub mod auth;
+pub mod badge;
 pub mod behaviour;
 pub mod billing;
 pub mod chat;
@@ -215,6 +216,8 @@ pub fn router(cfg: &Config) -> Router<AppState> {
     let collection = ingest::router()
         .merge(script::router())
         .merge(links::redirect_router())
+        // A shared dashboard's figure as an image, for a README.
+        .merge(badge::router())
         .merge(revenue::public_router())
         .merge(flag_delivery::router())
         .merge(log_drain::router())

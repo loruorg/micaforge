@@ -591,6 +591,11 @@ answered on the share alone; a cookie or API key on the same request is ignored.
 
 ```
 GET  /api/share/:slug          no auth: what the slug publishes
+GET  /api/share/:slug/badge.svg  no auth: one figure as an SVG badge, ?metric=visitors|pageviews
+                               (scope overview, people) |agent_fetches (scope agents) &range=
+                               7d|30d|90d|12mo (default visitors, 30d); a public slug or a live
+                               link with no password, else 404; figure cached 10 min per site,
+                               metric and range; Cache-Control public, max-age=600
 POST /api/share/:slug/unlock   no auth: { "password": "…" } → { token, expires_at, param: "share" }
 GET  /api/share?site=          admin: { public, public_slug, public_url, links: [ShareLink] }
 POST /api/share?site=          admin: { slug?, password?, expires_at?, scopes? } → ShareLink
