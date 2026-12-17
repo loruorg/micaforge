@@ -229,10 +229,12 @@ WHERE {scope}"
             let (union, mut params) = crate::sql::union_projection(env);
             let mut sql = format!(
                 "SELECT
-  uniq(visitor_id) AS visitors,
-  uniq(session_id) AS sessions,
+  {visitors} AS visitors,
+  {sessions} AS sessions,
   toUInt64(countIf(kind = 'pageview') + countIf(is_agent = 1)) AS pageviews
-FROM ({union})"
+FROM ({union})",
+                visitors = Metric::Visitors.select_expr(),
+                sessions = Metric::Sessions.select_expr(),
             );
             if let Some((predicate, filter_params)) = crate::sql::compile_union_filters(env)? {
                 sql.push_str(&format!("\nWHERE {predicate}"));

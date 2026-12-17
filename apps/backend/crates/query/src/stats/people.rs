@@ -13,7 +13,7 @@
 
 use chrono::{DateTime, Utc};
 use clickhouse::Row;
-use micaforge_core::{Error, Paged, QueryEnvelope, Result, Table};
+use micaforge_core::{Error, Metric, Paged, QueryEnvelope, Result, Table, SESSION_COUNTS};
 use micaforge_store::Ch;
 use serde::{Deserialize, Serialize};
 
@@ -383,7 +383,10 @@ async fn session_page(
     let total = fetch_optional::<ScalarU64Row>(
         ch,
         "sessions_total",
-        &format!("SELECT uniq(session_id) AS v FROM events WHERE {scope}"),
+        &format!(
+            "SELECT {} AS v FROM events WHERE {scope}",
+            Metric::Sessions.select_expr()
+        ),
         &params,
     )
     .await?
@@ -396,6 +399,7 @@ async fn session_page(
 FROM events
 WHERE {scope}
 GROUP BY session_id
+HAVING {SESSION_COUNTS}
 ORDER BY started DESC
 LIMIT {limit} OFFSET {offset}",
         projection = session_projection(),
@@ -538,7 +542,10 @@ pub async fn visitors(ch: &Ch, env: &QueryEnvelope) -> Result<Paged<VisitorRow>>
     let total = fetch_optional::<ScalarU64Row>(
         ch,
         "visitors_total",
-        &format!("SELECT uniq(visitor_id) AS v FROM events WHERE {scope}"),
+        &format!(
+            "SELECT {} AS v FROM events WHERE {scope}",
+            Metric::Visitors.select_expr()
+        ),
         &params,
     )
     .await?
@@ -551,6 +558,7 @@ pub async fn visitors(ch: &Ch, env: &QueryEnvelope) -> Result<Paged<VisitorRow>>
 FROM events
 WHERE {scope}
 GROUP BY visitor_id
+HAVING {SESSION_COUNTS}
 ORDER BY last_seen DESC
 LIMIT {limit} OFFSET {offset}",
         projection = visitor_projection(),
@@ -572,7 +580,7 @@ fn visitor_projection() -> String {
   argMax(identified_id, timestamp) AS ident,
   {first} AS first_seen,
   {last} AS last_seen,
-  uniq(session_id) AS sessions,
+  {sessions} AS sessions,
   toUInt64(countIf(kind = 'pageview')) AS pv,
   toUInt64(count()) AS ev,
   any(trimBoth(toString(country))) AS cc,
@@ -583,6 +591,7 @@ fn visitor_projection() -> String {
   argMin({source}, timestamp) AS src,
   toFloat64(sum(ifNull(revenue, 0))) AS rev",
         source = micaforge_core::Dimension::Source.column_expr().0,
+        sessions = Metric::Sessions.select_expr(),
         first = millis("min(timestamp)"),
         last = millis("max(timestamp)"),
     )
@@ -622,6 +631,7 @@ GROUP BY visitor_id",
 FROM events
 WHERE {scope} AND {matches_id}
 GROUP BY session_id
+HAVING {SESSION_COUNTS}
 ORDER BY started DESC
 LIMIT {MAX_VISITOR_SESSIONS}",
         projection = session_projection(),

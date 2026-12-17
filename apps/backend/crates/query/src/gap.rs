@@ -77,7 +77,7 @@ pub const EXTRACTED_RATIO: f64 = 25.0;
 /// cites one.
 pub const PAGES_ONLY: &str = "pathname NOT IN ('/robots.txt', '/llms.txt', '/llms-full.txt', \
 '/ads.txt', '/app-ads.txt', '/security.txt', '/humans.txt', '/favicon.ico') \
-AND NOT match(pathname, '^/sitemap[^/]*[.]xml([.]gz)?$') \
+AND NOT match(pathname, '^/sitemap[^/]*[.]xml([.]gz){0,1}$') \
 AND NOT startsWith(pathname, '/.well-known/')";
 
 /// Pages scanned when counting verdicts for the site-level summary.
@@ -266,6 +266,7 @@ fn universe_sql(env: &QueryEnvelope) -> Result<(String, Vec<Param>)> {
     let (agent_scope, agent_params) = scope_predicate(&bare, Table::AgentEvents)?;
     let (human_scope, human_params) = scope_predicate(&bare, Table::Events)?;
     let answer = Channel::AnswerEngine.as_str();
+    let opens = micaforge_core::OPENS_SESSION;
 
     let mut params = vec![Param::U16(env.site)];
     params.extend(agent_params);
@@ -291,7 +292,7 @@ fn universe_sql(env: &QueryEnvelope) -> Result<(String, Vec<Param>)> {
     FROM agent_events WHERE {agent_scope} AND {PAGES_ONLY} GROUP BY pathname
     UNION ALL
     SELECT pathname AS path, '' AS title, toUInt64(0) AS fetches,
-           toUInt64(uniqIf(session_id, channel = '{answer}')) AS arrivals,
+           toUInt64(uniqIf(session_id, channel = '{answer}' AND {opens})) AS arrivals,
            toUInt64(countIf(kind = 'pageview')) AS pageviews
     FROM events WHERE {human_scope} GROUP BY pathname
   )
@@ -373,6 +374,7 @@ pub(crate) async fn trend_buckets(ch: &Ch, env: &QueryEnvelope) -> Result<Vec<(i
 
     let bucket = bucket_millis(env.granularity, env.range.tz, "timestamp");
     let answer = Channel::AnswerEngine.as_str();
+    let opens = micaforge_core::OPENS_SESSION;
 
     let sql = format!(
         "SELECT t, toUInt64(sum(fetches)) AS fetches, toUInt64(sum(arrivals)) AS arrivals
@@ -381,7 +383,7 @@ FROM (
   FROM agent_events WHERE {agent_scope} AND {PAGES_ONLY} GROUP BY t
   UNION ALL
   SELECT {bucket} AS t, toUInt64(0) AS fetches,
-         toUInt64(uniqIf(session_id, channel = '{answer}')) AS arrivals
+         toUInt64(uniqIf(session_id, channel = '{answer}' AND {opens})) AS arrivals
   FROM events WHERE {human_scope} GROUP BY t
 )
 GROUP BY t
@@ -424,8 +426,9 @@ pub async fn summary(ch: &Ch, env: &QueryEnvelope) -> Result<GapSummary> {
         ch,
         "citation_gap_arrivals",
         &format!(
-            "SELECT toUInt64(uniqIf(session_id, channel = '{answer}')) AS v FROM events WHERE {human_scope}",
+            "SELECT toUInt64(uniqIf(session_id, channel = '{answer}' AND {opens})) AS v FROM events WHERE {human_scope}",
             answer = Channel::AnswerEngine.as_str(),
+            opens = micaforge_core::OPENS_SESSION,
         ),
         &human_params,
     )
@@ -489,6 +492,7 @@ pub async fn decay(ch: &Ch, env: &QueryEnvelope) -> Result<Vec<DecayRow>> {
 
     let cut = fmt_ts(env.range.start);
     let answer = Channel::AnswerEngine.as_str();
+    let opens = micaforge_core::OPENS_SESSION;
 
     // Parameter order follows the statement exactly, and in each branch the
     // conditional aggregates in the SELECT list come before that branch's own
@@ -532,7 +536,7 @@ FROM (
            toUInt64(countIf(kind = 'pageview' AND timestamp >= toDateTime64(?, 3, 'UTC'))) AS h_now,
            toUInt64(countIf(kind = 'pageview' AND timestamp < toDateTime64(?, 3, 'UTC'))) AS h_prev,
            toUInt64(0) AS a_now, toUInt64(0) AS a_prev,
-           toUInt64(uniqIf(session_id, channel = '{answer}'
+           toUInt64(uniqIf(session_id, channel = '{answer}' AND {opens}
                            AND timestamp >= toDateTime64(?, 3, 'UTC'))) AS arr_now
     FROM events WHERE {human_scope} GROUP BY pathname
   )
@@ -581,6 +585,14 @@ LIMIT {VERDICT_SCAN_LIMIT}"
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The driver reads every `?` as a bind slot, so a regex quantifier
+    /// spelled `?` made each statement that names these pages one parameter
+    /// short.
+    #[test]
+    fn the_page_filter_has_no_bind_slot() {
+        assert_eq!(crate::sql::placeholder_count(PAGES_ONLY), 0);
+    }
 
     /// The verdicts are a product judgement, so they get a test that reads like
     /// the sentence each one is supposed to mean.

@@ -166,11 +166,12 @@ LIMIT {MAX_CALLS}",
 FROM events
 WHERE {scope} AND visitor_id IN ({slots})
 GROUP BY session_id
-HAVING max(identified_id) = ''
+HAVING max(identified_id) = '' AND {counts}
 ORDER BY started DESC
 LIMIT {MAX_ANON_SESSIONS}",
                 started = millis("min(timestamp)"),
                 ended = millis("max(timestamp)"),
+                counts = micaforge_core::SESSION_COUNTS,
             ),
             &params,
         )

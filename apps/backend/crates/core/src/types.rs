@@ -68,6 +68,27 @@ impl From<u16> for SiteId {
 // Enumerations that appear as column values
 // ---------------------------------------------------------------------------
 
+/// The `events` predicate for a hit that opens a session: any kind but the
+/// page reports ([`EventKind::PAGE_REPORTS`]). A macro so the metric
+/// expressions can splice it into `&'static str`s with `concat!`.
+#[macro_export]
+macro_rules! opens_session_sql {
+    () => {
+        "kind NOT IN ('engagement', 'web_vitals')"
+    };
+}
+
+/// A session counts when it holds a hit this predicate accepts. Before ingest
+/// joined page reports to their page's session, a tab left open past the
+/// 30-minute window opened sessions with nothing but page reports in them;
+/// every session count, bounce rate and duration reads through this so stored
+/// rows of that kind count nowhere.
+pub const OPENS_SESSION: &str = opens_session_sql!();
+
+/// The `HAVING` condition, over one session's `events` rows, that the session
+/// counts.
+pub const SESSION_COUNTS: &str = concat!("max(toUInt8(", opens_session_sql!(), ")) = 1");
+
 /// What kind of hit an event row records.
 ///
 /// Matches the `kind` column in `events`. `Pageview` is the default because the
@@ -128,6 +149,16 @@ impl EventKind {
     /// True for a kind the event quota counts. See [`EventKind::METERED`].
     pub fn is_metered(&self) -> bool {
         Self::METERED.contains(self)
+    }
+
+    /// The kinds that report on a page already counted (time on it, its Web
+    /// Vitals). They never open a session: a session is a visit with at least
+    /// one hit of another kind ([`OPENS_SESSION`]).
+    pub const PAGE_REPORTS: [EventKind; 2] = [EventKind::Engagement, EventKind::WebVitals];
+
+    /// True for a kind in [`EventKind::PAGE_REPORTS`].
+    pub fn is_page_report(&self) -> bool {
+        Self::PAGE_REPORTS.contains(self)
     }
 
     /// Parse the wire value. An unknown kind is rejected rather than coerced to
@@ -905,8 +936,8 @@ impl Metric {
     /// [`Metric::table`].
     pub fn select_expr(&self) -> &'static str {
         match self {
-            Metric::Visitors => "uniq(visitor_id)",
-            Metric::Sessions => "uniq(session_id)",
+            Metric::Visitors => concat!("uniqIf(visitor_id, ", opens_session_sql!(), ")"),
+            Metric::Sessions => concat!("uniqIf(session_id, ", opens_session_sql!(), ")"),
             Metric::Pageviews => "countIf(kind = 'pageview')",
             Metric::Events => "count()",
             // Guarding the divisor with nullIf turns an empty range into a null
@@ -925,7 +956,11 @@ impl Metric {
             Metric::AgentFetches => "count()",
             Metric::AgentBytes => "sum(bytes)",
             Metric::UniqueAgents => "uniq(agent_id)",
-            Metric::AnswerArrivals => "uniqIf(session_id, channel = 'answer_engine')",
+            Metric::AnswerArrivals => concat!(
+                "uniqIf(session_id, channel = 'answer_engine' AND ",
+                opens_session_sql!(),
+                ")"
+            ),
             Metric::GapRatio => "round(agent_fetches / nullIf(answer_arrivals, 0), 2)",
         }
     }
@@ -1766,6 +1801,22 @@ mod tests {
         }
         assert_eq!(Dimension::Pathname.table(), Table::Events);
         assert_eq!(Table::Sessions.as_str(), "sessions_mv");
+    }
+
+    /// The SQL that decides which hits open a session names exactly the
+    /// kinds ingest treats as page reports, so a stored session and a counted
+    /// one are the same thing.
+    #[test]
+    fn opens_session_matches_the_page_reports() {
+        for kind in EventKind::PAGE_REPORTS {
+            assert!(OPENS_SESSION.contains(&format!("'{}'", kind.as_str())));
+        }
+        assert_eq!(
+            OPENS_SESSION.matches('\'').count(),
+            2 * EventKind::PAGE_REPORTS.len()
+        );
+        assert!(Metric::Sessions.select_expr().contains(OPENS_SESSION));
+        assert!(Metric::Visitors.select_expr().contains(OPENS_SESSION));
     }
 
     #[test]

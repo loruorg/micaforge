@@ -237,8 +237,8 @@ LIMIT {limit} OFFSET {offset}",
        toFloat64(ifNull(visitors / nullIf(sum(visitors) OVER (), 0), 0)) AS share
 FROM (
   SELECT toString({key_expr}) AS key,
-         uniq(visitor_id) AS visitors,
-         uniq(session_id) AS sessions,
+         {visitors} AS visitors,
+         {sessions} AS sessions,
          toUInt64(countIf(kind = 'pageview') + countIf(is_agent = 1)) AS pageviews
   FROM ({union}){where_clause}
   GROUP BY key
@@ -247,6 +247,8 @@ ORDER BY {counted_rank} DESC, key ASC
 LIMIT {limit} OFFSET {offset}",
                 limit = env.limit.clamp(1, 10_000),
                 offset = env.offset(),
+                visitors = Metric::Visitors.select_expr(),
+                sessions = Metric::Sessions.select_expr(),
             );
             let rows = fetch_all::<CountedRawRow>(ch, "breakdown_all", &sql, &params).await?;
             Ok(rows
@@ -353,17 +355,19 @@ pub async fn pages(ch: &Ch, env: &QueryEnvelope) -> Result<Vec<PageRow>> {
          pathname) AS time_path,
       argMin(pathname, timestamp) OVER (PARTITION BY session_id) AS s_entry,
       argMax(pathname, timestamp) OVER (PARTITION BY session_id) AS s_exit,
-      countIf(kind = 'pageview') OVER (PARTITION BY session_id) AS s_pv
+      countIf(kind = 'pageview') OVER (PARTITION BY session_id) AS s_pv,
+      max(toUInt8({opens})) OVER (PARTITION BY session_id) AS s_counts
     FROM events
-    WHERE {scope}"
+    WHERE {scope}",
+        opens = micaforge_core::OPENS_SESSION,
     );
 
     let mut params = scope_params.clone();
     params.extend(scope_params);
 
     let bounce = f64_of(
-        "round(100 * uniqIf(session_id, pathname = s_entry AND s_pv <= 1) \
-         / nullIf(uniqIf(session_id, pathname = s_entry), 0), 2)",
+        "round(100 * uniqIf(session_id, s_counts = 1 AND pathname = s_entry AND s_pv <= 1) \
+         / nullIf(uniqIf(session_id, s_counts = 1 AND pathname = s_entry), 0), 2)",
     );
 
     let sql = format!(
@@ -375,8 +379,8 @@ FROM (
     argMax(page_title, timestamp) AS title,
     toUInt64(countIf(kind = 'pageview')) AS pageviews,
     uniq(visitor_id) AS visitors,
-    uniqIf(session_id, pathname = s_entry) AS entries,
-    uniqIf(session_id, pathname = s_exit) AS exits,
+    uniqIf(session_id, s_counts = 1 AND pathname = s_entry) AS entries,
+    uniqIf(session_id, s_counts = 1 AND pathname = s_exit) AS exits,
     {bounce} AS bounce_rate,
     {scroll} AS avg_scroll_pct
   FROM (
@@ -867,14 +871,16 @@ LIMIT {COMPOSITE_TOP_N}"
        toFloat64(ifNull(visitors / nullIf(sum(visitors) OVER (), 0), 0)) AS share
 FROM (
   SELECT {screen_expr} AS key,
-         uniq(visitor_id) AS visitors,
-         uniq(session_id) AS sessions
+         {visitors} AS visitors,
+         {sessions} AS sessions
   FROM events
   WHERE {scope}
   GROUP BY key
 )
 ORDER BY visitors DESC, key ASC
-LIMIT {COMPOSITE_TOP_N}"
+LIMIT {COMPOSITE_TOP_N}",
+        visitors = Metric::Visitors.select_expr(),
+        sessions = Metric::Sessions.select_expr(),
     );
     let screen_classes = to_rows(
         fetch_all::<DeviceRawRow>(ch, "devices_screens", &screen_sql, &scope_params).await?,

@@ -295,6 +295,9 @@ fn dimension_available(d: &Dimension, source: Source) -> bool {
                 | D::Status
                 | D::ContentType
         ),
+        // The stored rollup keeps how a visit arrived in one `visit` tuple,
+        // which a filter does not read.
+        Source::One(Table::Sessions) if describes_visit(d) => false,
         Source::One(Table::Sessions) | Source::SessionRollup => matches!(
             d,
             D::EntryPath
@@ -1178,8 +1181,13 @@ fn rollup(
     // Read by `revenue_sum` and `answer_arrival` below, and named so that no
     // session-level alias shadows them.
     inner_extras.push("toFloat64(ifNull(revenue, 0)) AS revenue_amount".to_string());
-    inner_extras
-        .push("toUInt8(toString(channel) = 'answer_engine') AS from_answer_engine".to_string());
+    // A session counts only when it holds a hit that opens one (§0): rows
+    // stored before ingest joined page reports to their page's session made
+    // sessions of engagement and Web Vitals alone.
+    let opens = micaforge_core::OPENS_SESSION;
+    inner_extras.push(format!(
+        "toUInt8(toString(channel) = 'answer_engine' AND {opens}) AS from_answer_engine"
+    ));
 
     params.extend(scope_params);
 
@@ -1227,7 +1235,9 @@ fn rollup(
   any(toString(experiment)) AS experiment,
   any(toString(variant)) AS variant{conv_col}
 FROM {from_clause}
-GROUP BY {group}"
+GROUP BY {group}
+HAVING {counts}",
+        counts = micaforge_core::SESSION_COUNTS,
     );
 
     Ok((sql, params))

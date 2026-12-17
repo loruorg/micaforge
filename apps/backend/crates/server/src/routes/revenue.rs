@@ -943,13 +943,19 @@ impl Attributed {
     }
 }
 
-/// The columns a visit is read with, from the session rollup.
+/// The columns a visit is read with, from the session rollup. How it arrived
+/// is its first event's (`visit`, `docs/CONTRACT.md` §1.4), the same reading
+/// the reports give a visit.
 const VISIT_COLS: &str = "session_id,
-    any(visitor_id) AS visitor_id, any(channel) AS channel, any(source) AS source,
-    any(referrer_host) AS referrer_host, any(utm_source) AS utm_source,
-    any(utm_medium) AS utm_medium, any(utm_campaign) AS utm_campaign,
+    any(visitor_id) AS visitor_id,
+    tupleElement(min(visit), 'channel') AS channel,
+    tupleElement(min(visit), 'source') AS source,
+    tupleElement(min(visit), 'referrer_host') AS referrer_host,
+    tupleElement(min(visit), 'utm_source') AS utm_source,
+    tupleElement(min(visit), 'utm_medium') AS utm_medium,
+    tupleElement(min(visit), 'utm_campaign') AS utm_campaign,
     any(country) AS country, any(device_type) AS device_type, any(browser) AS browser,
-    any(entry_path) AS entry_path";
+    argMin(entry_path, started) AS entry_path";
 
 /// Find the visit: by reference (its session, else its visitor's latest
 /// session), else by email, else none.
@@ -984,7 +990,8 @@ async fn attribute(
         let sql = format!(
             "SELECT {VISIT_COLS} FROM sessions_mv
              WHERE site_id = ? AND visitor_id = ?
-             GROUP BY session_id ORDER BY min(started) DESC LIMIT 1"
+             GROUP BY session_id HAVING max(counts) = 1
+             ORDER BY min(started) DESC LIMIT 1"
         );
         let found = fetch_all::<Visit>(
             &st.ch,
@@ -1003,7 +1010,8 @@ async fn attribute(
             "SELECT {VISIT_COLS} FROM sessions_mv
              WHERE site_id = ? AND lower(identified_id) = ?
                AND started >= toDateTime64(?, 3, 'UTC')
-             GROUP BY session_id ORDER BY min(started) ASC LIMIT 1"
+             GROUP BY session_id HAVING max(counts) = 1
+             ORDER BY min(started) ASC LIMIT 1"
         );
         let since = fmt_ts(Utc::now() - chrono::Duration::days(EMAIL_LOOKBACK_DAYS));
         let found = fetch_all::<Visit>(

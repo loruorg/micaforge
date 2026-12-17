@@ -75,12 +75,6 @@ impl NavLink {
     }
 }
 
-/// True for the kinds that report on a page already counted. They never open a
-/// session.
-pub(super) fn is_page_report(kind: EventKind) -> bool {
-    matches!(kind, EventKind::Engagement | EventKind::WebVitals)
-}
-
 /// The navigation key's value: `visitor.session.path`.
 fn encode_link(visitor: &str, session: &str, path: &str) -> String {
     format!("{visitor}.{session}.{path}")
@@ -147,7 +141,7 @@ pub(super) async fn place(
         });
     }
 
-    if is_page_report(kind) {
+    if kind.is_page_report() {
         // The page's session closed while the tab sat open. The report still
         // belongs to it; it does not reopen it.
         let closed = stored?;
@@ -298,10 +292,10 @@ mod tests {
 
     #[test]
     fn page_reports_are_engagement_and_vitals_only() {
-        assert!(is_page_report(EventKind::Engagement));
-        assert!(is_page_report(EventKind::WebVitals));
-        assert!(!is_page_report(EventKind::Pageview));
-        assert!(!is_page_report(EventKind::Custom));
+        assert!(EventKind::Engagement.is_page_report());
+        assert!(EventKind::WebVitals.is_page_report());
+        assert!(!EventKind::Pageview.is_page_report());
+        assert!(!EventKind::Custom.is_page_report());
     }
 
     #[test]

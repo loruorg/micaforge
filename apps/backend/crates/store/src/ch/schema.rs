@@ -256,6 +256,19 @@ const BOT_EVENTS: TableDef = TableDef {
 /// The cost of the simple-aggregate choice: across a merge boundary `exit_path`
 /// resolves to *an* observed exit rather than provably the last one. Session
 /// detail reads `events` directly, where it is exact.
+///
+/// **How the visit arrived is one `visit` tuple, `min`-aggregated.** Its first
+/// element is the event time, so the smallest tuple is the session's first
+/// event, across inserts and merges: `(at, channel, source, referrer_host,
+/// utm_source, utm_medium, utm_campaign)`, with the source and referrer host
+/// empty on an `internal` hit (`docs/CONTRACT.md` §3.2). Read it with
+/// `tupleElement(min(visit), 'channel')`; `visit.channel` under `FINAL` reads a
+/// part's value before the merge. An install from before this shape had these
+/// as `any` columns, which could name the site itself as the source;
+/// [`crate::ch::Ch::init_schema`] rebuilds it ([`SESSIONS_REBUILD_MARK`]).
+///
+/// `counts` is 1 when the session holds a hit that opens one
+/// (`micaforge_core::OPENS_SESSION`).
 const SESSIONS_MV: TableDef = TableDef {
     name: "sessions_mv",
     columns: &[
@@ -270,12 +283,7 @@ const SESSIONS_MV: TableDef = TableDef {
         ("entry_path", "SimpleAggregateFunction(any, String)"),
         ("exit_path", "SimpleAggregateFunction(anyLast, String)"),
         ("hostname", "SimpleAggregateFunction(any, String)"),
-        ("channel", "SimpleAggregateFunction(any, String)"),
-        ("source", "SimpleAggregateFunction(any, String)"),
-        ("referrer_host", "SimpleAggregateFunction(any, String)"),
-        ("utm_source", "SimpleAggregateFunction(any, String)"),
-        ("utm_medium", "SimpleAggregateFunction(any, String)"),
-        ("utm_campaign", "SimpleAggregateFunction(any, String)"),
+        ("visit", VISIT_TYPE),
         ("country", "SimpleAggregateFunction(any, String)"),
         ("region", "SimpleAggregateFunction(any, String)"),
         ("city", "SimpleAggregateFunction(any, String)"),
@@ -289,6 +297,7 @@ const SESSIONS_MV: TableDef = TableDef {
         ("revenue", "SimpleAggregateFunction(max, Decimal64(4))"),
         ("experiment", "SimpleAggregateFunction(any, String)"),
         ("variant", "SimpleAggregateFunction(any, String)"),
+        ("counts", "SimpleAggregateFunction(max, UInt8)"),
         // Alias last, so it never sits between two physical columns the view
         // writes positionally.
         ("timestamp", "DateTime64(3) ALIAS toDateTime64(started, 3)"),
@@ -610,6 +619,30 @@ pub const TABLES: &[TableDef] = &[
     MCP_CALLS,
 ];
 
+/// The type of `sessions_mv.visit`.
+const VISIT_TYPE: &str = "SimpleAggregateFunction(min, Tuple(at DateTime64(3), channel String, \
+     source String, referrer_host String, utm_source String, utm_medium String, \
+     utm_campaign String))";
+
+/// A column only the rollup from before the `visit` tuple has. Its presence
+/// is what tells a boot to rebuild `sessions_mv`.
+pub const SESSIONS_REBUILD_MARK: &str = "channel";
+
+/// Where a rebuild of `sessions_mv` is assembled before it is swapped in.
+pub const SESSIONS_NEXT: &str = "sessions_mv_next";
+
+/// The view that feeds [`SESSIONS_NEXT`] while a rebuild backfills it.
+pub const SESSIONS_NEXT_VIEW: &str = "sessions_mv_next_from_events";
+
+/// `sessions_mv`'s `CREATE`, under another name, for a rebuild.
+pub fn sessions_next_sql(db: &str) -> String {
+    SESSIONS_MV.create_sql(db).replacen(
+        &format!("{db}.{} (", SESSIONS_MV.name),
+        &format!("{db}.{SESSIONS_NEXT} ("),
+        1,
+    )
+}
+
 /// Name of the view that feeds [`SESSIONS_MV`].
 ///
 /// Kept distinct from the target table's name: `sessions_mv` is the table
@@ -634,6 +667,38 @@ pub fn sessions_view_sql(db: &str) -> String {
     )
 }
 
+/// The view that feeds [`SESSIONS_NEXT`] during a rebuild.
+pub fn sessions_next_view_sql(db: &str) -> String {
+    format!(
+        "CREATE MATERIALIZED VIEW {db}.{SESSIONS_NEXT_VIEW} TO {db}.{SESSIONS_NEXT} AS\n{}",
+        sessions_view_select(db)
+    )
+}
+
+/// The rollup of `events` rows in `[from, to)` (bound as two `DateTime64`
+/// strings), for the rebuild's backfill into [`SESSIONS_NEXT`].
+///
+/// [`SESSIONS_NEXT_VIEW`] already feeds the new table while this runs, so a
+/// row inserted during the backfill is counted by both. Every column but the
+/// sums (`pageviews`, `events`, `duration_ms`) is a `min`, `max`, `any` or
+/// `anyLast`, which a second copy does not change; the sums of those few
+/// sessions run high by the rows of those seconds. Nothing reads the sums off
+/// the stored rollup (the reports rebuild sessions from `events`), and the
+/// other order would lose rows instead.
+pub fn sessions_backfill_sql(db: &str) -> String {
+    format!(
+        "INSERT INTO {db}.{SESSIONS_NEXT}\n{}",
+        sessions_view_select(db).replace(
+            &format!("FROM {db}.events\nGROUP BY"),
+            &format!(
+                "FROM {db}.events\n\
+                 WHERE timestamp >= toDateTime64(?, 3, 'UTC') AND timestamp < toDateTime64(?, 3, 'UTC')\n\
+                 GROUP BY"
+            ),
+        )
+    )
+}
+
 /// The `SELECT` the session view runs, on its own.
 ///
 /// Separate from [`sessions_view_sql`] because `CREATE ... IF NOT EXISTS` never
@@ -655,12 +720,8 @@ pub fn sessions_view_select(db: &str) -> String {
   argMin(if(entry_path != '', entry_path, pathname), timestamp) AS entry_path,
   argMax(if(exit_path != '', exit_path, pathname), timestamp) AS exit_path,
   any(hostname) AS hostname,
-  any(toString(channel)) AS channel,
-  any(toString(source)) AS source,
-  any(referrer_host) AS referrer_host,
-  any(utm_source) AS utm_source,
-  any(utm_medium) AS utm_medium,
-  any(utm_campaign) AS utm_campaign,
+  min((timestamp, toString(channel), {source}, {referrer_host},
+       utm_source, utm_medium, utm_campaign)) AS visit,
   any(trimBoth(toString(country))) AS country,
   any(toString(region)) AS region,
   any(city) AS city,
@@ -673,9 +734,13 @@ pub fn sessions_view_select(db: &str) -> String {
   max(scroll_pct) AS scroll_pct,
   max(ifNull(revenue, toDecimal64(0, 4))) AS revenue,
   any(toString(experiment)) AS experiment,
-  any(toString(variant)) AS variant
+  any(toString(variant)) AS variant,
+  max(toUInt8({opens})) AS counts
 FROM {db}.events
-GROUP BY site_id, session_id"
+GROUP BY site_id, session_id",
+        source = micaforge_core::internal_masked("toString(source)"),
+        referrer_host = micaforge_core::internal_masked("referrer_host"),
+        opens = micaforge_core::OPENS_SESSION,
     )
 }
 
@@ -741,6 +806,32 @@ mod tests {
         // The alias column must NOT be written by the view: it has no storage.
         assert!(!sql.contains("AS timestamp"));
         assert!(sql.ends_with(&sessions_view_select("micaforge")));
+    }
+
+    #[test]
+    fn a_rebuild_fills_the_next_table() {
+        let next = sessions_next_sql("m");
+        assert!(next.starts_with("CREATE TABLE IF NOT EXISTS m.sessions_mv_next ("));
+        assert!(sessions_next_view_sql("m").contains("TO m.sessions_mv_next AS"));
+        let backfill = sessions_backfill_sql("m");
+        assert!(backfill.starts_with("INSERT INTO m.sessions_mv_next\n"));
+        assert!(backfill.contains("FROM m.events\nWHERE timestamp >= "));
+        assert_eq!(backfill.matches('?').count(), 2);
+        // The mark is what tells an old rollup from this one.
+        assert!(!SESSIONS_MV
+            .columns
+            .iter()
+            .any(|(n, _)| *n == SESSIONS_REBUILD_MARK));
+    }
+
+    /// The visit is the first event's, with the site's own pages masked.
+    #[test]
+    fn the_view_reads_the_visit_off_the_first_event() {
+        let sql = sessions_view_select("m");
+        assert!(sql
+            .contains("min((timestamp, toString(channel), if(toString(channel) = 'internal', '',"));
+        assert!(!sql.contains("any(toString(channel))"));
+        assert!(sql.contains(micaforge_core::OPENS_SESSION));
     }
 
     #[test]

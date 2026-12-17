@@ -181,8 +181,7 @@ fn metric_sql(audience: Audience, metric: Metric) -> Option<&'static str> {
             _ => None,
         },
         Audience::All => match metric {
-            Metric::Visitors => Some("uniq(visitor_id)"),
-            Metric::Sessions => Some("uniq(session_id)"),
+            Metric::Visitors | Metric::Sessions => Some(metric.select_expr()),
             Metric::Pageviews => Some("countIf(kind = 'pageview') + countIf(is_agent = 1)"),
             Metric::AgentFetches => Some("countIf(is_agent = 1)"),
             Metric::AgentBytes => Some("sumIf(bytes, is_agent = 1)"),

@@ -190,9 +190,100 @@ impl Ch {
             }
         }
 
+        self.rebuild_sessions().await?;
         self.converge_sessions_view().await?;
 
         tracing::info!(db = %self.db, tables = TABLES.len(), "clickhouse schema ready");
+        Ok(())
+    }
+
+    /// Rebuild `sessions_mv` when it has the shape from before the `visit`
+    /// tuple, and clear what an interrupted rebuild left.
+    ///
+    /// The new table is filled beside the old one and swapped in, so the
+    /// rollup is never missing and no insert into `events` is without a view:
+    ///
+    /// 1. Create [`schema::SESSIONS_NEXT`] and a view feeding it.
+    /// 2. Backfill it from `events`, one month at a time to bound memory.
+    /// 3. Point [`SESSIONS_VIEW`] at `sessions_mv` with the new `SELECT`. The
+    ///    old table has the new columns already (the heal pass added them).
+    /// 4. `EXCHANGE TABLES`: the view's target is by name, so from here it
+    ///    writes into the new rollup.
+    /// 5. Drop the rebuild's view and the old rows.
+    ///
+    /// Every step is safe to repeat. A boot that stops part way starts over on
+    /// the next boot until the swap, and after the swap only clears up. The
+    /// cost is one `GROUP BY` over `events`: about a second per million rows.
+    async fn rebuild_sessions(&self) -> Result<()> {
+        let db = &self.db;
+        let has_old_shape = self
+            .client
+            .query(
+                "SELECT count() FROM system.columns \
+                 WHERE database = ? AND table = 'sessions_mv' AND name = ?",
+            )
+            .bind(db)
+            .bind(schema::SESSIONS_REBUILD_MARK)
+            .fetch_one::<u64>()
+            .await
+            .map_err(|e| ch_err("read sessions_mv columns", e))?
+            > 0;
+
+        self.exec(&format!(
+            "DROP VIEW IF EXISTS {db}.{}",
+            schema::SESSIONS_NEXT_VIEW
+        ))
+        .await?;
+        self.exec(&format!(
+            "DROP TABLE IF EXISTS {db}.{}",
+            schema::SESSIONS_NEXT
+        ))
+        .await?;
+        if !has_old_shape {
+            return Ok(());
+        }
+
+        tracing::info!("rebuilding sessions_mv from events");
+        let started = std::time::Instant::now();
+        self.exec(&schema::sessions_next_sql(db)).await?;
+        self.exec(&schema::sessions_next_view_sql(db)).await?;
+
+        let months: Vec<u32> = self
+            .client
+            .query("SELECT DISTINCT toYYYYMM(timestamp) AS m FROM events ORDER BY m")
+            .fetch_all::<u32>()
+            .await
+            .map_err(|e| ch_err("list event months", e))?;
+        let backfill = schema::sessions_backfill_sql(db);
+        for month in months {
+            let (from, to) = month_bounds(month);
+            self.client
+                .query(&backfill)
+                .bind(from)
+                .bind(to)
+                .execute()
+                .await
+                .map_err(|e| ch_err("backfill sessions_mv", e))?;
+        }
+
+        self.exec(&format!("DROP VIEW IF EXISTS {db}.{SESSIONS_VIEW}"))
+            .await?;
+        self.exec(&schema::sessions_view_sql(db)).await?;
+        self.exec(&format!(
+            "EXCHANGE TABLES {db}.sessions_mv AND {db}.{}",
+            schema::SESSIONS_NEXT
+        ))
+        .await?;
+        self.exec(&format!("DROP VIEW {db}.{}", schema::SESSIONS_NEXT_VIEW))
+            .await?;
+        self.exec(&format!("DROP TABLE {db}.{}", schema::SESSIONS_NEXT))
+            .await?;
+        self.label_sessions_view(&schema::sessions_view_fingerprint())
+            .await;
+        tracing::info!(
+            seconds = started.elapsed().as_secs_f64(),
+            "sessions_mv rebuilt"
+        );
         Ok(())
     }
 
@@ -403,6 +494,17 @@ fn validate_db_name(db: &str) -> Result<String> {
     Ok(db.to_string())
 }
 
+/// `[first instant, first instant of the next month)` of a `toYYYYMM` value,
+/// as `DateTime64` literals.
+fn month_bounds(month: u32) -> (String, String) {
+    let (y, m) = (month / 100, month % 100);
+    let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
+    (
+        format!("{y:04}-{m:02}-01 00:00:00.000"),
+        format!("{ny:04}-{nm:02}-01 00:00:00.000"),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -433,6 +535,18 @@ mod tests {
         ch.ping()
             .await
             .expect("ping must succeed against a live server");
+    }
+
+    #[test]
+    fn month_bounds_cover_one_month() {
+        assert_eq!(
+            month_bounds(202612),
+            (
+                "2026-12-01 00:00:00.000".to_string(),
+                "2027-01-01 00:00:00.000".to_string()
+            )
+        );
+        assert_eq!(month_bounds(202302).1, "2023-03-01 00:00:00.000");
     }
 
     #[test]
