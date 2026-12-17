@@ -2,6 +2,9 @@
 # ecosystem rather than thirty. CI runs on each, which is the point: an update
 # that breaks the build is found here and not on an operator's machine.
 #
+# Each update waits a week after its release (cooldown). Most compromised
+# packages are found and pulled within days, before they reach this repository.
+#
 # Not covered on purpose: the store images in docker-compose.yml. They are
 # pinned to a major version or an LTS line and move by deliberate decision
 # (see .env.example, section 8), because ClickHouse cannot be downgraded.
@@ -12,6 +15,8 @@ updates:
     directory: /apps/backend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       cargo:
         patterns: ["*"]
@@ -21,15 +26,25 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       npm:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # `astro check` refuses TypeScript 7.0. The web app stays on 6 until it
+      # moves to Astro's TypeScript 7 checker; the packages already use tsrs.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
+  # Workflows pin each action to a commit; this keeps the pins current.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -38,3 +53,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
