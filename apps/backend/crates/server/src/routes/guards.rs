@@ -14,6 +14,7 @@
 use axum::extract::{Path, State};
 use axum::routing::get;
 use axum::{Json, Router};
+use micaforge_agents::BotClass;
 use micaforge_core::{Error, Result};
 use micaforge_store::models::sites::{self, Site};
 use serde::Deserialize;
@@ -214,6 +215,8 @@ async fn guards_json(st: &AppState, site: &Site) -> Value {
         totals_json.insert(reason.as_str().into(), json!(count));
     }
 
+    let non_human = non_human_by_class(st, site.site_id_u16()).await;
+
     json!({
         "allow": list("allow"),
         "deny": list("deny"),
@@ -221,11 +224,76 @@ async fn guards_json(st: &AppState, site: &Site) -> Value {
         "primary_domain": site.domain,
         "domains": site.settings.get("domains").cloned().unwrap_or_else(|| json!([])),
         "blocked": { "days": days_json, "totals": totals_json },
+        "non_human": non_human,
     })
+}
+
+/// One class's count from `bot_events`.
+#[derive(Debug, Clone, clickhouse::Row, serde::Deserialize)]
+struct ClassCount {
+    class: String,
+    hits: u64,
+}
+
+/// Hits filed in `bot_events` over the shown days, by class. Every class is
+/// present, zero when none were seen; `null` when ClickHouse cannot answer.
+async fn non_human_by_class(st: &AppState, site_id: u16) -> Value {
+    let rows = st
+        .ch
+        .client()
+        .query(
+            "SELECT toString(class) AS class, count() AS hits
+             FROM bot_events
+             WHERE site_id = ? AND timestamp >= now() - toIntervalDay(?)
+             GROUP BY class",
+        )
+        .bind(site_id)
+        .bind(DAYS_SHOWN)
+        .fetch_all::<ClassCount>()
+        .await;
+    match rows {
+        Ok(rows) => class_totals(&rows),
+        Err(e) => {
+            tracing::warn!(error = %e, "bot_events by class");
+            Value::Null
+        }
+    }
+}
+
+fn class_totals(rows: &[ClassCount]) -> Value {
+    let mut out = Map::new();
+    for class in BotClass::all() {
+        let hits: u64 = rows
+            .iter()
+            .filter(|r| r.class == class.as_str())
+            .map(|r| r.hits)
+            .sum();
+        out.insert(class.as_str().into(), json!(hits));
+    }
+    Value::Object(out)
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_class_is_listed_and_unknown_ones_are_dropped() {
+        let rows = vec![
+            super::ClassCount {
+                class: "crawler".into(),
+                hits: 4,
+            },
+            super::ClassCount {
+                class: "nonsense".into(),
+                hits: 9,
+            },
+        ];
+        let v = super::class_totals(&rows);
+        assert_eq!(v["crawler"], 4);
+        assert_eq!(v["ai_agent"], 0);
+        assert!(v.get("nonsense").is_none());
+        assert_eq!(v.as_object().unwrap().len(), 8);
+    }
+
     use super::*;
     use chrono::Utc;
     use uuid::Uuid;

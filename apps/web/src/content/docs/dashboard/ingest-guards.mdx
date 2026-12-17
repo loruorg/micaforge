@@ -57,6 +57,13 @@ The screen counts blocked requests per day and per reason (deny list, not on the
 list, unknown hostname) for the last seven days. Counts are kept for nine days and hold no
 address.
 
+Below them, **Not counted as people** shows the hits of the same seven days that were
+recorded apart from your visitors, by class: AI agents in a browser, crawlers, uptime
+monitors, link previews, scripts and HTTP tools, automated browsers, fake crawler names and
+other suspected bots. The classes are explained in
+[what Micaforge counts as an agent](/docs/agents/what-micaforge-counts-as-an-agent). The API
+answer has them as `non_human`.
+
 Set a threshold to get an email: when at least that many requests were blocked on a day, the
 site's admins get one email the next day with the counts by reason. `0` turns it off.
 

@@ -52,7 +52,22 @@ interface Guards {
     days: ({ day: string } & Record<Reason, number>)[];
     totals: Record<Reason, number>;
   };
+  /** Hits filed as not a person in the same days, by class. Null when unknown. */
+  non_human: Record<BotClass, number> | null;
 }
+
+type BotClass = "ai_agent" | "crawler" | "monitor" | "preview" | "tool" | "automation" | "spoof" | "suspect";
+
+const CLASSES: { key: BotClass; label: string }[] = [
+  { key: "ai_agent", label: "AI agents in a browser" },
+  { key: "crawler", label: "Crawlers" },
+  { key: "monitor", label: "Uptime monitors" },
+  { key: "preview", label: "Link previews" },
+  { key: "tool", label: "Scripts and HTTP tools" },
+  { key: "automation", label: "Automated browsers" },
+  { key: "spoof", label: "Fake crawler names" },
+  { key: "suspect", label: "Other suspected bots" },
+];
 
 interface GuardForm {
   allow: Entry[];
@@ -360,6 +375,34 @@ export function IngestGuards() {
                   </table>
                 </div>
               </Block>
+
+              {g.non_human ? (
+                <Block
+                  title="Not counted as people in the last 7 days"
+                  body="Hits that were recorded apart from your visitors, by kind. Hits from before this list existed show as other suspected bots."
+                >
+                  <div className="mf-sheet-wrap">
+                    <table className="mf-sheet">
+                      <thead>
+                        <tr>
+                          <th scope="col">Kind</th>
+                          <th scope="col" className="is-num">
+                            Hits
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {CLASSES.map((c) => (
+                          <tr key={c.key}>
+                            <td>{c.label}</td>
+                            <td className="is-num">{num(g.non_human?.[c.key] ?? 0)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Block>
+              ) : null}
             </>
           );
         }}

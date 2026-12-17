@@ -79,11 +79,30 @@ page of a session has a duration and the first does not.
 Time in a background tab does not count. A reader who opens twelve tabs and reads one has
 one page with a duration.
 
+## What counts as a new page
+
+- A page load, once it is shown. A page Chrome prerenders (speculation rules, the address
+  bar guessing) sends nothing until the reader opens it, and nothing if they never do.
+- A history navigation (`pushState`, `replaceState`, back and forward) to a new URL.
+- Not a history call that changes only the query string, such as a filter or a tab
+  written to the URL. The server keeps its time on page as engagement and does not count a
+  second pageview. In `data-hash` mode a new hash is a new page.
+
 ## Sessions
 
 A session is a visitor's activity with less than 30 minutes between hits. The window is a
 constant, not a setting: a site that quietly redefined a session would report numbers
 that could not be compared with anyone else's, including its own from last month.
+
+Only a hit that shows activity opens a session. An `engagement` or web vitals report from
+a tab left open past the window joins the session its page was in, and is dropped when
+that session is gone, so a background tab never makes a visit with no pages.
+
+## Where a visitor is
+
+Country, region and city come from the address. When the browser's time zone belongs to
+one country and the address is in another (a VPN, a proxy, a relay), the time zone wins:
+the country is the time zone's, and the region and city are left empty.
 
 ## What is never reported
 

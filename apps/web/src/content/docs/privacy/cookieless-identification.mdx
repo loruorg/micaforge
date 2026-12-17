@@ -12,6 +12,9 @@ A visitor is a hash:
 visitor_id = blake3(daily_salt || site_id || ip || user_agent)
 ```
 
+For an IPv6 address the hash reads the /64 prefix, not the whole address: privacy extensions
+change the low 64 bits several times a day, and that must not split one visit in two.
+
 The salt is per site, rotates at **midnight in the site's own timezone**, and is never kept
 beyond 48 hours. That is what makes the digest un-reversible in practice: without the salt
 there is nothing to attack, and the salt is gone.
@@ -19,6 +22,16 @@ there is nothing to attack, and the salt is gone.
 A session is that visitor's activity with less than 30 minutes between hits. The window is a
 constant rather than a setting, because a site that quietly redefined a session would report
 numbers that could not be compared with anyone else's, including its own from last month.
+
+## When the address changes mid-visit
+
+A phone that moves from Wi-Fi to mobile data gets a new address, so its next page has a new
+hash. When that page is a navigation inside the site (its referrer is the site's own page,
+or the tracker reports it as a history navigation) and the new hash has no open session,
+Micaforge joins it to the visit the same device had open on the previous page. "Same device"
+is a salted digest of the user agent, the network (ASN), the screen size, the time zone and
+the language. It lives in Valkey for 30 minutes and is never written to a row. The joined
+rows carry the visit's first hash.
 
 ## The consequence, stated plainly
 
@@ -51,8 +64,8 @@ those rows personal data. Send an opaque id.
 
 The call also links that day's visitor hash to your id, so the person's profile shows what
 they did earlier that day, before they signed in. That link exists only because your own
-call carried both values. Micaforge never links two hashes to each other, and a day with
-no `identify()` call stays anonymous.
+call carried both values. Apart from the 30-minute join above, Micaforge never links two
+hashes to each other, and a day with no `identify()` call stays anonymous.
 
 ## Sampling uses no identifier either
 

@@ -86,6 +86,31 @@ alongside the row, so the judgement can be audited rather than trusted:
 - a `From` header, which is a crawler's contact address
 - no `Accept-Language`, or an `Accept` of `*/*`
 - a string that claims to be Chromium with none of the client hints Chromium sends
+- on the tracker's own hits: browser automation the page saw (WebDriver, a CDP driver,
+  Selenium globals, a `HeadlessChrome` brand), no screen size, or no time zone
+- more than 30 pageviews in one minute from one visitor
+- an address in a hosting or data-centre network
+
+The last one is weak on purpose. People on VPNs, privacy relays and office proxies exit
+from those networks too, so it only tips a hit that already shows a second signal. A
+visitor whose time zone does not match the country of their address is not a signal at
+all: on the sites we measured, that is mostly people on a VPN.
+
+Each row also gets a class, so you can tell the welcome machines from the rest:
+
+| Class | What it is |
+|---|---|
+| `ai_agent` | An AI model driving a real browser, identified by a signed `Signature-Agent` header (ChatGPT agent) |
+| `crawler` | Says it is a bot, crawler or spider |
+| `monitor` | An uptime or performance monitor |
+| `preview` | A link preview the catalog does not name |
+| `tool` | An HTTP library, a command-line tool, or no user agent |
+| `automation` | A browser under automation: headless, WebDriver, CDP, Selenium |
+| `spoof` | A crawler's name inside a page that ran the tracker, which no crawler does |
+| `suspect` | No declaration: the request only looked wrong |
+
+The counts by class for the last week are under
+[Ingest guards](/docs/dashboard/ingest-guards).
 
 The variant is called `SuspectedBot`, not `Bot`, and that is deliberate. Heuristics over a
 header set are evidence, not proof, and a product whose first principle is "never invent a
