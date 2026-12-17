@@ -35,7 +35,7 @@ write-heavy pipeline and the reason a self-hoster can run this on small hardware
 
 ## Users
 
-**Ideal customer for the hosted beta (user-directed, 2026-10-08).** Small SaaS and
+**Ideal customer for the hosted service (user-directed, 2026-10-08).** Small SaaS and
 developer-tool teams, one to fifty people, who grow through content: docs, a blog,
 landing pages, a changelog. They left Google Analytics over cookie banners and GA4's
 complexity, they are now losing search traffic to AI answers, and they want hosted,
@@ -96,8 +96,9 @@ The supporting claims a neighbouring product could not truthfully copy today:
 - **Your stated policy versus observed behaviour.** Micaforge reads the site's own
   `robots.txt` and `llms.txt` and reports which agents were allowed, which were
   disallowed, and which fetched anyway.
-- **Genuinely free while it is young, AGPL-3.0 forever.** The self-hosted build is the
-  same build. There is no feature-gated community edition. *(The brief sets this; the
+- **Every feature on every plan, AGPL-3.0 forever.** The self-hosted build is the
+  same build, free and complete. Hosted plans differ only by events, sites and members.
+  There is no feature-gated community edition. *(The brief sets this; the
   contrast with Plausible's restricted Community Edition is stated in Plausible's own
   README.)*
 
@@ -148,12 +149,17 @@ query the analytics it is helping to produce.
 - Self-hosted installs must run without any outbound network call, including for
   geolocation (bundled MaxMind-compatible database) and for updates.
 
-**Hosted beta (decided 2026-10-08):** micaforge.com runs a free hosted beta with open
-sign-up by emailed code, operated by Internet Technology Services LLC, with per-account
-limits (sites per organisation, organisations per user).
-
-**Explicitly undecided:** pricing and the eventual paid tier (the brief says "completely
-free for now", which sets today's state and not the long-term model).
+**Hosted service (beta 2026-10-08, paid plans 2026-12-18):** micaforge.com runs the
+hosted service with open sign-up by emailed code, operated by Internet Technology
+Services LLC. Plans (USD, yearly = 10 x monthly): Free, 10,000 events a month, 2 sites,
+2 members; Starter $19, 100,000 events, 10 sites, 3 members; Growth $49, 1,000,000
+events, 50 sites, 10 members (the highlighted plan, for docs sites, developer tools, SaaS
+and publishers who care about AI search); Business $149, 5,000,000 events, unlimited
+sites, 25 members; Enterprise by email above that. An event is a page view or a custom
+event; AI crawler, agent and bot hits and the tracker's automatic signals are free. Past
+the quota nothing is dropped and nothing is charged. Organisations created before
+2027-01-01 keep unlimited use until 2027-01-31; instance admins' organisations are never
+limited.
 
 ## Brand Commitments
 
@@ -161,7 +167,8 @@ free for now", which sets today's state and not the long-term model).
   binding.
 - **License: AGPL-3.0** — stated in the brief, binding, and a positioning fact rather
   than a footnote.
-- **Free for now, self-hostable forever** — stated in the brief, binding.
+- **A free plan, and self-hostable forever** — the brief's "free for now" became a free
+  hosted plan and a free, complete self-hosted build.
 - **One theme, the category standard (user-directed, 2026-10-08).** No theme selection.
   One light, modern look that is easy to understand, at the craft level of Plausible,
   PostHog and Vercel; plain words over metaphor; a few useful animations rather than

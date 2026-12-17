@@ -809,6 +809,15 @@
 }
 .close__inner { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .close p { margin-top: var(--mf-3); font-size: var(--mf-t-md); color: var(--mf-ink-2); text-wrap: balance; }
+.hero__fine a,
+.close p a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--mf-rule-strong);
+  text-underline-offset: 3px;
+}
+.hero__fine a:hover,
+.close p a:hover { color: var(--mf-ink-strong); }
 .close .hero__acts { margin-top: var(--mf-6); justify-content: center; }
 
 /* ── narrow screens ────────────────────────────────────────────────────── */

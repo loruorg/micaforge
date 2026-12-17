@@ -1,0 +1,214 @@
+---
+/**
+ * Pricing for the hosted service at micaforge.com.
+ *
+ * The monthly and yearly switch is two radio inputs, and CSS shows the price
+ * for the checked one, so it works with JavaScript switched off. Plans come
+ * from lib/plans.ts; the server's MICAFORGE_BILLING_PLANS holds the same
+ * numbers.
+ */
+import Base from "../layouts/Base.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { IconCheck } from "../components/react/icons.tsx";
+import { CONTACT, PLANS, type Plan } from "../lib/plans";
+import "../styles/home.css";
+import "../styles/pricing.css";
+
+const title = "Pricing · Micaforge";
+const description =
+  "Free for 10,000 events a month. Paid plans from $19. Every plan has every feature, and AI crawler, agent and bot hits are free and unlimited.";
+
+const nf = new Intl.NumberFormat("en-US");
+const usd = (n: number) => `$${nf.format(n)}`;
+const perMonthOfYear = (p: Plan) => `$${(p.yearly / 12).toFixed(2).replace(/\.00$/, "")}`;
+const events = (n: number) => (n >= 1_000_000 ? `${nf.format(n / 1_000_000)} million` : nf.format(n));
+
+const INCLUDED = [
+  "AI crawler and agent traffic, verified by IP range",
+  "AI answer referrals and the Citation Gap",
+  "robots.txt and llms.txt audit",
+  "Pages, sources, locations, devices, realtime",
+  "Custom events, goals, funnels, journeys, retention",
+  "Session replay, errors, Web Vitals",
+  "Feature flags and experiments",
+  "Uptime monitors and status pages",
+  "Shared dashboards, reports and alerts",
+  "Stats API, MCP server, CSV and PDF export",
+  "Imports from Google Analytics, Plausible and more",
+  "No cookies and no consent banner",
+];
+
+const FAQ = [
+  {
+    q: "What counts as an event?",
+    a: "A page view or a custom event you send. Engagement time, scroll depth, Web Vitals, errors, outbound clicks, downloads and forms are recorded too, and they are free. So 100,000 events is about 100,000 page views.",
+  },
+  {
+    q: "Do AI crawlers and bots count?",
+    a: "No. AI crawler, AI agent and bot hits are recorded and reported on every plan, without a limit, and never count toward the quota.",
+  },
+  {
+    q: "What happens past the quota?",
+    a: "Nothing is dropped and no tracking stops. Events past the quota are recorded and shown as overage on the Billing screen, and the owner gets an email at 80% and at 100%. Overage is not charged. Move to a larger plan when you need more.",
+  },
+  {
+    q: "Can I change or cancel my plan?",
+    a: "Yes, at any time from Billing. Stripe prorates a change between plans or between monthly and yearly. A cancelled plan runs to the end of the period you paid for, then the organisation moves to Free. Nothing is deleted.",
+  },
+  {
+    q: "Is self-hosting free?",
+    a: "Yes. The self-hosted build is the same software with every feature and no quota, under AGPL-3.0. You pay only for your server.",
+  },
+  {
+    q: "I need more than 5 million events.",
+    a: `Write to ${CONTACT} with your monthly page views and the number of sites, and we will send you a price.`,
+  },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Product",
+  name: "Micaforge",
+  url: "https://micaforge.com/pricing",
+  description,
+  offers: PLANS.map((p) => ({
+    "@type": "Offer",
+    name: p.name,
+    price: String(p.monthly),
+    priceCurrency: "USD",
+    url: "https://micaforge.com/pricing",
+  })),
+};
+---
+
+<Base title={title} description={description} bare>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <div class="mf-page">
+    <SiteHeader />
+
+    <main id="main" class="home pr">
+      <section class="pr__top" aria-labelledby="pr-h">
+        <div class="mf-wrap">
+          <div class="sec__head">
+            <h1 id="pr-h">Pricing</h1>
+            <p>
+              Every plan has every feature. You pay for page views and custom events. AI crawler, agent and bot hits are
+              free on every plan.
+            </p>
+          </div>
+
+          <fieldset class="pr__switch">
+            <legend class="pr__sr">Billing period</legend>
+            <input type="radio" name="interval" id="pr-month" value="month" checked />
+            <label for="pr-month">Monthly</label>
+            <input type="radio" name="interval" id="pr-year" value="year" />
+            <label for="pr-year">Yearly, 2 months free</label>
+          </fieldset>
+
+          <ol class="pr__plans">
+            {
+              PLANS.map((p) => (
+                <li class:list={["pr__plan", p.highlight && "pr__plan--hi"]} aria-labelledby={`plan-${p.id}`}>
+                  <h2 id={`plan-${p.id}`} class="pr__name">
+                    {p.name}
+                  </h2>
+                  <p class="pr__fits">{p.fits}</p>
+                  {p.monthly === 0 ? (
+                    <p class="pr__price">
+                      <strong>$0</strong>
+                      <span>forever</span>
+                    </p>
+                  ) : (
+                    <>
+                      <p class="pr__price pr__price--month">
+                        <strong>{usd(p.monthly)}</strong>
+                        <span>a month</span>
+                      </p>
+                      <p class="pr__price pr__price--year">
+                        <strong>{usd(p.yearly)}</strong>
+                        <span>a year, {perMonthOfYear(p)} a month</span>
+                      </p>
+                    </>
+                  )}
+                  <ul class="pr__facts">
+                    <li>
+                      <strong>{events(p.events)}</strong> events a month
+                    </li>
+                    <li>{p.sites == null ? "Unlimited sites" : `${p.sites} sites`}</li>
+                    <li>{p.members} team members</li>
+                    <li>AI and bot hits free</li>
+                  </ul>
+                  <a
+                    class:list={["mf-cta", "pr__cta", !p.highlight && "mf-cta--ghost"]}
+                    href={p.monthly === 0 ? "/app/" : "/app/settings/billing"}
+                  >
+                    {p.monthly === 0 ? "Start free" : `Choose ${p.name}`}
+                  </a>
+                </li>
+              ))
+            }
+          </ol>
+
+          <p class="pr__more">
+            <strong>More than 5 million events a month?</strong> Write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a> for
+            a custom price.
+          </p>
+        </div>
+      </section>
+
+      <section class="sec sec--tint" aria-labelledby="inc-h">
+        <div class="mf-wrap pr__inc">
+          <div>
+            <h2 id="inc-h">Every plan includes everything</h2>
+            <p class="pr__lede">
+              No feature is held back for a higher plan. Growth is for teams that care about AI search: it replaces a web
+              analytics tool, a product analytics tool and an AI-visibility tool, for $49 a month.
+            </p>
+          </div>
+          <ul class="checks pr__checks">
+            {
+              INCLUDED.map((i) => (
+                <li>
+                  <IconCheck size={16} /> {i}
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" aria-labelledby="faq-h">
+        <div class="mf-wrap faq">
+          <h2 id="faq-h">Questions</h2>
+          <div class="faq__list">
+            {
+              FAQ.map((f) => (
+                <details class="faq__item">
+                  <summary>
+                    {f.q}
+                    <span class="faq__plus" aria-hidden="true" />
+                  </summary>
+                  <p>{f.a}</p>
+                </details>
+              ))
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="close" aria-labelledby="close-h">
+        <div class="mf-wrap close__inner">
+          <h2 id="close-h">Start with the free plan</h2>
+          <p>10,000 events a month, no card. Or run it yourself, free.</p>
+          <div class="hero__acts">
+            <a class="mf-cta" href="/app/">Start free</a>
+            <a class="mf-cta mf-cta--ghost" href="/self-host">Self-host</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <SiteFooter />
+  </div>
+</Base>

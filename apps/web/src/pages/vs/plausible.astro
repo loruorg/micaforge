@@ -50,7 +50,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
   {
     q: "Release cadence",
     cells: [
-      { s: "no", w: "Early", n: "A hosted beta, but no tagged release and no track record yet. That is the honest state today." },
+      { s: "no", w: "Early", n: "A hosted service, but no tagged release and no track record yet. That is the honest state today." },
       { s: "partial", w: "Twice a year", n: "Their README calls CE a long term release, so new work reaches it late." },
       { s: "yes", w: "Continuously", n: "Their README says multiple times per week." },
     ],
@@ -146,7 +146,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
   {
     q: "Managed hosting",
     cells: [
-      { s: "partial", w: "Free beta", n: "Hosted at micaforge.com, free while in beta, with no uptime promise yet." },
+      { s: "partial", w: "Free plan, paid from $19", n: "Hosted at micaforge.com. Every plan has every feature. No uptime promise yet." },
       { s: "no", w: "Not applicable" },
       { s: "yes", w: "EU only", n: "Their README: EU-owned infrastructure, servers in Germany." },
     ],
@@ -205,7 +205,7 @@ const sections = [
         <dl>
           <dt>It is finished, and this is not</dt>
           <dd>
-            Micaforge has a hosted beta but no tagged release and no benchmark. Plausible
+            Micaforge has a hosted service but no tagged release and no benchmark. Plausible
             has years of other people's edge cases already found and fixed. That is worth more
             than any row in the table below.
           </dd>
@@ -279,7 +279,7 @@ const sections = [
                 <th scope="col">Question</th>
                 <th scope="col">
                   <span class="mf-cmp__who">Micaforge</span>
-                  <span class="mf-cmp__who-note">AGPL-3.0, hosted beta</span>
+                  <span class="mf-cmp__who-note">AGPL-3.0, hosted or self-hosted</span>
                 </th>
                 <th scope="col">
                   <span class="mf-cmp__who">Plausible CE</span>

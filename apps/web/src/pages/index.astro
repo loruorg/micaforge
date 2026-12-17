@@ -67,8 +67,8 @@ const FAQ = [
     a: "The script counts people. Crawlers are read from your server log or from a few lines of edge middleware that report each fetch to Micaforge.",
   },
   {
-    q: "Is it free?",
-    a: "The hosted version is free during the beta. The software is open source under AGPL-3.0, and you can self-host it for free.",
+    q: "How much does it cost?",
+    a: "The hosted version is free for 10,000 events a month, and paid plans start at $19 a month. Every plan has every feature, and AI crawler and bot hits are always free. The software is open source under AGPL-3.0, and you can self-host it for free.",
   },
   {
     q: "Can I bring my Google Analytics history?",
@@ -88,7 +88,7 @@ const jsonLd = [
     license: "https://www.gnu.org/licenses/agpl-3.0.html",
     screenshot: "https://micaforge.com/og/default.png",
     sameAs: ["https://github.com/loruorg/micaforge"],
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    offers: { "@type": "AggregateOffer", lowPrice: "0", highPrice: "149", priceCurrency: "USD", url: "https://micaforge.com/pricing" },
   },
   {
     "@context": "https://schema.org",
@@ -144,7 +144,7 @@ const jsonLd = [
               </a>
               <a class="mf-cta mf-cta--ghost" href="/self-host">Self-host</a>
             </div>
-            <p class="hero__fine">Open source · No cookies · Free during the beta</p>
+            <p class="hero__fine">Open source · No cookies · <a href="/pricing">Free plan</a></p>
           </div>
           <div class="hero__idea" data-nosnippet>
             <Idea />
@@ -410,7 +410,7 @@ const jsonLd = [
       <section class="close" aria-labelledby="close-h">
         <div class="mf-wrap close__inner">
           <h2 id="close-h">See what AI does with your site</h2>
-          <p>Free during the beta. Live in two minutes.</p>
+          <p>Free for 10,000 events a month. Live in two minutes. <a href="/pricing">See pricing</a></p>
           <div class="hero__acts">
             <a class="mf-cta" href="/app/">Start free</a>
             <a class="mf-cta mf-cta--ghost" href="/docs">Read the docs</a>

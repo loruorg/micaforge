@@ -31,10 +31,17 @@ each have their own suites in CI, and the self-hosting stack is started and
 checked in CI as well. Tagging a version publishes multi-architecture images and
 the npm packages (see [`.github/workflows/release.yml`](.github/workflows/release.yml)).
 
-There is no hosted service, no public benchmark, and no production install with
-years of data behind it yet. Where something is not finished, the interface says
-so rather than showing you a number that is not real. If you want to shape what
-it becomes, now is the useful moment.
+There is no public benchmark and no production install with years of data
+behind it yet. Where something is not finished, the interface says so rather
+than showing you a number that is not real. If you want to shape what it
+becomes, now is the useful moment.
+
+## Hosted
+
+The hosted service is at [micaforge.com](https://micaforge.com): a free plan of
+10,000 events a month, and paid plans from $19 a month
+([pricing](https://micaforge.com/pricing)). Every plan has every feature, and
+AI crawler, agent and bot hits are free. Self-hosting stays free and complete.
 
 ## What it is for
 
@@ -65,7 +72,7 @@ its MCP server analytics.
 daily-rotating salted hash, the salt is discarded after 48 hours, and no raw IP
 address is ever stored on a human event row. The self-hosted build makes no
 outbound call at runtime, for anything, including geolocation. There is no
-feature gate: what a hosted service would run is what `docker compose up` runs.
+feature gate: what micaforge.com runs is what `docker compose up` runs.
 
 ## Self-hosting
 

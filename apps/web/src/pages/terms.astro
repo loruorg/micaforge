@@ -1,6 +1,6 @@
 ---
 /**
- * Terms for the hosted beta at micaforge.com, and the plain-language reading of
+ * Terms for the hosted service at micaforge.com, and the plain-language reading of
  * the software licence for everyone who runs Micaforge themselves.
  */
 import Base from "../layouts/Base.astro";
@@ -11,7 +11,7 @@ import { IconOut } from "../components/react/icons.tsx";
 
 const sections = [
   { id: "who", t: "1. Who we are" },
-  { id: "beta", t: "2. The beta" },
+  { id: "plans", t: "2. Plans and billing" },
   { id: "account", t: "3. Your account" },
   { id: "use", t: "4. Acceptable use" },
   { id: "data", t: "5. Your data" },
@@ -28,7 +28,7 @@ const sections = [
 
 <Base
   title="Terms · Micaforge"
-  description="Terms for the free Micaforge hosted beta at micaforge.com, and what the AGPL-3.0 licence means if you run Micaforge yourself."
+  description="Terms for the Micaforge hosted service at micaforge.com: plans, billing, renewals, cancellation and refunds, and what the AGPL-3.0 licence means if you run Micaforge yourself."
 >
   <SiteHeader />
 
@@ -37,11 +37,11 @@ const sections = [
       <header class="mf-doc__head">
         <h1 class="mf-doc__title">Terms</h1>
         <p class="mf-doc__lede">
-          These terms cover the hosted beta at micaforge.com. If you run Micaforge on your own
+          These terms cover the hosted service at micaforge.com. If you run Micaforge on your own
           server, only the software licence in section 7 applies to you.
         </p>
         <div class="mf-doc__meta">
-          <span>Last changed <strong>8 October 2026</strong></span>
+          <span>Last changed <strong>18 December 2026</strong></span>
           <span><strong>AGPL-3.0</strong> server · <strong>MIT</strong> tracker and SDK</span>
         </div>
       </header>
@@ -60,16 +60,51 @@ const sections = [
           By creating an account you agree to these terms.
         </p>
 
-        <h2 id="beta">2. The beta</h2>
+        <h2 id="plans">2. Plans and billing</h2>
         <p>
-          The hosted service is in beta and free of charge. Features can change, and the service
-          can be unavailable while we work on it. We do not promise any uptime or response time
-          during the beta. To keep the service usable for everyone, we may limit how many sites or
-          organisations one account has.
+          Every organisation starts on the Free plan. The paid plans and their prices are on the{" "}
+          <a href="/pricing">pricing page</a>. Every plan has every feature. Plans differ only in
+          the number of events a month, sites and team members.
         </p>
+        <ul>
+          <li>
+            <strong>Payment.</strong> The owner of an organisation buys a plan with a card through
+            Stripe. Prices are in US dollars. We do not see or keep card numbers.
+          </li>
+          <li>
+            <strong>Renewal.</strong> A plan renews automatically at the end of each month or year,
+            and the card is charged then, until you cancel.
+          </li>
+          <li>
+            <strong>Changes.</strong> You can change plan, or move between monthly and yearly, at
+            any time in Billing. Stripe charges or credits the difference for the rest of the period.
+          </li>
+          <li>
+            <strong>Cancellation.</strong> You can cancel at any time in Billing. The plan stays
+            until the end of the period you paid for, then the organisation moves to Free. Your data
+            is not deleted.
+          </li>
+          <li>
+            <strong>Refunds.</strong> Payments are not refunded, except where the law requires it or
+            when we charged you by mistake. Write to us if you think a charge is wrong.
+          </li>
+          <li>
+            <strong>Past the quota.</strong> We do not stop recording or delete events when an
+            organisation goes past its monthly events. We do not charge for the extra events. We
+            email you and may ask you to move to a plan that fits.
+          </li>
+          <li>
+            <strong>Failed payments.</strong> If a renewal payment fails, Stripe tries again for a
+            few days. If it still fails, the organisation moves to Free.
+          </li>
+          <li>
+            <strong>Price changes.</strong> If we change the price of your plan, we tell you by email
+            at least 30 days before your next renewal at the new price.
+          </li>
+        </ul>
         <p>
-          If we introduce paid plans, we will tell you by email at least 30 days before any charge
-          could apply, and nothing will be charged without your agreement.
+          Features can change, and we do not promise any uptime or response time. To keep the
+          service usable for everyone, we may limit how many organisations one account has.
         </p>
 
         <h2 id="account">3. Your account</h2>
@@ -144,9 +179,9 @@ const sections = [
         <h2 id="ending">10. Ending</h2>
         <p>
           You can stop using the service at any time. We may suspend or close an account that breaks
-          these terms. If we end the beta or the hosted service, we will give you at least 30 days'
-          notice by email so you can export your data or move to a self-hosted install, which runs
-          the same software.
+          these terms. If we end the hosted service, we will give you at least 30 days' notice by
+          email so you can export your data or move to a self-hosted install, which runs the same
+          software. Paid time that is left when we end the service is refunded.
         </p>
 
         <h2 id="changes">11. Changes to these terms</h2>

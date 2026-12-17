@@ -1,0 +1,172 @@
+/* ============================================================================
+   The pricing page. Builds on home.css (sections, FAQ, closing call).
+   Surfaces separate by tone: the plans sit on the grey ground, the
+   highlighted plan on white with a shadow. No borders, no tags.
+   ========================================================================= */
+
+.pr h1 {
+  font-size: clamp(2.5rem, 5.4vw, 4.25rem);
+  font-weight: 600;
+  line-height: 1.04;
+}
+
+.pr__top { padding-block: clamp(var(--mf-10), 6vw, var(--mf-20)) clamp(var(--mf-12), 7vw, var(--mf-24)); }
+
+.pr__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* monthly | yearly */
+.pr__switch {
+  position: relative;
+  display: flex;
+  width: fit-content;
+  margin: var(--mf-10) auto 0;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--mf-r-sm);
+  background: var(--mf-ground);
+}
+.pr__switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.pr__switch label {
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-size: var(--mf-t-sm);
+  font-weight: 500;
+  color: var(--mf-ink-2);
+  cursor: pointer;
+  transition: background-color var(--mf-dur-1) ease, color var(--mf-dur-1) ease, box-shadow var(--mf-dur-1) ease;
+}
+.pr__switch input:checked + label {
+  background: var(--mf-ground-2);
+  color: var(--mf-ink-strong);
+  box-shadow: var(--mf-shadow-xs);
+}
+.pr__switch input:focus-visible + label { outline: 2px solid var(--mf-focus); outline-offset: 2px; }
+
+.pr__price--year { display: none; }
+.pr__top:has(#pr-year:checked) .pr__price--month { display: none; }
+.pr__top:has(#pr-year:checked) .pr__price--year { display: flex; }
+
+/* the four plans */
+.pr__plans {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mf-2);
+  margin: var(--mf-8) 0 0;
+  padding: var(--mf-2);
+  list-style: none;
+  background: var(--mf-ground);
+  border-radius: var(--mf-r-lg);
+}
+.pr__plan {
+  display: flex;
+  flex-direction: column;
+  padding: var(--mf-6);
+  border-radius: var(--mf-r-md);
+}
+.pr__plan--hi {
+  background: var(--mf-ground-2);
+  box-shadow: var(--mf-shadow-md);
+}
+.pr .pr__name { font-size: var(--mf-t-lg); font-weight: 600; line-height: 1.25; }
+.pr__fits {
+  min-height: 3em;
+  margin-top: var(--mf-2);
+  font-size: var(--mf-t-sm);
+  line-height: 1.5;
+  color: var(--mf-ink-2);
+}
+.pr__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-top: var(--mf-6);
+}
+.pr__price strong {
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--mf-ink-strong);
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+.pr__price span { font-size: var(--mf-t-sm); color: var(--mf-ink-3); }
+.pr__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-2);
+  margin: var(--mf-6) 0 var(--mf-8);
+  padding: 0;
+  list-style: none;
+  font-size: var(--mf-t-sm);
+  color: var(--mf-ink);
+}
+.pr__facts strong { font-weight: 600; color: var(--mf-ink-strong); }
+.pr__cta { margin-top: auto; justify-content: center; }
+
+.pr__more {
+  margin-top: var(--mf-6);
+  text-align: center;
+  font-size: var(--mf-t-md);
+  color: var(--mf-ink-2);
+}
+.pr__more strong { font-weight: 600; color: var(--mf-ink-strong); }
+.pr__more a,
+.pr__lede a {
+  color: var(--mf-ink-strong);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--mf-rule-strong);
+  text-underline-offset: 3px;
+}
+
+/* what every plan includes */
+.pr__inc {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(var(--mf-8), 6vw, var(--mf-20));
+  align-items: start;
+}
+.pr__lede {
+  max-width: 48ch;
+  margin-top: var(--mf-5);
+  font-size: var(--mf-t-md);
+  line-height: 1.6;
+  color: var(--mf-ink-2);
+}
+.pr__checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px var(--mf-6);
+  margin: 0;
+}
+.pr__checks li { font-size: var(--mf-t-base); }
+
+@media (max-width: 1080px) {
+  .pr__plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 960px) {
+  .pr__inc { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .pr__plans { grid-template-columns: minmax(0, 1fr); }
+  .pr__fits { min-height: 0; }
+  .pr__checks { grid-template-columns: minmax(0, 1fr); }
+  .pr__switch label { padding: 8px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pr__switch label { transition: none; }
+}

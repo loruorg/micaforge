@@ -1,6 +1,6 @@
 ---
 /**
- * The privacy policy for micaforge.com and the hosted beta.
+ * The privacy policy for micaforge.com and the hosted service.
  *
  * Every factual claim about what the tracker records is checked against
  * docs/CONTRACT.md section 7 and the columns listed in docs/privacy/what-we-store.
@@ -42,8 +42,8 @@ const sections = [
           whether you use Micaforge, visit a site that uses it, or visit micaforge.com.
         </p>
         <div class="mf-doc__meta">
-          <span>Last changed <strong>8 October 2026</strong></span>
-          <span>Covers micaforge.com and the hosted beta</span>
+          <span>Last changed <strong>18 December 2026</strong></span>
+          <span>Covers micaforge.com and the hosted service</span>
         </div>
       </header>
 
@@ -80,6 +80,11 @@ const sections = [
           </li>
           <li>
             <strong>Sign-in codes</strong>, stored only as a keyed digest, for ten minutes at most.
+          </li>
+          <li>
+            <strong>Billing</strong>, if you buy a plan: Stripe's customer and subscription ids, the
+            plan and its status. Stripe holds the card and the billing address; we never see the
+            card number.
           </li>
         </ul>
         <p>
@@ -184,6 +189,10 @@ const sections = [
             micaforge.com and api.micaforge.com, which means requests to them pass through
             Cloudflare's network, and delivery of the emails we send.
           </li>
+          <li>
+            <strong>Stripe, Inc.</strong>: payments for paid plans. It receives the email address
+            and payment details of the person who buys a plan, and no visitor data.
+          </li>
         </ul>
         <p>
           There is no third-party analytics service, advertising network or data broker behind
@@ -193,7 +202,7 @@ const sections = [
         <h2 id="kept">9. How long it is kept</h2>
         <p>
           Account data is kept while your account exists. Sign-in sessions expire after thirty days
-          without use. During the beta, analytics data is kept until the site owner deletes the site
+          without use. Analytics data is kept until the site owner deletes the site
           or their account; event rows of a deleted site are removed by the next cleanup run.
         </p>
         <p>
