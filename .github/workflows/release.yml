@@ -1,5 +1,9 @@
 # Micaforge release.
 #
+# To release 1.2.0: run `node scripts/version.mjs --set 1.2.0`, write
+# .github/release-notes/1.2.0.md, merge both to main, then tag that commit
+# v1.2.0 and push the tag.
+#
 # Push a tag named v<version> (v1.0.0) and this publishes:
 #
 #   ghcr.io/<owner>/micaforge:<version>       the server, with the tracker in it
