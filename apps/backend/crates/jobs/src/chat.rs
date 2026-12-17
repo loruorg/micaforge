@@ -77,6 +77,21 @@ pub fn slack_escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
+/// The body for a Slack incoming webhook: escaped text, no link previews.
+///
+/// Slack fetches a linked page to preview it, so a URL in text that someone
+/// else wrote (a feedback report, a page path) would be fetched on our behalf.
+pub fn slack_webhook_body(text: &str) -> Json {
+    json!({
+        "text": slack_escape(text),
+        "unfurl_links": false,
+        "unfurl_media": false,
+    })
+}
+
+/// Discord's message flag that turns off link previews.
+const SUPPRESS_EMBEDS: u64 = 1 << 2;
+
 /// POST JSON to a platform API and read its JSON answer.
 async fn call(
     http: &reqwest::Client,
@@ -308,16 +323,19 @@ pub fn discord_command() -> Json {
     })
 }
 
-/// Post to a Discord webhook URL an operator configured.
+/// Post to a Discord webhook URL an operator configured, with no mentions and
+/// no link previews.
 pub async fn discord_webhook(http: &reqwest::Client, url: &str, text: &str) -> Result<()> {
-    outbound::post_json(
-        http,
-        url,
-        &json!({ "content": fit(text, DISCORD_MAX), "allowed_mentions": { "parse": [] } }),
-        CALL_TIMEOUT,
-    )
-    .await?;
+    outbound::post_json(http, url, &discord_webhook_body(text), CALL_TIMEOUT).await?;
     Ok(())
+}
+
+fn discord_webhook_body(text: &str) -> Json {
+    json!({
+        "content": fit(text, DISCORD_MAX),
+        "allowed_mentions": { "parse": [] },
+        "flags": SUPPRESS_EMBEDS,
+    })
 }
 
 /// True for a Discord webhook URL, which takes `content` rather than `text`.
@@ -463,6 +481,21 @@ mod tests {
             slack_escape("<!channel> & <@U1>"),
             "&lt;!channel&gt; &amp; &lt;@U1&gt;"
         );
+    }
+
+    #[test]
+    fn webhook_posts_are_escaped_and_fetch_no_previews() {
+        let slack = slack_webhook_body("/<!channel> <https://x.example|reset>");
+        assert_eq!(
+            slack["text"],
+            "/&lt;!channel&gt; &lt;https://x.example|reset&gt;"
+        );
+        assert_eq!(slack["unfurl_links"], false);
+        assert_eq!(slack["unfurl_media"], false);
+
+        let discord = discord_webhook_body("![](https://x.example/beacon)");
+        assert_eq!(discord["flags"], SUPPRESS_EMBEDS);
+        assert_eq!(discord["allowed_mentions"]["parse"], json!([]));
     }
 
     #[test]

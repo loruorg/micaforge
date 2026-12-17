@@ -355,7 +355,7 @@ async fn announce(st: &AppState, notice: &FeedbackPayload) {
             micaforge_jobs::outbound::post_json(
                 &st.http,
                 url,
-                &json!({ "text": micaforge_jobs::chat::slack_escape(&text) }),
+                &micaforge_jobs::chat::slack_webhook_body(&text),
                 std::time::Duration::from_secs(10),
             )
             .await

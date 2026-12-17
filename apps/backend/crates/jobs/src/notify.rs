@@ -315,8 +315,11 @@ pub async fn post_json(ctx: &JobCtx, url: &str, body: &Json) -> Result<()> {
 /// language; a bold headline, a sentence and a link is what an alert is, and it
 /// renders correctly in every Slack client and in every other service that
 /// accepts a Slack-shaped webhook.
+///
+/// The text is escaped: an alert can quote a page path, which anyone can
+/// choose by requesting it, and `<!channel>` in it must not ping the channel.
 pub async fn post_slack(ctx: &JobCtx, url: &str, text: &str) -> Result<()> {
-    post_json(ctx, url, &json!({ "text": text })).await
+    post_json(ctx, url, &crate::chat::slack_webhook_body(text)).await
 }
 
 /// An absolute dashboard link, for the button in a notification.
