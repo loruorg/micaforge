@@ -3,7 +3,7 @@ title: "Billing, for operators"
 description: "Plans, quotas, usage emails and Stripe. Off by default, and meant for a hosted service."
 group: "self-hosting"
 order: 8
-updated: 2026-10-09
+updated: 2026-12-18
 ---
 
 Micaforge can meter what each organisation records, apply plan limits, email the owner as
@@ -20,9 +20,11 @@ charged, and `MICAFORGE_MAX_SITES_PER_ORG` limits sites as before.
 ```sh
 MICAFORGE_BILLING_ENABLED=true
 MICAFORGE_BILLING_PLANS='[
-  {"id":"free","name":"Free","events":10000,"sites":2,"members":3},
-  {"id":"team","name":"Team","events":1000000,"sites":20,"members":25,
-   "price_id":"price_1Q...","price_label":"$19 a month"}
+  {"id":"free","name":"Free","events":10000,"sites":2,"members":2},
+  {"id":"team","name":"Team","events":1000000,"sites":20,"members":10,
+   "currency":"usd",
+   "monthly":{"price_id":"price_1Q...","amount":1900},
+   "yearly":{"price_id":"price_1R...","amount":19000}}
 ]'
 ```
 
@@ -35,13 +37,14 @@ Each plan has:
 | `events` | Monthly event quota. Leave it out, or `null`, for no quota. |
 | `sites` | Most sites an organisation on the plan may hold. `null` for no limit. |
 | `members` | Most members, pending invitations included. `null` for no limit. |
-| `price_id` | The Stripe price that buys the plan. |
-| `price_label` | The price as the screen prints it. Stripe is not asked, so the screen works when Stripe is down. |
+| `currency` | Paid plans: the ISO 4217 code in lower case. Default `usd`. |
+| `monthly`, `yearly` | Paid plans: `price_id` (the Stripe price) and `amount` (in cents, as the screen prints it; Stripe is not asked). |
 
-Exactly one plan must have no `price_id`: it is the plan every organisation is on until it
-pays, and the plan it returns to when a subscription ends. The server refuses to start with
-a list it cannot use (bad JSON, a repeated id or price, no free plan or two of them) and says
-which.
+A plan is free (no `currency`, `monthly` or `yearly`) or paid (both prices). Exactly one
+plan is free: it is the plan every organisation is on until it pays, and the plan it
+returns to when a subscription ends. The server refuses to start with a list it cannot use
+(bad JSON, a repeated id or price, a paid plan with one price, a free plan with a price, no
+free plan or two of them) and says which.
 
 ## Limits
 
@@ -56,12 +59,17 @@ A paid plan applies while its Stripe subscription is `active`, `trialing` or `pa
 Nothing is deleted when that happens: an organisation over the free plan's limits keeps
 what it has, and only adding more is refused.
 
+Two exceptions. An organisation owned by an instance admin is never limited. An
+organisation created before 1 January 2027 keeps unlimited use until 31 January 2027 (the
+hosted beta's 30 days' notice), unless it subscribes first.
+
 ## Usage and the quota
 
-A job meters every organisation once an hour: the rows in `events` (page views, custom
-events, errors and Web Vitals) across all its sites in the calendar month, UTC. AI crawler
-visits recorded from server logs (`agent_events`) are counted and shown, and never measured
-against the quota. The Billing screen also measures on demand when the last count is older
+A job meters every organisation once an hour: page views and custom events across all its
+sites in the calendar month, UTC. What the tracker sends on its own (engagement, Web
+Vitals, errors, outbound clicks, downloads, forms) is free, so 100,000 events is about
+100,000 page views. AI crawler and agent visits recorded from server logs (`agent_events`)
+are counted and shown, and never measured against the quota; other bots are not counted. The Billing screen also measures on demand when the last count is older
 than 15 minutes.
 
 The owner and admins get one email at **80%** of the quota and one at **100%**, once each a
@@ -95,10 +103,10 @@ INSERT INTO org_billing (org_id, plan_id, status) VALUES ('<org id>', 'team', 'a
 ON CONFLICT (org_id) DO UPDATE SET plan_id = excluded.plan_id, status = excluded.status;
 ```
 
-1. Create a product and a recurring price in Stripe for each paid plan, and put each price
-   id in `price_id`.
-2. Turn on the **Customer portal** in Stripe's settings, so customers can change their card,
-   switch plans and cancel.
+1. Create a product in Stripe for each paid plan, with a monthly and a yearly recurring
+   price, and put the price ids in `monthly.price_id` and `yearly.price_id`.
+2. Turn on the **Customer portal** in Stripe's settings (the default configuration), so
+   customers can change their card, switch between the prices and cancel.
 3. Add a webhook endpoint at `MICAFORGE_PUBLIC_URL` + `/api/billing/webhook`, for example
    `https://analytics.example.com/api/billing/webhook`, sending these events:
 
@@ -107,13 +115,14 @@ ON CONFLICT (org_id) DO UPDATE SET plan_id = excluded.plan_id, status = excluded
    customer.subscription.created
    customer.subscription.updated
    customer.subscription.deleted
+   invoice.paid
    invoice.payment_failed
    ```
 
 4. Put the endpoint's signing secret in `MICAFORGE_STRIPE_WEBHOOK_SECRET`.
 
-Only the **owner** of an organisation can buy a plan or open the portal. **Choose this plan**
-opens Stripe Checkout and comes back to `/app/settings/billing`, which says whether the
+Only the **owner** of an organisation can buy a plan or open the portal. The Billing screen
+has a monthly and yearly switch; **Choose this plan** opens Stripe Checkout for that price and comes back to `/app/settings/billing`, which says whether the
 payment went through. The plan changes when Stripe's webhook arrives, usually within
 seconds.
 

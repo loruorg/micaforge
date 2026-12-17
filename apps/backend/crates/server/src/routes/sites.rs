@@ -409,7 +409,7 @@ async fn create_site(
     let cap = crate::routes::billing::site_cap(&st, org.id).await?;
     if cap > 0
         && sites::list_for_org(&st.pg, org.id).await?.len() >= cap as usize
-        && !crate::routes::admin::is_instance_admin(&st, &auth.user).await?
+        && !micaforge_store::models::users::is_instance_admin(&st.pg, &auth.user).await?
     {
         let whose = if st.cfg.billing_enabled {
             "its plan allows"

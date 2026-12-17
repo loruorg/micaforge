@@ -348,33 +348,172 @@ impl std::fmt::Debug for GitHubApp {
 
 /// A plan, as `MICAFORGE_BILLING_PLANS` declares it.
 ///
-/// `[{"id":"free","name":"Free","events":10000,"sites":2,"members":3},
-///   {"id":"team","name":"Team","events":1000000,"sites":20,"members":25,
-///    "price_id":"price_123","price_label":"$19 a month"}]`
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(deny_unknown_fields)]
+/// `[{"id":"free","name":"Free","events":10000,"sites":2,"members":2},
+///   {"id":"starter","name":"Starter","events":100000,"sites":10,"members":3,
+///    "currency":"usd",
+///    "monthly":{"price_id":"price_1","amount":1900},
+///    "yearly":{"price_id":"price_2","amount":19000}}]`
+///
+/// A plan is free or paid, and a paid plan has both a monthly and a yearly
+/// price. A free plan with a price, or a paid plan with one of the two
+/// missing, does not parse.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(try_from = "RawPlan")]
 pub struct BillingPlan {
     /// Stable id, stored on the organisation: 1 to 32 of `[a-z0-9_-]`.
     pub id: String,
     /// What the Billing screen calls it.
     pub name: String,
-    /// Monthly event quota. `null` means no quota.
-    #[serde(default)]
+    /// Monthly quota of metered events (see [`crate::EventKind::is_metered`]).
+    /// `None` means no quota.
     pub events: Option<u64>,
-    /// Most sites an organisation on this plan may hold. `null` means no limit.
-    #[serde(default)]
+    /// Most sites an organisation on this plan may hold. `None` means no limit.
     pub sites: Option<u32>,
-    /// Most members (invitations included). `null` means no limit.
-    #[serde(default)]
+    /// Most members (invitations included). `None` means no limit.
     pub members: Option<u32>,
-    /// The Stripe price that buys it. A plan with none is the free plan an
-    /// organisation is on before it pays; exactly one plan must have none.
+    /// What it costs.
+    pub pricing: Pricing,
+}
+
+/// Free, or a monthly and a yearly Stripe price.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pricing {
+    /// The plan an organisation is on before it pays.
+    Free,
+    /// Bought through Stripe, by the month or by the year.
+    Paid {
+        /// ISO 4217 code, lower case, as Stripe writes it (`usd`).
+        currency: String,
+        /// The monthly price.
+        monthly: Price,
+        /// The yearly price.
+        yearly: Price,
+    },
+}
+
+/// One Stripe price.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Price {
+    /// Stripe's price id (`price_...`).
+    pub price_id: String,
+    /// The amount in the currency's minor unit (cents), as the screens print
+    /// it. Stripe is not asked: the screen must work with Stripe unreachable.
+    pub amount: u64,
+}
+
+/// How often a paid plan is billed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Interval {
+    /// Every month.
+    Month,
+    /// Every year.
+    Year,
+}
+
+impl Interval {
+    /// The value as it is stored and sent.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Interval::Month => "month",
+            Interval::Year => "year",
+        }
+    }
+
+    /// The inverse of [`Interval::as_str`].
+    pub fn parse(s: &str) -> Option<Interval> {
+        match s {
+            "month" => Some(Interval::Month),
+            "year" => Some(Interval::Year),
+            _ => None,
+        }
+    }
+}
+
+impl BillingPlan {
+    /// The price that buys this plan at an interval. `None` for the free plan.
+    pub fn price(&self, interval: Interval) -> Option<&Price> {
+        match &self.pricing {
+            Pricing::Free => None,
+            Pricing::Paid {
+                monthly, yearly, ..
+            } => Some(match interval {
+                Interval::Month => monthly,
+                Interval::Year => yearly,
+            }),
+        }
+    }
+
+    /// True for the free plan.
+    pub fn is_free(&self) -> bool {
+        self.pricing == Pricing::Free
+    }
+
+    /// The interval a Stripe price buys this plan at, if it is one of its own.
+    pub fn interval_of(&self, price_id: &str) -> Option<Interval> {
+        [Interval::Month, Interval::Year]
+            .into_iter()
+            .find(|i| self.price(*i).is_some_and(|p| p.price_id == price_id))
+    }
+}
+
+/// A plan as written, before it is known to be free or paid.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawPlan {
+    id: String,
+    name: String,
     #[serde(default)]
-    pub price_id: Option<String>,
-    /// The price as the Billing screen prints it ("$19 a month"). Stripe is
-    /// not asked: the screen must work with Stripe unreachable.
+    events: Option<u64>,
     #[serde(default)]
-    pub price_label: Option<String>,
+    sites: Option<u32>,
+    #[serde(default)]
+    members: Option<u32>,
+    #[serde(default)]
+    currency: Option<String>,
+    #[serde(default)]
+    monthly: Option<Price>,
+    #[serde(default)]
+    yearly: Option<Price>,
+}
+
+impl TryFrom<RawPlan> for BillingPlan {
+    type Error = String;
+
+    fn try_from(raw: RawPlan) -> std::result::Result<Self, String> {
+        let pricing = match (raw.currency, raw.monthly, raw.yearly) {
+            (None, None, None) => Pricing::Free,
+            (currency, Some(monthly), Some(yearly)) => {
+                let currency = currency.unwrap_or_else(|| "usd".to_string());
+                if currency.len() != 3 || !currency.chars().all(|c| c.is_ascii_lowercase()) {
+                    return Err(format!(
+                        "plan `{}`: currency must be a lower-case ISO 4217 code such as usd",
+                        raw.id
+                    ));
+                }
+                Pricing::Paid {
+                    currency,
+                    monthly,
+                    yearly,
+                }
+            }
+            _ => {
+                return Err(format!(
+                "plan `{}` must have both a monthly and a yearly price, or neither (the free plan)",
+                raw.id
+            ))
+            }
+        };
+        Ok(BillingPlan {
+            id: raw.id,
+            name: raw.name,
+            events: raw.events,
+            sites: raw.sites,
+            members: raw.members,
+            pricing,
+        })
+    }
 }
 
 impl Config {
@@ -518,7 +657,7 @@ impl Config {
         if !self.billing_enabled {
             return None;
         }
-        self.billing_plans.iter().find(|p| p.price_id.is_none())
+        self.billing_plans.iter().find(|p| p.is_free())
     }
 
     /// A configured plan by id. `None` when billing is off.
@@ -529,11 +668,11 @@ impl Config {
         self.billing_plans.iter().find(|p| p.id == id)
     }
 
-    /// The plan a Stripe price buys.
-    pub fn plan_for_price(&self, price_id: &str) -> Option<&BillingPlan> {
+    /// The plan a Stripe price buys, and at which interval.
+    pub fn plan_for_price(&self, price_id: &str) -> Option<(&BillingPlan, Interval)> {
         self.billing_plans
             .iter()
-            .find(|p| p.price_id.as_deref() == Some(price_id))
+            .find_map(|p| p.interval_of(price_id).map(|i| (p, i)))
     }
 
     /// True when the session cookie carries `Secure`: either public origin is
@@ -1109,9 +1248,10 @@ fn billing_plans(enabled: bool) -> Result<Vec<BillingPlan>> {
 /// Parse and check a plan list.
 ///
 /// Refused: anything that is not a JSON array of plans, a plan id outside
-/// `[a-z0-9_-]{1,32}`, two plans with one id or one price, an empty name, and
-/// a list that does not have exactly one plan without a price (the free plan
-/// every organisation starts on).
+/// `[a-z0-9_-]{1,32}`, two plans with one id or one price id, an empty name,
+/// a plan with only one of its two prices, a free plan with a currency, and a
+/// list that does not have exactly one free plan (the plan every organisation
+/// starts on).
 pub fn parse_billing_plans(raw: &str) -> Result<Vec<BillingPlan>> {
     let field = "MICAFORGE_BILLING_PLANS";
     let plans: Vec<BillingPlan> = serde_json::from_str(raw)
@@ -1146,21 +1286,23 @@ pub fn parse_billing_plans(raw: &str) -> Result<Vec<BillingPlan>> {
                 format!("plan id `{}` appears twice", plan.id),
             ));
         }
-        if let Some(price) = &plan.price_id {
-            if price.trim().is_empty() || !prices.insert(price.clone()) {
-                return Err(Error::validation(
-                    field,
-                    format!("plan `{}` has an empty or repeated price_id", plan.id),
-                ));
+        for interval in [Interval::Month, Interval::Year] {
+            if let Some(price) = plan.price(interval) {
+                if price.price_id.trim().is_empty() || !prices.insert(price.price_id.clone()) {
+                    return Err(Error::validation(
+                        field,
+                        format!("plan `{}` has an empty or repeated price_id", plan.id),
+                    ));
+                }
             }
         }
     }
 
-    let free = plans.iter().filter(|p| p.price_id.is_none()).count();
+    let free = plans.iter().filter(|p| p.is_free()).count();
     if free != 1 {
         return Err(Error::validation(
             field,
-            "exactly one plan must have no price_id: the free plan every organisation starts on",
+            "exactly one plan must have no price: the free plan every organisation starts on",
         ));
     }
     Ok(plans)
@@ -1489,29 +1631,59 @@ mod tests {
     #[test]
     fn billing_plans_need_exactly_one_free_plan_and_unique_ids() {
         let plans = parse_billing_plans(
-            r#"[{"id":"free","name":"Free","events":10000,"sites":2,"members":3},
-                {"id":"team","name":"Team","events":1000000,"sites":null,"members":25,
-                 "price_id":"price_1","price_label":"$19 a month"}]"#,
+            r#"[{"id":"free","name":"Free","events":10000,"sites":2,"members":2},
+                {"id":"growth","name":"Growth","events":1000000,"sites":null,"members":10,
+                 "currency":"usd",
+                 "monthly":{"price_id":"price_m","amount":4900},
+                 "yearly":{"price_id":"price_y","amount":49000}}]"#,
         )
         .unwrap();
         assert_eq!(plans.len(), 2);
+        assert!(plans[0].is_free());
         assert_eq!(plans[0].events, Some(10_000));
         assert_eq!(plans[1].sites, None, "null is no limit");
+        assert_eq!(plans[1].price(Interval::Year).unwrap().amount, 49_000);
+        assert_eq!(plans[1].interval_of("price_m"), Some(Interval::Month));
+        assert_eq!(plans[1].interval_of("price_y"), Some(Interval::Year));
+        assert_eq!(plans[1].interval_of("price_x"), None);
 
+        let m = r#""monthly":{"price_id":"m","amount":1}"#;
+        let y = r#""yearly":{"price_id":"y","amount":10}"#;
         let refused = [
-            "{}",
-            "[]",
-            r#"[{"id":"Free","name":"Free"}]"#,
-            r#"[{"id":"free","name":" "}]"#,
-            r#"[{"id":"a","name":"A"},{"id":"a","name":"B","price_id":"p"}]"#,
-            r#"[{"id":"a","name":"A","price_id":"p"},{"id":"b","name":"B","price_id":"p"}]"#,
-            r#"[{"id":"a","name":"A"},{"id":"b","name":"B"}]"#,
-            r#"[{"id":"a","name":"A","price_id":"p"}]"#,
-            r#"[{"id":"a","name":"A","seats":3}]"#,
+            "{}".to_string(),
+            "[]".to_string(),
+            r#"[{"id":"Free","name":"Free"}]"#.to_string(),
+            r#"[{"id":"free","name":" "}]"#.to_string(),
+            format!(r#"[{{"id":"a","name":"A"}},{{"id":"a","name":"B",{m},{y}}}]"#),
+            // One price id on two plans, or twice on one plan.
+            format!(
+                r#"[{{"id":"f","name":"F"}},{{"id":"a","name":"A",{m},{y}}},{{"id":"b","name":"B",{m},"yearly":{{"price_id":"z","amount":1}}}}]"#
+            ),
+            format!(
+                r#"[{{"id":"f","name":"F"}},{{"id":"a","name":"A",{m},"yearly":{{"price_id":"m","amount":1}}}}]"#
+            ),
+            // No free plan, or two.
+            r#"[{"id":"a","name":"A"},{"id":"b","name":"B"}]"#.to_string(),
+            format!(r#"[{{"id":"a","name":"A",{m},{y}}}]"#),
+            // A paid plan with one interval missing.
+            format!(r#"[{{"id":"f","name":"F"}},{{"id":"a","name":"A",{m}}}]"#),
+            format!(r#"[{{"id":"f","name":"F"}},{{"id":"a","name":"A",{y}}}]"#),
+            // A free plan with a price or a currency.
+            format!(r#"[{{"id":"f","name":"F",{m}}}]"#),
+            r#"[{"id":"f","name":"F","currency":"usd"}]"#.to_string(),
+            // An odd currency, an empty price id, an unknown field, the old shape.
+            format!(
+                r#"[{{"id":"f","name":"F"}},{{"id":"a","name":"A","currency":"USD",{m},{y}}}]"#
+            ),
+            format!(
+                r#"[{{"id":"f","name":"F"}},{{"id":"a","name":"A","monthly":{{"price_id":" ","amount":1}},{y}}}]"#
+            ),
+            r#"[{"id":"a","name":"A","seats":3}]"#.to_string(),
+            r#"[{"id":"f","name":"F"},{"id":"a","name":"A","price_id":"p"}]"#.to_string(),
         ];
         for raw in refused {
             assert_eq!(
-                parse_billing_plans(raw).unwrap_err().field(),
+                parse_billing_plans(&raw).unwrap_err().field(),
                 Some("MICAFORGE_BILLING_PLANS"),
                 "{raw}"
             );

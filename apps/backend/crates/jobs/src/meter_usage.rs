@@ -8,12 +8,18 @@
 //!
 //! # What is metered
 //!
-//! Rows in `events` (pageviews, custom events, errors, web vitals) in the
+//! Page views and custom events ([`EventKind::METERED`]) in `events`, in the
 //! calendar month, UTC, across every site the organisation holds when the
-//! meter runs. `agent_events` (AI crawler visits recorded from a server) are
-//! counted and shown but never measured against the quota: they are what this
-//! product exists to make visible, and a quota on them would be a reason to
-//! stop looking.
+//! meter runs. What the tracker sends on its own (engagement pings, Web
+//! Vitals, errors, outbound clicks, downloads, forms) is free, so a quota of
+//! 100,000 events is about 100,000 page views. `agent_events` (AI crawler and
+//! agent visits recorded from a server) are counted and shown but never
+//! measured against the quota, and `bot_events` are not counted at all: AI
+//! and bot traffic is what this product exists to make visible, and a quota
+//! on it would be a reason to stop looking.
+//!
+//! Instance admins' organisations and beta organisations in their grace
+//! period have no quota ([`billing::Standing`]).
 //!
 //! # Past the quota
 //!
@@ -26,7 +32,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
-use micaforge_core::{Config, Error, Result};
+use micaforge_core::{Config, Error, EventKind, Result};
 use micaforge_mail::templates::UsageNotice;
 use micaforge_store::models::billing::{self, Threshold, Usage};
 use micaforge_store::models::{orgs, sites, users};
@@ -121,29 +127,35 @@ async fn count(
         });
     }
     Ok(Counts {
-        events: count_table(ch, "events", site_ids, start, end).await?,
-        agent_events: count_table(ch, "agent_events", site_ids, start, end).await?,
+        events: count_table(ch, "events", true, site_ids, start, end).await?,
+        agent_events: count_table(ch, "agent_events", false, site_ids, start, end).await?,
     })
 }
 
-/// Rows of one table for some sites in a window. The table name is one of the
-/// two literals [`count`] passes, never caller text.
+/// Rows of one table for some sites in a window, only the metered kinds when
+/// `metered`. The table name is one of the two literals [`count`] passes,
+/// never caller text.
 async fn count_table(
     ch: &Ch,
     table: &'static str,
+    metered: bool,
     site_ids: &[u16],
     start: DateTime<Utc>,
     end: DateTime<Utc>,
 ) -> Result<u64> {
+    let kinds = if metered { "AND has(?, kind)" } else { "" };
     let sql = format!(
         "SELECT count() FROM {table}
-         WHERE has(?, site_id)
+         WHERE has(?, site_id) {kinds}
            AND timestamp >= fromUnixTimestamp64Milli(?)
            AND timestamp < fromUnixTimestamp64Milli(?)"
     );
-    ch.client()
-        .query(&sql)
-        .bind(site_ids)
+    let mut query = ch.client().query(&sql).bind(site_ids);
+    if metered {
+        let metered: Vec<&str> = EventKind::METERED.iter().map(EventKind::as_str).collect();
+        query = query.bind(metered);
+    }
+    query
         .bind(crate::metrics::ms(start))
         .bind(crate::metrics::ms(end))
         .fetch_one::<u64>()
@@ -169,8 +181,8 @@ pub async fn measure(
         .collect();
     let (month, start, end) = month_bounds(now);
     let counts = count(ch, &site_ids, start, end).await?;
-    let row = billing::get(pg, org_id).await?;
-    let quota = billing::effective_plan(cfg, row.as_ref()).and_then(|p| p.events);
+    let (standing, _) = billing::standing(pg, cfg, org_id, now).await?;
+    let quota = standing.quota();
     billing::upsert_usage(
         pg,
         org_id,
@@ -241,11 +253,8 @@ async fn notify(ctx: &JobCtx, org_id: Uuid, usage: &Usage) -> Result<usize> {
     }
 
     let org = orgs::get(&ctx.pg, org_id).await?;
-    let plan = billing::get(&ctx.pg, org_id)
-        .await?
-        .and_then(|b| billing::effective_plan(&ctx.cfg, Some(&b)).map(|p| p.name.clone()))
-        .or_else(|| ctx.cfg.default_plan().map(|p| p.name.clone()))
-        .unwrap_or_default();
+    let (standing, _) = billing::standing(&ctx.pg, &ctx.cfg, org_id, Utc::now()).await?;
+    let plan = standing.plan().map(|p| p.name.clone()).unwrap_or_default();
     let notice = UsageNotice {
         org: org.name.clone(),
         plan,
@@ -324,6 +333,24 @@ mod tests {
     }
 
     #[test]
+    fn only_page_views_and_custom_events_are_metered() {
+        assert!(EventKind::Pageview.is_metered());
+        assert!(EventKind::Custom.is_metered());
+        for free in [
+            EventKind::Engagement,
+            EventKind::WebVitals,
+            EventKind::Error,
+            EventKind::Outbound,
+            EventKind::FileDownload,
+            EventKind::Form,
+            EventKind::Identify,
+            EventKind::Frustration,
+        ] {
+            assert!(!free.is_metered(), "{free:?}");
+        }
+    }
+
+    #[test]
     fn the_policy_says_nothing_is_dropped() {
         assert!(OVERAGE_POLICY.contains("nothing is dropped"));
     }
@@ -356,11 +383,20 @@ mod tests {
         let last_month = start - chrono::Duration::days(2);
 
         let mut events = ch.client().insert::<EventRow>("events").await.unwrap();
-        for (site_id, timestamp) in [(3u16, now), (3, now), (4, now), (3, last_month), (9, now)] {
+        for (site_id, timestamp, kind) in [
+            (3u16, now, "pageview"),
+            (3, now, "custom"),
+            (4, now, "pageview"),
+            (4, now, "engagement"),
+            (4, now, "web_vitals"),
+            (3, last_month, "pageview"),
+            (9, now, "pageview"),
+        ] {
             events
                 .write(&EventRow {
                     site_id,
                     timestamp,
+                    kind: kind.to_string(),
                     ..EventRow::default()
                 })
                 .await

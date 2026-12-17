@@ -52,11 +52,11 @@ use uuid::Uuid;
 use super::client::GitHub;
 use crate::audit::{self, Entry};
 use crate::extract::{AuthMethod, AuthUser};
-use crate::routes::admin::is_instance_admin;
 use crate::routes::feedback::{may_read, viewer_of};
 use crate::routes::orgs::{require_at_least, ADMIN, MEMBER};
 use crate::routes::sites::{effective_site_role, resolve_site_ref};
 use crate::state::AppState;
+use micaforge_store::models::users::is_instance_admin;
 
 /// How long one request holds a report while it opens its issue.
 const LOCK_SECS: u32 = 60;
@@ -207,8 +207,8 @@ async fn open_locked(
 /// The report, when the caller may read it; otherwise "not found".
 async fn readable_report(st: &AppState, auth: &AuthUser, id: Uuid) -> Result<Feedback> {
     let report = feedback_store::get(&st.pg, id).await?;
-    let admin =
-        matches!(auth.method, AuthMethod::Session(_)) && is_instance_admin(st, &auth.user).await?;
+    let admin = matches!(auth.method, AuthMethod::Session(_))
+        && is_instance_admin(&st.pg, &auth.user).await?;
     if may_read(&viewer_of(auth, admin), &report) {
         Ok(report)
     } else {

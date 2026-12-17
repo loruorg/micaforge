@@ -725,6 +725,7 @@ Pure Astro (static, marketing + docs):
 /why-agent-analytics     the wedge explained
 /vs/plausible  /vs/google-analytics
 /self-host               the one-command install
+/pricing                 hosted plans, monthly and yearly
 /docs/*                  content collection
 /blog/*                  content collection
 /changelog
@@ -1070,3 +1071,54 @@ POST   /api/github/webhook                   GitHub only; X-Hub-Signature-256 (H
 MCP tools `list_deploys` (site-scoped read: `site`, a window, `kinds`, `limit`) and
 `create_github_issue_from_feedback` (`feedback`, optional `site`; the rule above). The AI
 analyst's tool `list_deploys` reads the same rows for the conversation's site and window.
+
+---
+
+## 11. Billing (the hosted service)
+
+Off unless `MICAFORGE_BILLING_ENABLED=true`; a self-hosted install never meters or charges,
+and makes no Stripe call. Plans are configuration, `MICAFORGE_BILLING_PLANS`, a JSON list:
+
+```json
+[{"id":"free","name":"Free","events":10000,"sites":2,"members":2},
+ {"id":"growth","name":"Growth","events":1000000,"sites":50,"members":10,"currency":"usd",
+  "monthly":{"price_id":"price_…","amount":4900},"yearly":{"price_id":"price_…","amount":49000}}]
+```
+
+A plan is free (no `currency`, `monthly` or `yearly`) or paid (both prices; `currency`
+defaults to `usd`). Exactly one free plan. Refused at boot: one price without the other, a
+price on the free plan, a repeated id or price id, an unknown field. `null` limits mean none.
+Amounts are minor units. Every plan has every feature; plans differ only by `events`,
+`sites` and `members`.
+
+**Metered events.** `events` rows of kind `pageview` and `custom` in the calendar month (UTC).
+Engagement, Web Vitals, errors, outbound clicks, downloads, forms, identify and frustration
+rows are free. `agent_events` are counted and shown, never metered; `bot_events` are not
+counted. Past the quota nothing is dropped and nothing is charged.
+
+**Standing**, in order: billing off → `unbilled` (instance limits); the owner is an instance
+admin → `exempt` (no limits); a paid plan with status `active`, `trialing` or `past_due` →
+`plan`; an organisation created before the launch (2027-01-01 00:00 UTC) and now before
+2027-01-31 00:00 UTC → `grace` (no quota, no member limit, `MICAFORGE_MAX_SITES_PER_ORG`);
+otherwise the free plan → `plan`.
+
+| table | key columns |
+|---|---|
+| `org_billing` | `org_id` pk, `plan_id`, `stripe_customer_id` unique, `stripe_subscription_id`, `status`, `billing_interval` (`month`\|`year`, 0058), `current_period_end`, `cancel_at_period_end`, `payment_failed_at`, `updated_at` |
+| `billing_usage` | `org_id`, `month`, `events` (metered), `agent_events`, `quota`, `overage_events`, `warned_80_at`, `warned_100_at`, `measured_at` |
+| `stripe_events` | `id` pk, `type`, `received_at` |
+
+```
+GET  /api/billing?org=        org admin: { enabled, stripe, standing, grace_until, plan, subscription,
+                              payment_failed_at, plans, usage, limits, overage_policy }
+POST /api/billing/checkout    owner: { org_id, plan, interval: "month"|"year" } → { url }
+POST /api/billing/portal      owner: { org_id } → { url }
+POST /api/billing/webhook     signed by Stripe (as §3.3)
+```
+
+A plan on the wire: `{ id, name, events, sites, members, prices: null | { currency, month,
+year }, purchasable, current }`. A subscription: `{ status, plan_id, interval,
+current_period_end, cancel_at_period_end }`. The webhook handles
+`checkout.session.completed`, `customer.subscription.created|updated|deleted` (either price
+maps to its plan and interval), `invoice.paid` (clears `payment_failed_at`) and
+`invoice.payment_failed`.

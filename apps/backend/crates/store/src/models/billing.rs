@@ -4,8 +4,9 @@
 //! Plans are configuration, so nothing here names a quota except the snapshot
 //! the meter writes beside what it measured. See `migrations/0044_billing.sql`.
 
-use chrono::{DateTime, NaiveDate, Utc};
-use micaforge_core::Result;
+use chrono::{DateTime, NaiveDate, TimeZone, Utc};
+use micaforge_core::config::{BillingPlan, Interval};
+use micaforge_core::{Config, Result};
 use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
@@ -24,6 +25,8 @@ pub struct OrgBilling {
     pub stripe_subscription_id: Option<String>,
     /// Stripe's subscription status, or `none`.
     pub status: String,
+    /// `month` or `year`: which of the plan's prices the subscription is on.
+    pub billing_interval: Option<String>,
     /// When the paid period ends.
     pub current_period_end: Option<DateTime<Utc>>,
     /// Whether the subscription ends at that point rather than renewing.
@@ -41,7 +44,7 @@ pub struct Usage {
     pub org_id: Uuid,
     /// The first day of the calendar month (UTC).
     pub month: NaiveDate,
-    /// `events` rows: the metered unit.
+    /// Metered `events` rows (page views and custom events).
     pub events: i64,
     /// `agent_events` rows: shown, never counted.
     pub agent_events: i64,
@@ -62,6 +65,8 @@ pub struct Usage {
 pub struct SubscriptionState {
     /// The configured plan the subscription's price maps to, when one does.
     pub plan_id: Option<String>,
+    /// Which of that plan's prices.
+    pub interval: Option<Interval>,
     /// Stripe's customer.
     pub customer_id: Option<String>,
     /// Stripe's subscription.
@@ -79,22 +84,144 @@ pub struct SubscriptionState {
 /// grace period; anything else falls back to the free plan.
 pub const PAID_STATUSES: &[&str] = &["active", "trialing", "past_due"];
 
-/// The plan an organisation is on: its subscription's plan while the
-/// subscription is in good standing, otherwise the configured free plan.
-/// `None` when billing is off.
-pub fn effective_plan<'a>(
-    cfg: &'a micaforge_core::Config,
-    billing: Option<&OrgBilling>,
-) -> Option<&'a micaforge_core::config::BillingPlan> {
-    let paid = billing
+/// When the hosted service's paid plans start: 1 January 2027, 00:00 UTC.
+///
+/// The hosted service was a free beta, and its terms promise 30 days' notice
+/// before the beta ends. An organisation created before this moment keeps
+/// unlimited use, at no charge, until [`grace_ends`], unless it subscribes
+/// first. On an install that never ran the beta it only matters to an
+/// organisation older than this date, and only until the grace ends.
+pub fn launch() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2027, 1, 1, 0, 0, 0).unwrap()
+}
+
+/// The end of the beta organisations' grace: 30 days after [`launch`],
+/// 31 January 2027, 00:00 UTC.
+pub fn grace_ends() -> DateTime<Utc> {
+    launch() + chrono::Duration::days(30)
+}
+
+/// What limits an organisation, and why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing<'a> {
+    /// Billing is off: the instance-wide limits, no quota.
+    Unbilled,
+    /// Owned by an instance admin: no limits at all.
+    Exempt,
+    /// A beta organisation before [`grace_ends`], not subscribed: no quota and
+    /// no plan limits, as during the beta.
+    Grace {
+        /// When it ends.
+        until: DateTime<Utc>,
+    },
+    /// On a configured plan: a paid plan in good standing, or the free plan.
+    Plan(&'a BillingPlan),
+}
+
+impl<'a> Standing<'a> {
+    /// The plan in force, if the organisation is on one.
+    pub fn plan(&self) -> Option<&'a BillingPlan> {
+        match self {
+            Standing::Plan(plan) => Some(plan),
+            _ => None,
+        }
+    }
+
+    /// The monthly event quota. `None` means none.
+    pub fn quota(&self) -> Option<u64> {
+        self.plan().and_then(|p| p.events)
+    }
+
+    /// The most sites, `0` for no limit.
+    pub fn site_cap(&self, cfg: &Config) -> u32 {
+        match self {
+            Standing::Unbilled | Standing::Grace { .. } => cfg.max_sites_per_org,
+            Standing::Exempt => 0,
+            Standing::Plan(plan) => plan.sites.unwrap_or(0),
+        }
+    }
+
+    /// The most members (invitations included), `0` for no limit.
+    pub fn member_cap(&self) -> u32 {
+        self.plan().and_then(|p| p.members).unwrap_or(0)
+    }
+
+    /// The name the screens and emails use.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Standing::Unbilled => "unbilled",
+            Standing::Exempt => "exempt",
+            Standing::Grace { .. } => "grace",
+            Standing::Plan(_) => "plan",
+        }
+    }
+}
+
+/// The plan an organisation's subscription pays for, while the subscription
+/// is in good standing.
+pub fn paid_plan<'a>(cfg: &'a Config, billing: Option<&OrgBilling>) -> Option<&'a BillingPlan> {
+    billing
         .filter(|b| PAID_STATUSES.contains(&b.status.as_str()))
         .and_then(|b| b.plan_id.as_deref())
-        .and_then(|id| cfg.plan(id));
-    paid.or_else(|| cfg.default_plan())
+        .and_then(|id| cfg.plan(id))
+}
+
+/// Decide an organisation's standing from what is known about it.
+///
+/// In order: billing off; owned by an instance admin; a paid plan in good
+/// standing; a beta organisation (created before [`launch`]) before
+/// [`grace_ends`]; otherwise the free plan.
+pub fn standing_of<'a>(
+    cfg: &'a Config,
+    billing: Option<&OrgBilling>,
+    org_created_at: DateTime<Utc>,
+    owner_is_admin: bool,
+    now: DateTime<Utc>,
+) -> Standing<'a> {
+    if !cfg.billing_enabled {
+        return Standing::Unbilled;
+    }
+    if owner_is_admin {
+        return Standing::Exempt;
+    }
+    if let Some(plan) = paid_plan(cfg, billing) {
+        return Standing::Plan(plan);
+    }
+    if org_created_at < launch() && now < grace_ends() {
+        return Standing::Grace {
+            until: grace_ends(),
+        };
+    }
+    match cfg.default_plan() {
+        Some(plan) => Standing::Plan(plan),
+        // A parsed plan list always has a free plan; this is unreachable with
+        // billing on, and no limits is the safe answer if it ever is not.
+        None => Standing::Unbilled,
+    }
+}
+
+/// An organisation's standing now, and its billing row.
+pub async fn standing<'a>(
+    pool: &PgPool,
+    cfg: &'a Config,
+    org_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<(Standing<'a>, Option<OrgBilling>)> {
+    let row = get(pool, org_id).await?;
+    if !cfg.billing_enabled {
+        return Ok((Standing::Unbilled, row));
+    }
+    let org = crate::models::orgs::get(pool, org_id).await?;
+    let owner_is_admin = match crate::models::users::get(pool, org.owner_id).await {
+        Ok(owner) => crate::models::users::is_instance_admin(pool, &owner).await?,
+        Err(_) => false,
+    };
+    let standing = standing_of(cfg, row.as_ref(), org.created_at, owner_is_admin, now);
+    Ok((standing, row))
 }
 
 const BILLING_COLS: &str = "org_id, plan_id, stripe_customer_id, stripe_subscription_id, status, \
-     current_period_end, cancel_at_period_end, payment_failed_at, updated_at";
+     billing_interval, current_period_end, cancel_at_period_end, payment_failed_at, updated_at";
 const USAGE_COLS: &str = "org_id, month, events, agent_events, quota, overage_events, \
      warned_80_at, warned_100_at, measured_at";
 
@@ -146,8 +273,8 @@ pub async fn apply_subscription(
     let row = sqlx::query_as::<_, OrgBilling>(AssertSqlSafe(format!(
         "INSERT INTO org_billing
              (org_id, plan_id, stripe_customer_id, stripe_subscription_id, status,
-              current_period_end, cancel_at_period_end, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+              current_period_end, cancel_at_period_end, billing_interval, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
          ON CONFLICT (org_id) DO UPDATE SET
              plan_id = EXCLUDED.plan_id,
              stripe_customer_id = COALESCE(EXCLUDED.stripe_customer_id, org_billing.stripe_customer_id),
@@ -155,6 +282,7 @@ pub async fn apply_subscription(
              status = EXCLUDED.status,
              current_period_end = EXCLUDED.current_period_end,
              cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+             billing_interval = EXCLUDED.billing_interval,
              payment_failed_at = CASE WHEN EXCLUDED.status IN ('active', 'trialing')
                                       THEN NULL ELSE org_billing.payment_failed_at END,
              updated_at = now()
@@ -167,9 +295,22 @@ pub async fn apply_subscription(
     .bind(&state.status)
     .bind(state.current_period_end)
     .bind(state.cancel_at_period_end)
+    .bind(state.interval.map(Interval::as_str))
     .fetch_one(pool)
     .await?;
     Ok(row)
+}
+
+/// Forget a recorded payment failure: an invoice was paid.
+pub async fn clear_payment_failed(pool: &PgPool, org_id: Uuid) -> Result<()> {
+    sqlx::query(
+        "UPDATE org_billing SET payment_failed_at = NULL, updated_at = now()
+         WHERE org_id = $1 AND payment_failed_at IS NOT NULL",
+    )
+    .bind(org_id)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// Record a failed invoice payment.

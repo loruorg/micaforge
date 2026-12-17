@@ -347,6 +347,7 @@ async fn billing_state_usage_claims_and_stripe_events() {
         .is_some());
     let state = SubscriptionState {
         plan_id: Some("team".into()),
+        interval: Some(micaforge_core::config::Interval::Year),
         customer_id: None,
         subscription_id: Some("sub_1".into()),
         status: "active".into(),
@@ -357,6 +358,7 @@ async fn billing_state_usage_claims_and_stripe_events() {
         .await
         .unwrap();
     assert_eq!(row.plan_id.as_deref(), Some("team"));
+    assert_eq!(row.billing_interval.as_deref(), Some("year"));
     assert_eq!(
         row.stripe_customer_id.as_deref(),
         Some("cus_1"),
@@ -365,6 +367,21 @@ async fn billing_state_usage_claims_and_stripe_events() {
     assert!(
         row.payment_failed_at.is_none(),
         "a good status clears a failed payment"
+    );
+    billing::mark_payment_failed(&db.pool, org.id)
+        .await
+        .unwrap();
+    billing::clear_payment_failed(&db.pool, org.id)
+        .await
+        .unwrap();
+    assert!(
+        billing::get(&db.pool, org.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .payment_failed_at
+            .is_none(),
+        "a paid invoice clears a failed payment"
     );
 
     let month = NaiveDate::from_ymd_opt(2026, 10, 1).unwrap();

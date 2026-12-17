@@ -157,6 +157,8 @@
 .mf-ws-plan__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--mf-2); }
 .mf-ws-plan__name { margin: 0; font-size: var(--mf-t-base); font-weight: 600; color: var(--mf-ink); }
 .mf-ws-plan__price { font-size: var(--mf-t-sm); color: var(--mf-ink-2); }
+.mf-ws-plan__saving { font-size: var(--mf-t-xs); color: var(--mf-success); }
+.mf-ws-interval { margin-bottom: var(--mf-4); }
 .mf-ws-plan__current { font-size: var(--mf-t-xs); font-weight: 500; color: var(--mf-blue); }
 .mf-ws-plan__facts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--mf-1); font-size: var(--mf-t-xs); color: var(--mf-ink-2); }
 .mf-ws-plan__act { margin-top: auto; }

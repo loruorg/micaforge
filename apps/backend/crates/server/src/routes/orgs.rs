@@ -372,7 +372,7 @@ async fn create_org(
             .filter(|o| o.owner_id == auth.user.id)
             .count();
         if owned >= cap as usize
-            && !crate::routes::admin::is_instance_admin(&st, &auth.user).await?
+            && !micaforge_store::models::users::is_instance_admin(&st.pg, &auth.user).await?
         {
             return Err(Error::Forbidden(format!(
                 "this account already owns {cap} organisations, the most this install allows"

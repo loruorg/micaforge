@@ -183,3 +183,107 @@ pub async fn delete(pool: &PgPool, id: Uuid) -> Result<()> {
         .await?;
     Ok(())
 }
+
+// ---------------------------------------------------------------------------
+// Instance admins
+// ---------------------------------------------------------------------------
+
+/// Addresses named by `MICAFORGE_ADMIN_EMAILS`, lower-cased, read once.
+///
+/// Read once rather than per request for the same reason `Config` is: the
+/// environment does not change under a running process, and an authorisation
+/// check that re-read it would invite the belief that it could be changed
+/// without a restart.
+static ADMIN_EMAILS: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+    std::env::var("MICAFORGE_ADMIN_EMAILS")
+        .unwrap_or_default()
+        .split(',')
+        .map(|entry| entry.trim().to_lowercase())
+        .filter(|entry| !entry.is_empty())
+        .collect()
+});
+
+/// Is this account an instance admin?
+///
+/// Either the address is listed in `MICAFORGE_ADMIN_EMAILS` and verified, or
+/// the account is the first one registered. The server's `routes::admin`
+/// explains why. Instance admins and the organisations they own are never
+/// limited by a plan.
+pub async fn is_instance_admin(pool: &PgPool, user: &User) -> Result<bool> {
+    if listed_and_verified(&ADMIN_EMAILS, user) {
+        return Ok(true);
+    }
+
+    // Oldest account by creation, ties broken by id so the answer is stable
+    // even for two rows written in the same millisecond.
+    let first: Option<Uuid> =
+        sqlx::query_scalar("SELECT id FROM users ORDER BY created_at ASC, id ASC LIMIT 1")
+            .fetch_optional(pool)
+            .await?;
+
+    Ok(first == Some(user.id))
+}
+
+/// The addresses of every instance admin, for a notice meant for them.
+///
+/// The same two rules as [`is_instance_admin`]: every listed address whose
+/// account has verified it, and the first account. Deduplicated, because the
+/// first account is often also listed.
+pub async fn instance_admin_addresses(pool: &PgPool) -> Result<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for address in ADMIN_EMAILS.iter() {
+        if let Some(user) = find_by_email(pool, address).await? {
+            if listed_and_verified(&ADMIN_EMAILS, &user) {
+                out.push(user.email.to_lowercase());
+            }
+        }
+    }
+    let first: Option<String> =
+        sqlx::query_scalar("SELECT email::text FROM users ORDER BY created_at ASC, id ASC LIMIT 1")
+            .fetch_optional(pool)
+            .await?;
+    if let Some(email) = first {
+        let email = email.to_lowercase();
+        if !out.contains(&email) {
+            out.push(email);
+        }
+    }
+    Ok(out)
+}
+
+/// The `MICAFORGE_ADMIN_EMAILS` rule: listed, and the address proven.
+///
+/// A code sign-in proves the address, but an account carried over from a
+/// password build may never have done so, and a listed but unverified account
+/// proves only that somebody typed the address into a form.
+fn listed_and_verified(listed: &[String], user: &User) -> bool {
+    let email = user.email.trim().to_lowercase();
+    user.email_verified_at.is_some() && listed.contains(&email)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_listed_address_counts_only_once_it_is_verified() {
+        let listed = vec!["ops@example.com".to_string()];
+        let mut user = User {
+            id: Uuid::nil(),
+            email: "  Ops@Example.com ".into(),
+            name: "Ops".into(),
+            avatar_url: None,
+            email_verified_at: None,
+            totp_secret_sealed: None,
+            created_at: Utc::now(),
+        };
+        // Holds the listed address, never proved it.
+        assert!(!listed_and_verified(&listed, &user));
+
+        user.email_verified_at = Some(Utc::now());
+        assert!(listed_and_verified(&listed, &user));
+
+        user.email = "someone@example.com".into();
+        assert!(!listed_and_verified(&listed, &user));
+    }
+}

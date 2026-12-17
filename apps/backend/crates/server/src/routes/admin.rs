@@ -41,8 +41,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use micaforge_core::{Error, Result};
+use micaforge_store::models::users::is_instance_admin;
 use micaforge_store::models::{jobs, orgs, sites, users};
-use once_cell::sync::Lazy;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -59,90 +59,15 @@ use crate::state::AppState;
 /// to mean the core alias in the helpers below, which is what they all use.
 type ApiResult<T> = std::result::Result<T, ApiError>;
 
-/// Environment variable holding the extra admin addresses.
-const ADMIN_EMAILS_VAR: &str = "MICAFORGE_ADMIN_EMAILS";
-
 /// How many failed jobs the queue view lists.
 const FAILED_JOB_SAMPLE: i64 = 25;
 
 /// Default page size for the admin lists.
 const DEFAULT_PAGE: i64 = 50;
 
-/// Addresses named by `MICAFORGE_ADMIN_EMAILS`, lower-cased, read once.
-///
-/// Read once rather than per request for the same reason `Config` is: the
-/// environment does not change under a running process, and an authorisation
-/// check that re-read it would invite the belief that it could be changed
-/// without a restart.
-static ADMIN_EMAILS: Lazy<Vec<String>> = Lazy::new(|| {
-    std::env::var(ADMIN_EMAILS_VAR)
-        .unwrap_or_default()
-        .split(',')
-        .map(|entry| entry.trim().to_lowercase())
-        .filter(|entry| !entry.is_empty())
-        .collect()
-});
-
 // ---------------------------------------------------------------------------
 // The gate
 // ---------------------------------------------------------------------------
-
-/// Is this account an instance admin?
-///
-/// Public because `/api/auth/me` reports it, so the dashboard knows whether to
-/// render the admin section at all. The check is repeated on every admin route
-/// regardless: a hidden menu item is not an access control.
-pub async fn is_instance_admin(st: &AppState, user: &users::User) -> Result<bool> {
-    if listed_and_verified(&ADMIN_EMAILS, user) {
-        return Ok(true);
-    }
-
-    // Oldest account by creation, ties broken by id so the answer is stable
-    // even for two rows written in the same millisecond.
-    let first: Option<Uuid> =
-        sqlx::query_scalar("SELECT id FROM users ORDER BY created_at ASC, id ASC LIMIT 1")
-            .fetch_optional(&st.pg)
-            .await?;
-
-    Ok(first == Some(user.id))
-}
-
-/// The addresses of every instance admin, for a notice meant for them.
-///
-/// The same two rules as [`is_instance_admin`]: every listed address whose
-/// account has verified it, and the first account. Deduplicated, because the
-/// first account is often also listed.
-pub async fn instance_admin_addresses(st: &AppState) -> Result<Vec<String>> {
-    let mut out: Vec<String> = Vec::new();
-    for address in ADMIN_EMAILS.iter() {
-        if let Some(user) = users::find_by_email(&st.pg, address).await? {
-            if listed_and_verified(&ADMIN_EMAILS, &user) {
-                out.push(user.email.to_lowercase());
-            }
-        }
-    }
-    let first: Option<String> =
-        sqlx::query_scalar("SELECT email::text FROM users ORDER BY created_at ASC, id ASC LIMIT 1")
-            .fetch_optional(&st.pg)
-            .await?;
-    if let Some(email) = first {
-        let email = email.to_lowercase();
-        if !out.contains(&email) {
-            out.push(email);
-        }
-    }
-    Ok(out)
-}
-
-/// The `MICAFORGE_ADMIN_EMAILS` rule: listed, and the address proven.
-///
-/// A code sign-in proves the address, but an account carried over from a
-/// password build may never have done so, and a listed but unverified account
-/// proves only that somebody typed the address into a form.
-fn listed_and_verified(listed: &[String], user: &users::User) -> bool {
-    let email = user.email.trim().to_lowercase();
-    user.email_verified_at.is_some() && listed.contains(&email)
-}
 
 /// Refuse anybody who is not an instance admin, and every API key.
 ///
@@ -152,7 +77,7 @@ fn listed_and_verified(listed: &[String], user: &users::User) -> bool {
 /// diagnose.
 async fn require_admin(st: &AppState, auth: &AuthUser) -> Result<()> {
     auth.require_session()?;
-    if is_instance_admin(st, &auth.user).await? {
+    if is_instance_admin(&st.pg, &auth.user).await? {
         return Ok(());
     }
     Err(Error::Forbidden(
@@ -284,7 +209,7 @@ async fn list_users(
             "created_at": user.created_at,
             "organizations": memberships.len(),
             "owns": memberships.iter().filter(|o| o.owner_id == user.id).count(),
-            "instance_admin": is_instance_admin(&st, &user).await?,
+            "instance_admin": is_instance_admin(&st.pg, &user).await?,
         }));
     }
 
@@ -631,28 +556,6 @@ fn job_json(job: &jobs::Job) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_listed_address_counts_only_once_it_is_verified() {
-        let listed = vec!["ops@example.com".to_string()];
-        let mut user = users::User {
-            id: Uuid::nil(),
-            email: "  Ops@Example.com ".into(),
-            name: "Ops".into(),
-            avatar_url: None,
-            email_verified_at: None,
-            totp_secret_sealed: None,
-            created_at: Utc::now(),
-        };
-        // Holds the listed address, never proved it.
-        assert!(!listed_and_verified(&listed, &user));
-
-        user.email_verified_at = Some(Utc::now());
-        assert!(listed_and_verified(&listed, &user));
-
-        user.email = "someone@example.com".into();
-        assert!(!listed_and_verified(&listed, &user));
-    }
 
     #[test]
     fn paging_never_produces_a_negative_offset() {

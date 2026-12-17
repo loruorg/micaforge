@@ -34,10 +34,10 @@ use uuid::Uuid;
 use crate::error::ApiError;
 use crate::extract::{AuthMethod, AuthUser};
 use crate::response::{ok, ok_meta};
-use crate::routes::admin::{instance_admin_addresses, is_instance_admin};
 use crate::routes::orgs::VIEWER;
 use crate::routes::sites::authorize_site_ref;
 use crate::state::AppState;
+use micaforge_store::models::users::{instance_admin_addresses, is_instance_admin};
 
 /// What every handler in this module returns.
 type ApiResult<T> = std::result::Result<T, ApiError>;
@@ -326,7 +326,7 @@ pub async fn submit(
 /// Mail the instance admins and post to the instance feedback channel.
 async fn announce(st: &AppState, notice: &FeedbackPayload) {
     if st.mailer.is_sending() {
-        match instance_admin_addresses(st).await {
+        match instance_admin_addresses(&st.pg).await {
             Ok(addresses) => {
                 for address in addresses {
                     if let Err(e) = st.mailer.send_feedback_notice(&address, notice).await {
@@ -463,7 +463,7 @@ struct TriageQuery {
 /// Refuse anyone who may not triage.
 async fn require_triage(st: &AppState, auth: &AuthUser) -> Result<()> {
     let signed_in = matches!(auth.method, AuthMethod::Session(_));
-    let admin = signed_in && is_instance_admin(st, &auth.user).await?;
+    let admin = signed_in && is_instance_admin(&st.pg, &auth.user).await?;
     if may_triage(admin, signed_in) {
         Ok(())
     } else {

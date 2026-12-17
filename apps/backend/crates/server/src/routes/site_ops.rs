@@ -103,7 +103,7 @@ async fn transfer(
     let cap = crate::routes::billing::site_cap(&st, to.id).await?;
     if cap > 0
         && sites::list_for_org(&st.pg, to.id).await?.len() >= cap as usize
-        && !crate::routes::admin::is_instance_admin(&st, &auth.user).await?
+        && !micaforge_store::models::users::is_instance_admin(&st.pg, &auth.user).await?
     {
         return Err(Error::Forbidden(format!(
             "{} already has {cap} sites, the most it may hold",

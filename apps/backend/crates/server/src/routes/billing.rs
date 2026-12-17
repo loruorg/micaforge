@@ -10,7 +10,13 @@
 //! against. Stripe is a further step: with `MICAFORGE_STRIPE_SECRET_KEY` and
 //! `MICAFORGE_STRIPE_WEBHOOK_SECRET` set, an owner can buy a plan through
 //! Stripe Checkout and manage it in Stripe's customer portal, and Stripe's
-//! webhook keeps the subscription here in step.
+//! webhook keeps the subscription here in step. Each paid plan has a monthly
+//! and a yearly price; either one maps back to its plan.
+//!
+//! What limits an organisation is its [`billing::Standing`]: an instance
+//! admin's organisation is never limited, a beta organisation keeps unlimited
+//! use until the grace period ends ([`billing::grace_ends`]), and every other
+//! organisation is on its paid plan or the free plan.
 //!
 //! No call to Stripe is made unless both Stripe variables are set and billing
 //! is on; a self-hosted install never makes one.
@@ -32,10 +38,10 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use hmac::{Hmac, KeyInit, Mac};
-use micaforge_core::config::{BillingPlan, StripeKeys};
+use micaforge_core::config::{BillingPlan, Interval, Pricing, StripeKeys};
 use micaforge_core::{Error, Result};
 use micaforge_jobs::meter_usage::{self, OVERAGE_POLICY};
-use micaforge_store::models::billing::{self, OrgBilling, SubscriptionState};
+use micaforge_store::models::billing::{self, OrgBilling, Standing, SubscriptionState};
 use micaforge_store::models::{orgs, sites};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -78,29 +84,20 @@ pub fn router() -> Router<AppState> {
 
 /// The most sites an organisation may hold, `0` for no limit.
 ///
-/// With billing on, the organisation's plan decides (a plan with no site
+/// With billing on, the organisation's standing decides (a plan with no site
 /// limit has none). With billing off, `MICAFORGE_MAX_SITES_PER_ORG` does, as it
-/// always has. Instance admins are exempt in either case; the callers check.
+/// always has. An instance admin acting is exempt in either case; the callers
+/// check.
 pub(crate) async fn site_cap(st: &AppState, org_id: Uuid) -> Result<u32> {
-    if !st.cfg.billing_enabled {
-        return Ok(st.cfg.max_sites_per_org);
-    }
-    let row = billing::get(&st.pg, org_id).await?;
-    Ok(billing::effective_plan(&st.cfg, row.as_ref())
-        .and_then(|p| p.sites)
-        .unwrap_or(0))
+    let (standing, _) = billing::standing(&st.pg, &st.cfg, org_id, Utc::now()).await?;
+    Ok(standing.site_cap(&st.cfg))
 }
 
 /// The most members (pending invitations included) an organisation may have,
 /// `0` for no limit. Only a plan sets one.
 pub(crate) async fn member_cap(st: &AppState, org_id: Uuid) -> Result<u32> {
-    if !st.cfg.billing_enabled {
-        return Ok(0);
-    }
-    let row = billing::get(&st.pg, org_id).await?;
-    Ok(billing::effective_plan(&st.cfg, row.as_ref())
-        .and_then(|p| p.members)
-        .unwrap_or(0))
+    let (standing, _) = billing::standing(&st.pg, &st.cfg, org_id, Utc::now()).await?;
+    Ok(standing.member_cap())
 }
 
 // ---------------------------------------------------------------------------
@@ -123,11 +120,11 @@ async fn overview(
 ) -> ApiResult<Json<Value>> {
     auth.require_session()?;
     let (org, _) = authorize_org(&st.pg, q.org, auth.user.id, ADMIN).await?;
-    let row = billing::get(&st.pg, org.id).await?;
-    let plan = billing::effective_plan(&st.cfg, row.as_ref());
+    let now = Utc::now();
+    let (standing, row) = billing::standing(&st.pg, &st.cfg, org.id, now).await?;
+    let plan = standing.plan();
     let stripe = st.cfg.stripe_keys().is_some();
 
-    let now = Utc::now();
     let (month, _, _) = meter_usage::month_bounds(now);
     let usage = match billing::get_usage(&st.pg, org.id, month).await? {
         Some(fresh) if (now - fresh.measured_at).num_seconds() < USAGE_STALE_SECS => fresh,
@@ -136,8 +133,8 @@ async fn overview(
 
     let sites_used = sites::list_for_org(&st.pg, org.id).await?.len();
     let members_used = orgs::list_members(&st.pg, org.id).await?.len();
-    let site_max = site_cap(&st, org.id).await?;
-    let member_max = member_cap(&st, org.id).await?;
+    let site_max = standing.site_cap(&st.cfg);
+    let member_max = standing.member_cap();
     let quota = usage.quota;
 
     let plans: Vec<Value> = if st.cfg.billing_enabled {
@@ -153,6 +150,11 @@ async fn overview(
     Ok(ok(json!({
         "enabled": st.cfg.billing_enabled,
         "stripe": stripe,
+        "standing": standing.as_str(),
+        "grace_until": match standing {
+            Standing::Grace { until } => Some(until),
+            _ => None,
+        },
         "plan": plan.map(|p| plan_json(p, stripe, true)),
         "subscription": row.as_ref().filter(|b| b.status != "none").map(subscription_json),
         "payment_failed_at": row.as_ref().and_then(|b| b.payment_failed_at),
@@ -174,16 +176,28 @@ async fn overview(
     })))
 }
 
-/// One plan on the wire.
+/// One plan on the wire. Amounts are in the currency's minor unit (cents).
 fn plan_json(plan: &BillingPlan, stripe: bool, current: bool) -> Value {
+    let prices = match &plan.pricing {
+        Pricing::Free => Value::Null,
+        Pricing::Paid {
+            currency,
+            monthly,
+            yearly,
+        } => json!({
+            "currency": currency,
+            "month": monthly.amount,
+            "year": yearly.amount,
+        }),
+    };
     json!({
         "id": plan.id,
         "name": plan.name,
         "events": plan.events,
         "sites": plan.sites,
         "members": plan.members,
-        "price_label": plan.price_label,
-        "purchasable": stripe && plan.price_id.is_some(),
+        "prices": prices,
+        "purchasable": stripe && !plan.is_free(),
         "current": current,
     })
 }
@@ -193,6 +207,7 @@ fn subscription_json(row: &OrgBilling) -> Value {
     json!({
         "status": row.status,
         "plan_id": row.plan_id,
+        "interval": row.billing_interval,
         "current_period_end": row.current_period_end,
         "cancel_at_period_end": row.cancel_at_period_end,
     })
@@ -202,11 +217,12 @@ fn subscription_json(row: &OrgBilling) -> Value {
 // Checkout and portal
 // ---------------------------------------------------------------------------
 
-/// Which plan to buy, for which organisation.
+/// Which plan to buy, billed how often, for which organisation.
 #[derive(Debug, Deserialize)]
 struct CheckoutBody {
     org_id: Uuid,
     plan: String,
+    interval: Interval,
 }
 
 /// The organisation id, and Stripe, for an owner-only billing action.
@@ -235,14 +251,16 @@ async fn checkout(
     let plan = st
         .cfg
         .plan(body.plan.trim())
-        .filter(|p| p.price_id.is_some())
+        .ok_or_else(|| Error::validation("plan", "is not a plan that can be bought"))?;
+    let price = plan
+        .price(body.interval)
         .ok_or_else(|| Error::validation("plan", "is not a plan that can be bought"))?;
     let existing = billing::get(&st.pg, org.id).await?;
 
     let form = checkout_form(
         &st.cfg.dashboard_url,
         org.id,
-        plan,
+        &price.price_id,
         existing
             .as_ref()
             .and_then(|b| b.stripe_customer_id.as_deref()),
@@ -259,7 +277,7 @@ async fn checkout(
         &auth,
         Entry::new("billing.checkout_started")
             .organisation(&org)
-            .meta(json!({ "plan": plan.id })),
+            .meta(json!({ "plan": plan.id, "interval": body.interval.as_str() })),
     )
     .await;
     Ok(ok(json!({ "url": url })))
@@ -274,17 +292,14 @@ async fn checkout(
 fn checkout_form(
     dashboard: &str,
     org_id: Uuid,
-    plan: &BillingPlan,
+    price_id: &str,
     customer: Option<&str>,
     email: &str,
 ) -> Vec<(String, String)> {
     let back = format!("{dashboard}/app/settings/billing");
     let mut form = vec![
         ("mode".to_string(), "subscription".to_string()),
-        (
-            "line_items[0][price]".to_string(),
-            plan.price_id.clone().unwrap_or_default(),
-        ),
+        ("line_items[0][price]".to_string(), price_id.to_string()),
         ("line_items[0][quantity]".to_string(), "1".to_string()),
         ("client_reference_id".to_string(), org_id.to_string()),
         ("metadata[org_id]".to_string(), org_id.to_string()),
@@ -498,6 +513,7 @@ async fn handle_event(st: &AppState, kind: &str, object: &Value) -> Result<()> {
             if kind == "customer.subscription.deleted" {
                 state.status = "canceled".to_string();
                 state.plan_id = None;
+                state.interval = None;
             }
             let before = billing::get(&st.pg, org_id).await?;
             let after = billing::apply_subscription(&st.pg, org_id, &state).await?;
@@ -516,6 +532,12 @@ async fn handle_event(st: &AppState, kind: &str, object: &Value) -> Result<()> {
                     .after(subscription_json(&after)),
             )
             .await;
+            Ok(())
+        }
+        "invoice.paid" => {
+            if let Some(org_id) = org_of(st, object).await? {
+                billing::clear_payment_failed(&st.pg, org_id).await?;
+            }
             Ok(())
         }
         "invoice.payment_failed" => {
@@ -546,6 +568,7 @@ async fn org_of(st: &AppState, object: &Value) -> Result<Option<Uuid>> {
     let from_metadata = object
         .pointer("/metadata/org_id")
         .or_else(|| object.pointer("/subscription_details/metadata/org_id"))
+        .or_else(|| object.pointer("/parent/subscription_details/metadata/org_id"))
         .and_then(Value::as_str)
         .and_then(|s| s.parse::<Uuid>().ok());
     if let Some(org) = from_metadata {
@@ -591,10 +614,10 @@ fn subscription_state(cfg: &micaforge_core::Config, object: &Value) -> Subscript
             .contains(s)
         })
         .unwrap_or("incomplete");
+    let bought = price.and_then(|p| cfg.plan_for_price(p));
     SubscriptionState {
-        plan_id: price
-            .and_then(|p| cfg.plan_for_price(p))
-            .map(|p| p.id.clone()),
+        plan_id: bought.map(|(plan, _)| plan.id.clone()),
+        interval: bought.map(|(_, interval)| interval),
         customer_id: object
             .get("customer")
             .and_then(Value::as_str)
@@ -726,15 +749,19 @@ mod tests {
         ));
     }
 
-    fn plan(price: Option<&str>) -> BillingPlan {
-        BillingPlan {
-            id: "team".into(),
-            name: "Team".into(),
-            events: Some(1_000_000),
-            sites: Some(20),
-            members: Some(25),
-            price_id: price.map(str::to_string),
-            price_label: Some("$19 a month".into()),
+    fn cfg(enabled: bool) -> micaforge_core::Config {
+        micaforge_core::Config {
+            billing_enabled: enabled,
+            billing_plans: micaforge_core::config::parse_billing_plans(
+                r#"[{"id":"free","name":"Free","events":10000,"sites":2,"members":2},
+                    {"id":"growth","name":"Growth","events":1000000,"sites":50,"members":10,
+                     "currency":"usd",
+                     "monthly":{"price_id":"price_gm","amount":4900},
+                     "yearly":{"price_id":"price_gy","amount":49000}}]"#,
+            )
+            .unwrap(),
+            max_sites_per_org: 7,
+            ..crate::routes::tests::cfg()
         }
     }
 
@@ -744,7 +771,7 @@ mod tests {
         let form = checkout_form(
             "https://app.example.com",
             org,
-            &plan(Some("price_1")),
+            "price_1",
             None,
             "o@example.com",
         );
@@ -770,7 +797,7 @@ mod tests {
         let again = checkout_form(
             "https://app.example.com",
             org,
-            &plan(Some("price_1")),
+            "price_1",
             Some("cus_1"),
             "o@example.com",
         );
@@ -779,22 +806,29 @@ mod tests {
     }
 
     #[test]
-    fn a_subscription_object_maps_to_its_plan_and_period() {
-        let mut cfg_plans = vec![plan(Some("price_team"))];
-        cfg_plans.push(BillingPlan {
-            id: "free".into(),
-            name: "Free".into(),
-            events: Some(10_000),
-            sites: Some(2),
-            members: Some(3),
-            price_id: None,
-            price_label: None,
-        });
-        let cfg = micaforge_core::Config {
-            billing_enabled: true,
-            billing_plans: cfg_plans,
-            ..crate::routes::tests::cfg()
-        };
+    fn checkout_takes_an_interval_and_the_free_plan_has_no_price() {
+        let cfg = cfg(true);
+        let growth = cfg.plan("growth").unwrap();
+        assert_eq!(growth.price(Interval::Month).unwrap().price_id, "price_gm");
+        assert_eq!(growth.price(Interval::Year).unwrap().price_id, "price_gy");
+        assert!(cfg.plan("free").unwrap().price(Interval::Month).is_none());
+
+        let body: CheckoutBody = serde_json::from_value(json!({
+            "org_id": Uuid::from_u128(1), "plan": "growth", "interval": "year"
+        }))
+        .unwrap();
+        assert_eq!(body.interval, Interval::Year);
+        for bad in [json!("weekly"), Value::Null] {
+            assert!(serde_json::from_value::<CheckoutBody>(json!({
+                "org_id": Uuid::from_u128(1), "plan": "growth", "interval": bad
+            }))
+            .is_err());
+        }
+    }
+
+    #[test]
+    fn a_subscription_object_maps_either_price_to_its_plan_and_interval() {
+        let cfg = cfg(true);
         let state = subscription_state(
             &cfg,
             &json!({
@@ -802,13 +836,21 @@ mod tests {
                 "customer": "cus_1",
                 "status": "active",
                 "cancel_at_period_end": true,
-                "items": { "data": [{ "price": { "id": "price_team" }, "current_period_end": 1_800_000_000 }] }
+                "items": { "data": [{ "price": { "id": "price_gy" }, "current_period_end": 1_800_000_000 }] }
             }),
         );
-        assert_eq!(state.plan_id.as_deref(), Some("team"));
+        assert_eq!(state.plan_id.as_deref(), Some("growth"));
+        assert_eq!(state.interval, Some(Interval::Year));
         assert_eq!(state.status, "active");
         assert!(state.cancel_at_period_end);
         assert_eq!(state.current_period_end.unwrap().timestamp(), 1_800_000_000);
+
+        let monthly = subscription_state(
+            &cfg,
+            &json!({ "status": "active", "items": { "data": [{ "price": { "id": "price_gm" } }] } }),
+        );
+        assert_eq!(monthly.plan_id.as_deref(), Some("growth"));
+        assert_eq!(monthly.interval, Some(Interval::Month));
 
         // An unknown price is no plan, and an unknown status is not trusted.
         let odd = subscription_state(
@@ -816,6 +858,114 @@ mod tests {
             &json!({ "status": "glorious", "items": { "data": [{ "price": { "id": "price_x" } }] } }),
         );
         assert!(odd.plan_id.is_none());
+        assert!(odd.interval.is_none());
         assert_eq!(odd.status, "incomplete");
+    }
+
+    fn row(plan: Option<&str>, status: &str) -> OrgBilling {
+        OrgBilling {
+            org_id: Uuid::from_u128(1),
+            plan_id: plan.map(str::to_string),
+            stripe_customer_id: None,
+            stripe_subscription_id: None,
+            status: status.to_string(),
+            billing_interval: None,
+            current_period_end: None,
+            cancel_at_period_end: false,
+            payment_failed_at: None,
+            updated_at: Utc::now(),
+        }
+    }
+
+    #[test]
+    fn beta_organisations_keep_unlimited_use_for_30_days_after_launch() {
+        let cfg = cfg(true);
+        let launch = billing::launch();
+        let ends = billing::grace_ends();
+        assert_eq!(ends - launch, chrono::Duration::days(30));
+        let beta = launch - chrono::Duration::days(60);
+        let new = launch + chrono::Duration::days(1);
+        let standing = |row: Option<&OrgBilling>, created, admin, now| {
+            billing::standing_of(&cfg, row, created, admin, now)
+        };
+
+        // A beta organisation, unsubscribed: unlimited until the grace ends.
+        let during = standing(None, beta, false, ends - chrono::Duration::seconds(1));
+        assert_eq!(during, Standing::Grace { until: ends });
+        assert_eq!(during.quota(), None);
+        assert_eq!(during.member_cap(), 0);
+        assert_eq!(
+            during.site_cap(&cfg),
+            7,
+            "the instance-wide cap, as in the beta"
+        );
+
+        // Then the free plan.
+        let after = standing(None, beta, false, ends);
+        assert_eq!(after.plan().unwrap().id, "free");
+        assert_eq!(after.quota(), Some(10_000));
+        assert_eq!(after.site_cap(&cfg), 2);
+        assert_eq!(after.member_cap(), 2);
+
+        // An organisation made at or after launch starts on the free plan.
+        assert_eq!(standing(None, new, false, new).plan().unwrap().id, "free");
+        assert_eq!(
+            standing(None, launch, false, launch).plan().unwrap().id,
+            "free"
+        );
+
+        // Subscribing during the grace puts the paid plan in force at once.
+        let paid = row(Some("growth"), "active");
+        assert_eq!(
+            standing(Some(&paid), beta, false, launch)
+                .plan()
+                .unwrap()
+                .id,
+            "growth"
+        );
+        // A lapsed subscription after the grace is the free plan.
+        let lapsed = row(Some("growth"), "canceled");
+        assert_eq!(
+            standing(Some(&lapsed), beta, false, ends)
+                .plan()
+                .unwrap()
+                .id,
+            "free"
+        );
+    }
+
+    #[test]
+    fn admins_organisations_are_never_limited_and_billing_off_is_unbilled() {
+        let cfg = cfg(true);
+        let later = billing::grace_ends() + chrono::Duration::days(400);
+        let exempt = billing::standing_of(&cfg, None, later, true, later);
+        assert_eq!(exempt, Standing::Exempt);
+        assert_eq!(exempt.quota(), None);
+        assert_eq!(exempt.site_cap(&cfg), 0);
+        assert_eq!(exempt.member_cap(), 0);
+
+        let off = cfg_off();
+        let unbilled = billing::standing_of(&off, None, later, false, later);
+        assert_eq!(unbilled, Standing::Unbilled);
+        assert_eq!(unbilled.quota(), None);
+        assert_eq!(unbilled.site_cap(&off), 7);
+    }
+
+    fn cfg_off() -> micaforge_core::Config {
+        cfg(false)
+    }
+
+    #[test]
+    fn a_paid_plan_goes_on_the_wire_with_both_prices() {
+        let cfg = cfg(true);
+        let growth = plan_json(cfg.plan("growth").unwrap(), true, false);
+        assert_eq!(
+            growth["prices"],
+            json!({ "currency": "usd", "month": 4900, "year": 49000 })
+        );
+        assert_eq!(growth["purchasable"], json!(true));
+        let free = plan_json(cfg.plan("free").unwrap(), true, true);
+        assert_eq!(free["prices"], Value::Null);
+        assert_eq!(free["purchasable"], json!(false));
     }
 }

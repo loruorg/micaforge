@@ -1085,7 +1085,7 @@ async fn me(
         }));
     }
 
-    let is_admin = crate::routes::admin::is_instance_admin(&st, &auth.user).await?;
+    let is_admin = micaforge_store::models::users::is_instance_admin(&st.pg, &auth.user).await?;
 
     Ok((
         jar,
@@ -2054,9 +2054,11 @@ mod tests {
                 .await
                 .unwrap()
                 .unwrap();
-            assert!(crate::routes::admin::is_instance_admin(&h.st, &user)
-                .await
-                .unwrap());
+            assert!(
+                micaforge_store::models::users::is_instance_admin(&h.st.pg, &user)
+                    .await
+                    .unwrap()
+            );
             let orgs = orgs::list_for_user(&h.st.pg, user.id).await.unwrap();
             assert_eq!(orgs.len(), 1, "a workspace to put sites in");
 

@@ -45,10 +45,10 @@ use adapter::{Command, Incoming, LinkCode, Platform};
 use crate::error::ApiError;
 use crate::extract::{AuthUser, SiteAccess};
 use crate::response::ok;
-use crate::routes::admin::is_instance_admin;
 use crate::routes::orgs::{require_at_least, MEMBER, VIEWER};
 use crate::routes::sites::authorize_site;
 use crate::state::AppState;
+use micaforge_store::models::users::is_instance_admin;
 
 /// What every dashboard handler in this module returns.
 type ApiResult<T> = std::result::Result<T, ApiError>;
@@ -636,7 +636,7 @@ pub async fn set_telegram_webhook(cfg: &Config, http: &reqwest::Client) -> Resul
 /// Refuse anyone but an instance admin, signed in.
 async fn require_admin(st: &AppState, auth: &AuthUser) -> Result<()> {
     auth.require_session()?;
-    if is_instance_admin(st, &auth.user).await? {
+    if is_instance_admin(&st.pg, &auth.user).await? {
         Ok(())
     } else {
         Err(Error::Forbidden(

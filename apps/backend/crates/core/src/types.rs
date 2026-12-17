@@ -118,6 +118,18 @@ impl EventKind {
         }
     }
 
+    /// The kinds a plan's monthly event quota counts: a page view and a custom
+    /// event, the things a site chooses to record. What the tracker sends on
+    /// its own beside them (engagement pings, Web Vitals, errors, outbound
+    /// clicks, downloads, forms, identify calls, frustration signals) is free,
+    /// so a quota of 100,000 events is about 100,000 page views.
+    pub const METERED: [EventKind; 2] = [EventKind::Pageview, EventKind::Custom];
+
+    /// True for a kind the event quota counts. See [`EventKind::METERED`].
+    pub fn is_metered(&self) -> bool {
+        Self::METERED.contains(self)
+    }
+
     /// Parse the wire value. An unknown kind is rejected rather than coerced to
     /// `Pageview`, so a mistyped `t` in a payload does not quietly inflate the
     /// headline number.

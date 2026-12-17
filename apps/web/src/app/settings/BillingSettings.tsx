@@ -3,22 +3,27 @@
  *
  * The screen has three states, and the server says which one applies:
  *
- *   1. BILLING OFF (every self-hosted install, and the hosted beta). The
- *      month's usage only, and a plain statement that nothing is charged.
+ *   1. BILLING OFF (every self-hosted install). The month's usage only, and a
+ *      plain statement that nothing is charged.
  *   2. BILLING ON, NO PAYMENTS. Usage, the current plan and its limits. No
  *      buy buttons, because there is nothing that could take the payment.
- *   3. BILLING ON WITH STRIPE. The plans, each with a button that starts a
- *      Stripe Checkout, and "Manage billing" once a subscription exists.
+ *   3. BILLING ON WITH STRIPE. The plans, a monthly or yearly switch, a button
+ *      per plan that starts a Stripe Checkout, and "Manage billing" once a
+ *      subscription exists.
+ *
+ * An organisation owned by an instance admin is never limited, and a beta
+ * organisation keeps unlimited use until its grace period ends; the server
+ * says which ("standing").
  *
  * Usage over the quota is never hidden or rounded away: the server keeps
  * recording past the quota, and the screen prints the server's own sentence
  * about what happens then, word for word.
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 
-import { Button, Empty, ErrorState, Panel, PanelHead } from "../../components/react/ui";
+import { Button, Empty, ErrorState, Panel, PanelHead, Segmented } from "../../components/react/ui";
 import { api } from "../../lib/api";
 import { ago, num } from "../../lib/format";
 import { useCurrentOrg } from "./OrgSettings";
@@ -34,22 +39,29 @@ interface Plan {
   events: number | null;
   sites: number | null;
   members: number | null;
-  price_label: string | null;
-  /** The plan has a Stripe price and payments are set up. */
+  /** Null for the free plan. Amounts are in cents. */
+  prices: { currency: string; month: number; year: number } | null;
+  /** The plan has Stripe prices and payments are set up. */
   purchasable: boolean;
   current: boolean;
 }
 
 interface Subscription {
   status: string;
+  interval: Interval | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
   plan_id: string | null;
 }
 
+type Interval = "month" | "year";
+
 interface Billing {
   enabled: boolean;
   stripe: boolean;
+  /** What limits the organisation: no billing, an admin's (no limits), the beta grace (no limits), or a plan. */
+  standing: "unbilled" | "exempt" | "grace" | "plan";
+  grace_until: string | null;
   plan: Plan | null;
   subscription: Subscription | null;
   payment_failed_at: string | null;
@@ -94,6 +106,27 @@ function day(iso: string | null): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 }
 
+function money(cents: number, currency: string): string {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency: currency.toUpperCase(),
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+  }).format(cents / 100);
+}
+
+/** "$49 a month", "$490 a year", or "Free". */
+function priceText(plan: Plan, interval: Interval): string {
+  if (!plan.prices) return "Free";
+  return `${money(plan.prices[interval], plan.prices.currency)} a ${interval}`;
+}
+
+/** What a year costs less than twelve months, as "Save $98". */
+function savingText(plan: Plan): string | null {
+  if (!plan.prices) return null;
+  const saved = plan.prices.month * 12 - plan.prices.year;
+  return saved > 0 ? `Save ${money(saved, plan.prices.currency)} a year` : null;
+}
+
 const limitText = (n: number | null, unit: string) => (n == null ? `No limit on ${unit}` : `${num(n)} ${unit}`);
 
 /* ── parts ───────────────────────────────────────────────────────────────── */
@@ -119,8 +152,9 @@ function Usage({ b }: { b: Billing }) {
         </p>
       ) : null}
       <Note>
-        Page views, custom events, errors and Web Vitals count. {num(u.agent_events)} AI crawler visit
-        {u.agent_events === 1 ? " was" : "s were"} also recorded this month; those are not counted toward the quota.
+        Page views and custom events count. Engagement, Web Vitals, errors and other automatic signals are free.{" "}
+        {num(u.agent_events)} AI crawler and agent visit{u.agent_events === 1 ? " was" : "s were"} also recorded this
+        month; those are free too.
         {u.updated_at ? ` Counted ${ago(u.updated_at)}.` : ""}
       </Note>
     </div>
@@ -129,21 +163,25 @@ function Usage({ b }: { b: Billing }) {
 
 function PlanCard({
   plan,
+  interval,
   canBuy,
   busy,
   onChoose,
 }: {
   plan: Plan;
+  interval: Interval;
   canBuy: boolean;
   busy: boolean;
   onChoose: () => void;
 }) {
+  const saving = interval === "year" ? savingText(plan) : null;
   return (
     <article className="mf-ws-plan" data-current={plan.current ? "true" : undefined}>
       <div className="mf-ws-plan__head">
         <h4 className="mf-ws-plan__name">{plan.name}</h4>
-        <span className="mf-ws-plan__price">{plan.price_label ?? (plan.purchasable ? "" : "Free")}</span>
+        <span className="mf-ws-plan__price">{priceText(plan, interval)}</span>
       </div>
+      {saving ? <span className="mf-ws-plan__saving">{saving}</span> : null}
       {plan.current ? <span className="mf-ws-plan__current">Your current plan</span> : null}
       <ul className="mf-ws-plan__facts">
         <li>{plan.events == null ? "No event quota" : `${num(plan.events)} events a month`}</li>
@@ -184,9 +222,11 @@ export function BillingSettings() {
     window.location.href = url;
   };
 
+  const [interval, setInterval] = useState<Interval>("month");
+
   const checkout = useMutation({
     mutationFn: (plan: string) =>
-      api.post<{ url: string }>("/api/billing/checkout", { org_id: orgId, plan }).then((r) => r.data),
+      api.post<{ url: string }>("/api/billing/checkout", { org_id: orgId, plan, interval }).then((r) => r.data),
     onSuccess: (d) => go(d.url),
   });
 
@@ -197,6 +237,9 @@ export function BillingSettings() {
 
   const isOwner = org?.role === "owner";
   const b = billing.data;
+  // A live subscription changes plan or interval in Stripe's portal; a second
+  // Checkout would start a second subscription.
+  const subscribed = !!b?.subscription && ["active", "trialing", "past_due"].includes(b.subscription.status);
 
   return (
     <Panel>
@@ -246,7 +289,7 @@ export function BillingSettings() {
           {!b.enabled ? (
             <Block
               title="Plan"
-              body="Micaforge is free during the beta. Nothing is charged and there is no plan to choose."
+              body="Billing is off on this install. Nothing is charged and there is no plan to choose."
             />
           ) : (
             <>
@@ -254,7 +297,13 @@ export function BillingSettings() {
                 <Spec>
                   <SpecRow name="Current plan">
                     <Stated>
-                      {b.plan ? `${b.plan.name}${b.plan.price_label ? `, ${b.plan.price_label}` : ""}` : "None"}
+                      {b.standing === "exempt"
+                        ? "None: an instance admin's organisation has no limits"
+                        : b.standing === "grace"
+                          ? `None: unlimited and free until ${day(b.grace_until)}, then the free plan unless you choose one`
+                          : b.plan
+                            ? `${b.plan.name}, ${priceText(b.plan, b.subscription?.interval ?? "month")}`
+                            : "None"}
                     </Stated>
                   </SpecRow>
                   {b.subscription ? (
@@ -297,17 +346,32 @@ export function BillingSettings() {
                   body={
                     !b.stripe
                       ? "Payments are not set up on this install, so plans are changed by the operator."
-                      : isOwner
-                        ? "Choosing a plan opens Stripe's checkout page. The plan changes when the payment completes."
+                      : isOwner && subscribed
+                        ? "Every plan has every feature. To change the plan or switch between monthly and yearly, use Manage billing."
+                        : isOwner
+                        ? "Every plan has every feature. Choosing a plan opens Stripe's checkout page; the plan changes when the payment completes. To switch an existing subscription, use Manage billing."
                         : "Only the owner of this organisation can change its plan."
                   }
                 >
+                  {b.plans.some((p) => p.prices) ? (
+                    <Segmented<Interval>
+                      className="mf-ws-interval"
+                      label="Billed"
+                      value={interval}
+                      onChange={setInterval}
+                      options={[
+                        { value: "month", label: "Monthly" },
+                        { value: "year", label: "Yearly, 2 months free" },
+                      ]}
+                    />
+                  ) : null}
                   <div className="mf-ws-plans">
                     {b.plans.map((p) => (
                       <PlanCard
                         key={p.id}
                         plan={p}
-                        canBuy={b.stripe && isOwner}
+                        interval={interval}
+                        canBuy={b.stripe && isOwner && !subscribed}
                         busy={checkout.isPending || checkout.isSuccess}
                         onChoose={() => checkout.mutate(p.id)}
                       />
