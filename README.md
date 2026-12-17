@@ -46,19 +46,22 @@ AI crawler, agent and bot hits are free. Self-hosting stays free and complete.
 ## What it is for
 
 **The measurement you expect.** Sessions, unique visitors, pageviews, bounce
-rate, session duration, real time. Pages with entries, exits, scroll depth and
-engagement time. Referrers and channel attribution, UTM campaigns, geography
+rate, session duration, real time. Pages with entries, exits, scroll depth,
+engagement time and the code blocks people copy. Referrers and channel
+attribution, UTM campaigns, geography
 down to city, device, browser and OS. Custom events with JSON properties, goals,
 funnels, user journeys, retention cohorts, session replay, error tracking, Core
 Web Vitals. Per-visitor profiles, `identify()`, saved segments, custom
 dashboards, feature flags and A/B experiments. Organisations, teams, roles,
-public and private shared dashboards, an API with keys, CSV and PDF export, GA4
+public and private shared dashboards and README badges, an API with keys, CSV
+and PDF export, GA4
 and Plausible imports, scheduled reports and alerts.
 
 **The part that is different.** Agent traffic classified by operator and by
 purpose, training, retrieval, search indexing or evaluation, and verified against
 the address ranges those operators publish. Crawl coverage, crawl frequency and
-freshness gap per URL. Answer-engine referrals as a top-level acquisition channel
+freshness gap per URL, and what agents read: HTML, Markdown or `llms.txt`.
+Answer-engine referrals as a top-level acquisition channel
 next to Search and Social, with the same conversion reporting. The Citation Gap
 report. A policy audit that reads your own `robots.txt` and `llms.txt` and tells
 you which agents obeyed them and which did not. Content decay detection: pages
