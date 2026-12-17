@@ -678,13 +678,6 @@ fn grouped(
 
     match audience {
         Audience::Human => {
-            let keys: Vec<(String, Vec<Param>)> = dims
-                .iter()
-                .map(|d| {
-                    let (expr, params) = d.column_expr();
-                    (expr, params.into_iter().map(Param::Str).collect())
-                })
-                .collect();
             let conversion = if metrics
                 .iter()
                 .any(|m| matches!(m, Metric::Conversions | Metric::ConversionRate))
@@ -698,7 +691,7 @@ fn grouped(
             };
             let (sub, params) = sessions_subquery_keys(
                 env,
-                &keys,
+                dims,
                 conversion
                     .as_ref()
                     .map(|(sql, p)| (sql.as_str(), p.clone())),
@@ -991,7 +984,11 @@ mod tests {
         balanced(&sql, &params);
         assert!(sql.contains("toString(bkey0) AS k0, toString(bkey1) AS k1"));
         assert!(sql.contains("GROUP BY k0, k1"));
-        assert!(sql.contains("GROUP BY site_id, session_id, bkey0, bkey1"));
+        // A channel is the visit's, read off its first event; a property is
+        // grouped by every value the session touched.
+        assert!(sql.contains("argMin(bkey0_raw, key_at) AS bkey0"));
+        assert!(sql.contains("GROUP BY site_id, session_id, bkey1"));
+        assert!(!sql.contains("session_id, bkey0"));
         assert!(sql.contains("WHERE m0 > ?"));
         assert!(sql.contains("ORDER BY m1 ASC, k0 ASC, k1 ASC"));
         assert!(sql.contains("LIMIT 50 OFFSET 20"));

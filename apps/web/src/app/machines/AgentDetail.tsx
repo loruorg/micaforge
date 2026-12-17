@@ -29,7 +29,7 @@ import {
 import type { Column } from "../../components/react/ui";
 import { Drum } from "../../components/react/Drum";
 import { IconChevron, IconClose, IconInfo, IconOut } from "../../components/react/icons";
-import { ago, bytes, gapHours, num, purposeLabel, shortPath } from "../../lib/format";
+import { ago, bytes, gapHours, num, pct, purposeLabel, shortPath } from "../../lib/format";
 import { agentName } from "../display";
 
 /* ══ the envelope ═══════════════════════════════════════════════════════════ */
@@ -325,9 +325,12 @@ export function sorted<T>(rows: T[], pick: (row: T) => number | string, dir: "as
 export type VerifiedState = "verified" | "unverified" | "failed";
 export type RobotsState = "allowed" | "disallowed" | "unlisted";
 
-/** `robots_allowed` on the event row is -1 unknown, 0 disallowed, 1 allowed. */
-export function robotsState(v: number | null | undefined): RobotsState {
-  return v === 1 ? "allowed" : v === 0 ? "disallowed" : "unlisted";
+/**
+ * `robots_allowed` is -1 unknown, 0 disallowed, 1 allowed on an event row, and
+ * true, false or null (no rule) on a crawler row.
+ */
+export function robotsState(v: number | boolean | null | undefined): RobotsState {
+  return v === 1 || v === true ? "allowed" : v === 0 || v === false ? "disallowed" : "unlisted";
 }
 
 export function robotsWord(s: RobotsState): string {
@@ -364,11 +367,13 @@ export interface AgentIdentity {
   operator: string;
   purpose: string;
   verified: VerifiedState;
-  robots_allowed?: number | null;
+  /** Share of its fetches that verified, 0 to 100. */
+  verified_pct?: number;
+  robots_allowed?: boolean | null;
   fetches?: number;
   unique_paths?: number;
   bytes?: number;
-  last_seen?: number | null;
+  last_seen?: string | null;
 }
 
 interface CatalogEntry {
@@ -396,15 +401,17 @@ export interface AgentBreakdownRow {
   purpose_label?: string;
   docs_url?: string | null;
   respects_robots?: boolean | null;
+  /** Share of this row's fetches that verified, 0 to 100. */
+  verified_pct: number;
+  /** Sent only on a row that is one crawler in the catalog. */
   verified?: VerifiedState;
-  robots_allowed?: number | null;
+  /** The site root's robots.txt rule for this crawler; sent only on crawler rows. */
+  robots_allowed?: boolean | null;
   fetches: number;
-  unique_paths?: number;
-  bytes?: number;
-  last_seen?: number | null;
-  status?: number;
-  conditional?: number;
-  share?: number;
+  unique_paths: number;
+  bytes: number;
+  last_seen: string;
+  share: number;
 }
 
 /**
@@ -506,8 +513,9 @@ export function AgentDetail({
   });
 
   const catalog = useQuery({
-    queryKey: ["catalog", "agents"],
-    queryFn: async () => (await api.get<CatalogEntry[]>("/api/agents/catalog")).data,
+    queryKey: bench.key("agents/catalog"),
+    queryFn: async () => (await api.get<CatalogEntry[]>("/api/agents/catalog", bench.env)).data,
+    enabled: bench.ready,
     staleTime: 60 * 60 * 1000,
   });
 
@@ -577,10 +585,10 @@ export function AgentDetail({
             <dd>
               <VerifiedMark state={agent.verified} />{" "}
               {agent.verified === "verified"
-                ? "Verified against the operator's published IP ranges"
+                ? `${pct((agent.verified_pct ?? 0) / 100)} of fetches came from the operator's published addresses`
                 : agent.verified === "failed"
-                  ? "Claimed this name from an IP address the operator does not publish"
-                  : "No published IP ranges to check against"}
+                  ? "No fetch came from an address the operator publishes"
+                  : "The operator publishes no addresses to check against"}
             </dd>
             <dt>Your robots.txt</dt>
             <dd>{robotsWord(robots)}</dd>

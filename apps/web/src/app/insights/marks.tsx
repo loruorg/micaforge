@@ -23,7 +23,7 @@ import type {
   InvestigationStatus,
 } from "../../lib/api";
 import { num, pct } from "../../lib/format";
-import { asFraction } from "../record/TopSheets";
+import { fromPercent } from "../record/TopSheets";
 import {
   IconAlert,
   IconCheck,
@@ -141,7 +141,7 @@ export const isAiMetric = (metric: string): boolean =>
  */
 export function figure(metric: string, v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "–";
-  if (metric === "bounce_rate") return pct(asFraction(v));
+  if (metric === "bounce_rate") return pct(fromPercent(v));
   if (Number.isInteger(v) || Math.abs(v) >= 100) return num(v);
   return v.toFixed(1);
 }

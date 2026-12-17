@@ -332,6 +332,19 @@ matches. The tracker stamps these per page, and pages after the first read `inte
 Every other condition matches single events. Goal and funnel step conditions always
 match single events. An AI agent fetch has no visit, so its own row decides.
 
+A breakdown, report or session list reads these dimensions the same way: a visit counts
+under its first event's value. A hit whose `channel` is `internal` (a referrer on one of
+the site's own hosts, its `www.` and sub-domains and `settings.domains` included, or a
+checkout or sign-in host handing the visitor back) names no source: `source`,
+`referrer_host` and `referrer` read empty for it. Ingest stores it with an empty
+`source`; rows stored before that are read the same way.
+
+Rates are percentages, 0 to 100 (`bounce_rate`, `conversion_rate`, `verified_pct`,
+`exit_rate`, `rate`, `delta_pct`). A `share` or `drop_off` is a fraction, 0 to 1.
+
+A time series may end in a bucket that has not ended yet. Clients draw it marked
+"So far" and read no peak, rise or fall from it.
+
 ### 3.3 Endpoints
 
 **Ingest** (no auth; CORS `*`)
@@ -396,19 +409,29 @@ GET /api/stats/report            ?dimensions=a,b (0–4) &metrics=x,y (1–10) &
                                  &order_by=-x,a &offset= &totals=true|false &goal=<id|name>:
                                  { dimensions, metrics, rows: [{ dimensions, metrics, previous? }],
                                  row_count, totals, previous_totals }; a session counts under each
-                                 combination it touched; totals ignore having
+                                 combination it touched (a visit dimension under its first
+                                 event's value, §3.2); totals ignore having
 GET /api/stats/realtime          last 5 min: live visitors, live agents, current pages; plus
                                  window_minutes, visitors_in_window, agent_fetches_in_window,
                                  top_countries, top_agents
-GET /api/stats/pages             pages with entries, exits, scroll, time
-GET /api/stats/sources           channels → sources → campaigns, hierarchical
+GET /api/stats/pages             pages with entries, exits, exit_rate (exits over pageviews), scroll, time
+GET /api/stats/sources           channels → sources → campaigns, hierarchical; ?dimension=channel
+                                 for human traffic adds conversions and conversion_rate per row and
+                                 the site's conversion_rate, against any of the site's goals (null
+                                 with no goal)
 GET /api/stats/locations         country/region/city + map geometry keys
 GET /api/stats/devices           browser/os/device/screen
 GET /api/stats/performance       LCP/CLS/INP/FCP/TTFB p50/p75/p95 by dimension
-GET /api/stats/goals             conversions, rate, revenue per goal
-GET /api/stats/funnel/:id        step counts, drop-off, median seconds from the previous step,
-                                 per-step sessions
-GET /api/stats/journeys          Sankey nodes+links, depth configurable
+GET /api/stats/goals             { goals: [{ id, name, conversions, visitors, rate, revenue, trend }],
+                                 conversions, converting_visitors, conversion_rate, revenue,
+                                 sessions, visitors }; every rate is converting visitors over
+                                 visitors; the site's counts a visitor who met any goal once
+                                 (null with no goal)
+GET /api/stats/funnel/:id        steps: [{ index, label, detail, visitors, rate, drop_off (a
+                                 fraction of the step before), drop_count,
+                                 median_seconds_from_previous }], entered, completed,
+                                 conversion_rate; ?step=&sessions=1 lists sessions
+GET /api/stats/journeys          Sankey nodes+links ({ value, sessions }), depth configurable
 GET /api/stats/retention         cohort grid
 GET /api/stats/events            custom event names, counts, property breakdowns
 GET /api/stats/errors            grouped by fingerprint, with sparkline, totals and facets;
@@ -431,15 +454,24 @@ GET /api/export/raw              ZIP of raw events, errors, web vitals (csv|json
 **Agent + Citation Gap (the wedge)**
 ```
 GET /api/agents/overview         fetches, unique agents, verified share, bytes, top operators
-GET /api/agents/breakdown        ?dimension=agent_id|operator|purpose|pathname|status
+GET /api/agents/breakdown        ?dimension=agent_id|operator|purpose|pathname|status: key, label,
+                                 fetches, unique_paths, bytes, verified_pct, last_seen, share; a
+                                 catalog crawler's row adds operator, purpose, docs_url,
+                                 respects_robots, verified (verified | unverified: nothing to check
+                                 against | failed: no fetch passed) and robots_allowed (the site
+                                 root's robots.txt rule: true, false, null for no rule)
 GET /api/agents/timeseries       crawl volume over time, per agent
 GET /api/agents/coverage         per URL: first_crawl, last_crawl, fetch_count, freshness_gap_hours, agents[]
 GET /api/agents/catalog          the known-agent catalog with docs links
-GET /api/citation-gap            per URL: agent_fetches, answer_arrivals, ratio, verdict
+GET /api/citation-gap            per URL: agent_fetches, answer_arrivals, ratio, verdict. Every
+                                 Citation Gap, decay and coverage report leaves out robots.txt,
+                                 llms.txt, llms-full.txt, ads.txt, sitemaps, /.well-known/ and
+                                 similar machine files: they are not pages
 GET /api/citation-gap/summary    site-level: taken, returned, gap ratio, trend
-GET /api/policy                  robots.txt + llms.txt as parsed, per-agent allow/deny
+GET /api/policy                  robots.txt + llms.txt as parsed (each with url, fetched_at),
+                                 per-agent allow/deny
 GET /api/policy/violations       agents that fetched a path their robots rule disallowed
-POST /api/policy/refetch         re-read robots.txt / llms.txt now
+POST /api/policy/refetch         ?site= re-read robots.txt / llms.txt now
 GET  /api/content/decay          pages whose human traffic fell while agent traffic held
 ```
 

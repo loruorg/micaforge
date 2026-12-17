@@ -38,7 +38,7 @@ has its label, size and the percentage per period.",
         envelope_tool(
             "get_journeys",
             "The paths people take through the site, as a graph: nodes are pages at each step of \
-a session, links are moves from one page to the next, each with the visitors who made it. \
+a session, links are moves from one page to the next, each with the sessions that made it. \
 `start` anchors the graph to sessions that began on that path.",
             &[
                 (
@@ -55,7 +55,8 @@ a session, links are moves from one page to the next, each with the visitors who
         envelope_tool(
             "get_goal_conversions",
             "Conversions per configured goal over the window: conversions, converting visitors, \
-the conversion rate, revenue and a per-bucket trend, plus the site's sessions and visitors. \
+the conversion rate (converting visitors over visitors, a percentage), revenue and a \
+per-bucket trend, plus the site's sessions, visitors and its rate for any goal. \
 Use `run_report` with `goal` to split one goal's conversions by dimensions.",
             &[],
             &[],

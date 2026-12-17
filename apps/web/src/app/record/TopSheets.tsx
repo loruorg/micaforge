@@ -101,19 +101,12 @@ export function rangeLabel(range: string): string {
 export const isMeasuredRange = (range: string) => range.indexOf("..") > 0;
 
 /**
- * Shares and rates cross the wire either as a fraction or as a percentage
- * depending on the endpoint, and the contract does not settle it. Reading a
- * value above 1 as a percentage is the only interpretation that cannot turn a
- * 42% bounce rate into 4,200%.
+ * A rate the API sends as a percentage (0 to 100: `bounce_rate`,
+ * `verified_pct`, `delta_pct`, `conversion_rate`), as the fraction `pct`
+ * formats. A `share` is already a fraction and is read as it is.
  */
-export function asFraction(v: number | null | undefined): number | null {
-  if (v == null || !Number.isFinite(v)) return null;
-  return Math.abs(v) > 1 ? v / 100 : v;
-}
-
-export function asPercent(v: number | null | undefined): number | null {
-  const f = asFraction(v);
-  return f == null ? null : f * 100;
+export function fromPercent(v: number | null | undefined): number | null {
+  return v == null || !Number.isFinite(v) ? null : v / 100;
 }
 
 /** Epoch values arrive in seconds from some stores and milliseconds from others. */
@@ -175,6 +168,37 @@ interface BenchSheetProps {
   emptyBody: string;
   onDrill: (row: BreakdownRow) => void;
   drillHint: string;
+  /** Reads the rows from somewhere other than the pageview breakdown. */
+  load?: (q: RecordQuery, limit: number) => Promise<BreakdownRow[]>;
+}
+
+/** One row of `GET /api/stats/events`. */
+interface CustomEventRow {
+  name: string;
+  count: number;
+  visitors: number;
+}
+
+/**
+ * Custom events as breakdown rows. A pageview breakdown by event name counts
+ * pageviews, which carry no event name, so the events come from their own
+ * register: `pageviews` holds the times fired and `share` the share of the
+ * period's visitors who fired it.
+ */
+async function loadEvents(q: RecordQuery, limit: number): Promise<BreakdownRow[]> {
+  const res = await api.get<{ visitors: number; rows: CustomEventRow[] }>(
+    "/api/stats/events",
+    baseEnvelope(q, { limit }),
+  );
+  const all = res.data.visitors;
+  return res.data.rows.map((r) => ({
+    key: r.name,
+    label: r.name,
+    visitors: r.visitors,
+    sessions: 0,
+    pageviews: r.count,
+    share: all > 0 ? r.visitors / all : 0,
+  })) as BreakdownRow[];
 }
 
 function BenchSheet({
@@ -189,6 +213,7 @@ function BenchSheet({
   emptyBody,
   onDrill,
   drillHint,
+  load,
 }: BenchSheetProps) {
   const query = useQuery({
     queryKey: statsKey(`breakdown:${dimension}`, q.siteId, q.range, q.audience, q.filtersJson, limit),
@@ -196,9 +221,11 @@ function BenchSheet({
     // ones land, so they count, morph and reorder from the old state.
     placeholderData: keepPreviousData,
     queryFn: () =>
-      api
-        .get<BreakdownRow[]>("/api/stats/breakdown", baseEnvelope(q, { dimension, limit }))
-        .then((r) => r.data),
+      load
+        ? load(q, limit)
+        : api
+            .get<BreakdownRow[]>("/api/stats/breakdown", baseEnvelope(q, { dimension, limit }))
+            .then((r) => r.data),
     enabled: q.siteId != null,
     staleTime: 30_000,
   });
@@ -257,7 +284,7 @@ function BenchSheet({
 /* ── column sets ─────────────────────────────────────────────────────────────
    Each table answers its own question, so no two share a column set. */
 
-const shareOf = (r: BreakdownRow): number | undefined => asFraction(r.share) ?? undefined;
+const shareOf = (r: BreakdownRow): number | undefined => r.share;
 
 const visitorsCol: Column<BreakdownRow> = {
   key: "visitors",
@@ -425,6 +452,7 @@ export function TopSheets({
       {
         title: "Events",
         dimension: "event_name",
+        load: loadEvents,
         width: "full" as Width,
         seeAll: `${base}/events`,
         limit: 6,
@@ -457,7 +485,7 @@ export function TopSheets({
             head: "Share of visitors",
             numeric: true,
             width: "10rem",
-            render: (r: BreakdownRow) => <span className="mf-data">{pct(asFraction(r.share))}</span>,
+            render: (r: BreakdownRow) => <span className="mf-data">{pct(r.share)}</span>,
           },
         ] as Column<BreakdownRow>[],
       },
@@ -485,6 +513,7 @@ export function TopSheets({
           emptyBody={s.emptyBody}
           drillHint={s.drillHint}
           onDrill={s.onRow}
+          load={"load" in s ? s.load : undefined}
         />
       ))}
     </div>

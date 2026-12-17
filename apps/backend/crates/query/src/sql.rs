@@ -1058,21 +1058,20 @@ pub fn scope_predicate_over(
 /// `timestamp`.
 ///
 /// `extra_key` adds one grouping column, `bkey`, which is how a breakdown
-/// attributes a session to each dimension value it touched.
+/// attributes a session to each dimension value it touched. A dimension that
+/// describes the visit (channel, source, referrer, campaign) takes the value of
+/// the session's first event instead, the same reading a filter on it uses, so
+/// a row and the filter that row drills into count the same sessions.
 ///
 /// `conversion` adds an `is_conversion` column, which is what
 /// [`micaforge_core::Metric::Conversions`] and `ConversionRate` read.
 pub fn sessions_subquery(
     env: &QueryEnvelope,
-    extra_key: Option<(&str, Vec<Param>)>,
+    extra_key: Option<&Dimension>,
     conversion: Option<(&str, Vec<Param>)>,
 ) -> Result<(String, Vec<Param>)> {
     let keys: Vec<RollupKey> = extra_key
-        .map(|(expr, params)| RollupKey {
-            alias: "bkey".to_string(),
-            expr: expr.to_string(),
-            params,
-        })
+        .map(|d| RollupKey::of(d, "bkey".to_string()))
         .into_iter()
         .collect();
     rollup(env, keys, conversion)
@@ -1082,21 +1081,17 @@ pub fn sessions_subquery(
 /// in the order given.
 ///
 /// A session is attributed to every combination of values it touched, which is
-/// what lets a report read "sessions by channel and country" off one scan. Each
-/// key is `(expression, parameters)`, as [`Dimension::column_expr`] returns it.
+/// what lets a report read "sessions by channel and country" off one scan. A
+/// visit dimension reads the session's first event, as in [`sessions_subquery`].
 pub fn sessions_subquery_keys(
     env: &QueryEnvelope,
-    keys: &[(String, Vec<Param>)],
+    keys: &[Dimension],
     conversion: Option<(&str, Vec<Param>)>,
 ) -> Result<(String, Vec<Param>)> {
     let keys = keys
         .iter()
         .enumerate()
-        .map(|(i, (expr, params))| RollupKey {
-            alias: format!("bkey{i}"),
-            expr: expr.clone(),
-            params: params.clone(),
-        })
+        .map(|(i, d)| RollupKey::of(d, format!("bkey{i}")))
         .collect();
     rollup(env, keys, conversion)
 }
@@ -1109,6 +1104,20 @@ struct RollupKey {
     expr: String,
     /// Its bind parameters, in order.
     params: Vec<Param>,
+    /// Read off the session's first event rather than grouped per value.
+    first: bool,
+}
+
+impl RollupKey {
+    fn of(d: &Dimension, alias: String) -> Self {
+        let (expr, params) = d.column_expr();
+        RollupKey {
+            alias,
+            expr,
+            params: params.into_iter().map(Param::Str).collect(),
+            first: describes_visit(d),
+        }
+    }
 }
 
 /// The rollup behind [`sessions_subquery`] and [`sessions_subquery_keys`].
@@ -1138,10 +1147,25 @@ fn rollup(
     let mut inner_extras: Vec<String> = Vec::new();
 
     for key in keys {
-        inner_extras.push(format!("{} AS {}", key.expr, key.alias));
         params.extend(key.params);
-        select_head.push_str(&format!("{},\n  ", key.alias));
-        group.push_str(&format!(", {}", key.alias));
+        if key.first {
+            inner_extras.push(format!("{} AS {}_raw", key.expr, key.alias));
+            select_head.push_str(&format!("argMin({0}_raw, key_at) AS {0},\n  ", key.alias));
+        } else {
+            inner_extras.push(format!("{} AS {}", key.expr, key.alias));
+            select_head.push_str(&format!("{},\n  ", key.alias));
+            group.push_str(&format!(", {}", key.alias));
+        }
+    }
+    // The visit columns below, read off each session's first event. Evaluated
+    // one level down for the reason given above; `key_at` is the event time
+    // under a name no session-level alias shadows.
+    inner_extras.push("timestamp AS key_at".to_string());
+    for (alias, column) in [
+        ("first_source", Dimension::Source),
+        ("first_referrer_host", Dimension::ReferrerHost),
+    ] {
+        inner_extras.push(format!("{} AS {alias}", column.column_expr().0));
     }
 
     let mut conv_col = String::new();
@@ -1181,12 +1205,12 @@ fn rollup(
   argMin(pathname, timestamp) AS entry_path,
   argMax(pathname, timestamp) AS exit_path,
   any(hostname) AS hostname,
-  any(toString(channel)) AS channel,
-  any(toString(source)) AS source,
-  any(referrer_host) AS referrer_host,
-  any(utm_source) AS utm_source,
-  any(utm_medium) AS utm_medium,
-  any(utm_campaign) AS utm_campaign,
+  argMin(toString(channel), key_at) AS channel,
+  argMin(first_source, key_at) AS source,
+  argMin(first_referrer_host, key_at) AS referrer_host,
+  argMin(utm_source, key_at) AS utm_source,
+  argMin(utm_medium, key_at) AS utm_medium,
+  argMin(utm_campaign, key_at) AS utm_campaign,
   any(trimBoth(toString(country))) AS country,
   any(toString(region)) AS region,
   any(city) AS city,
@@ -1683,13 +1707,9 @@ mod tests {
         )
         .unwrap();
         let (conversion, conversion_params) = goal.predicate().unwrap();
-        let (key_expr, key_params) = Dimension::parse("props.plan").unwrap().column_expr();
-        let (sql, params) = sessions_subquery(
-            &env,
-            Some((&key_expr, key_params.into_iter().map(Param::Str).collect())),
-            Some((&conversion, conversion_params)),
-        )
-        .unwrap();
+        let plan = Dimension::parse("props.plan").unwrap();
+        let (sql, params) =
+            sessions_subquery(&env, Some(&plan), Some((&conversion, conversion_params))).unwrap();
         balanced(
             &sql,
             &params,
@@ -1741,6 +1761,41 @@ mod tests {
     }
 
     /// A limit a caller can name is still a limit this crate chooses.
+    /// A breakdown by source counts each visit once, under the source its
+    /// first event arrived from, never under the site's own pages after it.
+    #[test]
+    fn a_visit_dimension_is_read_off_the_first_event() {
+        let env = envelope();
+        let (sql, params) = sessions_subquery(&env, Some(&Dimension::Source), None).unwrap();
+        assert_eq!(placeholder_count(&sql), params.len(), "{sql}");
+        assert!(sql.contains("argMin(bkey_raw, key_at) AS bkey"), "{sql}");
+        assert!(sql.contains("GROUP BY site_id, session_id"), "{sql}");
+        assert!(!sql.contains("session_id, bkey"), "{sql}");
+        assert!(
+            sql.contains("argMin(toString(channel), key_at) AS channel"),
+            "{sql}"
+        );
+
+        let (sql, _) = sessions_subquery(&env, Some(&Dimension::Browser), None).unwrap();
+        assert!(sql.contains("GROUP BY site_id, session_id, bkey"), "{sql}");
+    }
+
+    /// The site's own pages are navigation, not a source.
+    #[test]
+    fn an_internal_hit_names_no_source() {
+        for d in [
+            Dimension::Source,
+            Dimension::ReferrerHost,
+            Dimension::Referrer,
+        ] {
+            let (expr, _) = d.column_expr();
+            assert!(
+                expr.starts_with("if(toString(channel) = 'internal', '',"),
+                "{expr}"
+            );
+        }
+    }
+
     #[test]
     fn paging_is_clamped() {
         let mut b = QueryBuilder::new(Table::Events);

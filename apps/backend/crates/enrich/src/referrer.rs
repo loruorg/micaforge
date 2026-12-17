@@ -379,8 +379,8 @@ fn build(table: &'static [(&'static str, &'static str)]) -> HashMap<&'static str
 ///   server-side hit). A bare host, a full URL and an `android-app://` URI all
 ///   work; anything unparseable is treated as no referrer.
 /// - `url` is the page URL, read only for its campaign parameters.
-/// - `site_host` is the site's own domain, used for the self-referral check.
-///   Pass `""` to skip it.
+/// - `site_hosts` are the site's own hostnames (its domain and any extra ones
+///   it is served from), used for the self-referral check. Pass `&[]` to skip it.
 /// - `answer_engine_lookup` maps a normalised referrer host to a catalogue slug
 ///   (`"chatgpt.com"` → `Some("chatgpt")`). See the module docs for why this is
 ///   a callback.
@@ -390,14 +390,14 @@ fn build(table: &'static [(&'static str, &'static str)]) -> HashMap<&'static str
 /// # use micaforge_core::Channel;
 /// let url = url::Url::parse("https://example.com/docs").unwrap();
 /// let lookup = |host: &str| (host == "chatgpt.com").then_some("chatgpt");
-/// let a = attribute(Some("https://chatgpt.com/"), &url, "example.com", &lookup);
+/// let a = attribute(Some("https://chatgpt.com/"), &url, &["example.com"], &lookup);
 /// assert_eq!(a.channel, Channel::AnswerEngine);
 /// assert_eq!(a.source, "chatgpt");
 /// ```
 pub fn attribute(
     referrer: Option<&str>,
     url: &Url,
-    site_host: &str,
+    site_hosts: &[&str],
     answer_engine_lookup: &dyn Fn(&str) -> Option<&'static str>,
 ) -> Attribution {
     let utm = parse_utm(url);
@@ -438,11 +438,7 @@ pub fn attribute(
         // new reader, so it is filed as internal rather than as acquisition.
         // First, because `accounts.google.com` would otherwise read as search.
         if is_return_host(&referrer_host) {
-            return Attribution {
-                channel: Channel::Internal,
-                source: referrer_host.clone(),
-                referrer_host,
-            };
+            return internal(referrer_host);
         }
 
         // 3. The wedge. Checked before search, because several answer engines
@@ -481,12 +477,11 @@ pub fn attribute(
         // 7. Our own site. A self-referral is a real event — it is what an
         //    outbound-link click back to the page looks like — so it gets its
         //    own channel rather than being counted as a fresh direct visit.
-        if same_site(&referrer_host, site_host) {
-            return Attribution {
-                channel: Channel::Internal,
-                source: referrer_host.clone(),
-                referrer_host,
-            };
+        if site_hosts
+            .iter()
+            .any(|host| same_site(&referrer_host, host))
+        {
+            return internal(referrer_host);
         }
 
         return Attribution {
@@ -508,6 +503,16 @@ pub fn attribute(
 
     Attribution {
         channel: Channel::Direct,
+        source: String::new(),
+        referrer_host,
+    }
+}
+
+/// Navigation inside the site, or back to it from a checkout or sign-in. It
+/// names no source: the site did not send itself a visitor.
+fn internal(referrer_host: String) -> Attribution {
+    Attribution {
+        channel: Channel::Internal,
         source: String::new(),
         referrer_host,
     }
@@ -801,7 +806,7 @@ mod tests {
     }
 
     fn attribute_for(referrer: Option<&str>, url: &str) -> Attribution {
-        attribute(referrer, &page(url), "example.com", &answer_engines)
+        attribute(referrer, &page(url), &["example.com"], &answer_engines)
     }
 
     // -- returns from checkout and sign-in -----------------------------------
@@ -1019,11 +1024,31 @@ mod tests {
     }
 
     #[test]
+    fn a_self_referral_names_no_source() {
+        let a = attribute_for(Some("https://www.example.com/a"), "https://example.com/b");
+        assert_eq!(a.channel, Channel::Internal);
+        assert_eq!(a.source, "");
+    }
+
+    #[test]
+    fn an_extra_site_hostname_is_internal() {
+        let a = attribute(
+            Some("https://example.de/preise"),
+            &page("https://example.com/pricing"),
+            &["example.com", "example.de"],
+            &answer_engines,
+        );
+        assert_eq!(a.channel, Channel::Internal);
+        assert_eq!(a.source, "");
+        assert_eq!(a.referrer_host, "example.de");
+    }
+
+    #[test]
     fn a_different_github_pages_site_is_not_internal() {
         let a = attribute(
             Some("https://someone-else.github.io/"),
             &page("https://ours.github.io/"),
-            "ours.github.io",
+            &["ours.github.io"],
             &answer_engines,
         );
         assert_eq!(a.channel, Channel::Referral);

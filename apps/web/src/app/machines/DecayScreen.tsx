@@ -24,15 +24,13 @@ import type { MachineEnv } from "./AgentDetail";
 interface DecayRow {
   path: string;
   title: string;
-  human_now: number;
-  human_before: number;
-  agent_now: number;
-  agent_before: number;
-  answer_arrivals?: number;
-  last_modified?: number | null;
-  /** Optional per-bucket series; a two-point trace is drawn without them. */
-  human_trace?: number[];
-  agent_trace?: number[];
+  /** Pageviews by people in this window and the one before it. */
+  human_pageviews: number;
+  human_pageviews_prev: number;
+  /** AI crawler fetches in this window and the one before it. */
+  agent_fetches: number;
+  agent_fetches_prev: number;
+  answer_arrivals: number;
 }
 
 /* ── the row chart ──────────────────────────────────────────────────────── */
@@ -169,10 +167,10 @@ function DecaySheet({ bench, q }: { bench: MachineEnv; q: ReturnType<typeof useD
     let machine = 0;
     let reader = 0;
     for (const r of q.data ?? []) {
-      for (const v of r.agent_trace?.length ? r.agent_trace : [r.agent_before, r.agent_now]) {
+      for (const v of [r.agent_fetches_prev, r.agent_fetches]) {
         if (v > machine) machine = v;
       }
-      for (const v of r.human_trace?.length ? r.human_trace : [r.human_before, r.human_now]) {
+      for (const v of [r.human_pageviews_prev, r.human_pageviews]) {
         if (v > reader) reader = v;
       }
     }
@@ -187,13 +185,13 @@ function DecaySheet({ bench, q }: { bench: MachineEnv; q: ReturnType<typeof useD
         sort.by === "path"
           ? r.path
           : sort.by === "readers"
-            ? r.human_now
+            ? r.human_pageviews
             : sort.by === "machines"
-              ? r.agent_now
+              ? r.agent_fetches
               : sort.by === "shift"
-                ? (delta(r.agent_now, r.agent_before) ?? 0)
-                : // visitors lost, as a count rather than a rate
-                  Math.max(0, r.human_before - r.human_now),
+                ? (delta(r.agent_fetches, r.agent_fetches_prev) ?? 0)
+                : // pageviews lost, as a count rather than a rate
+                  Math.max(0, r.human_pageviews_prev - r.human_pageviews),
       sort.dir,
     );
   }, [q.data, sort.by, sort.dir]);
@@ -210,7 +208,6 @@ function DecaySheet({ bench, q }: { bench: MachineEnv; q: ReturnType<typeof useD
           </span>
           <span className="mf-wedge-stack__sub">
             {r.title || "untitled"}
-            {r.last_modified ? ` · changed ${ago(r.last_modified)}` : ""}
           </span>
         </span>
       ),
@@ -220,39 +217,39 @@ function DecaySheet({ bench, q }: { bench: MachineEnv; q: ReturnType<typeof useD
       head: "Trend",
       render: (r) => (
         <RowTrace
-          machines={r.agent_trace?.length ? r.agent_trace : [r.agent_before, r.agent_now]}
-          readers={r.human_trace?.length ? r.human_trace : [r.human_before, r.human_now]}
+          machines={[r.agent_fetches_prev, r.agent_fetches]}
+          readers={[r.human_pageviews_prev, r.human_pageviews]}
           machineFull={scale.machine}
           readerFull={scale.reader}
-          label={`${r.path}: crawler fetches ${num(r.agent_before)} to ${num(r.agent_now)}, visitors ${num(
-            r.human_before,
-          )} to ${num(r.human_now)}`}
+          label={`${r.path}: crawler fetches ${num(r.agent_fetches_prev)} to ${num(r.agent_fetches)}, pageviews ${num(
+            r.human_pageviews_prev,
+          )} to ${num(r.human_pageviews)}`}
         />
       ),
     },
     {
       key: "readers",
-      head: sort.head("readers", "Visitors now"),
+      head: sort.head("readers", "Pageviews now"),
       numeric: true,
-      render: (r) => <span className="mf-data">{num(r.human_now)}</span>,
+      render: (r) => <span className="mf-data">{num(r.human_pageviews)}</span>,
     },
     {
       key: "lost",
-      head: sort.head("lost", "Visitor change"),
+      head: sort.head("lost", "Pageview change"),
       numeric: true,
-      render: (r) => <Change now={r.human_now} before={r.human_before} tone="reader" />,
+      render: (r) => <Change now={r.human_pageviews} before={r.human_pageviews_prev} tone="reader" />,
     },
     {
       key: "machines",
       head: sort.head("machines", "Fetches now"),
       numeric: true,
-      render: (r) => <span className="mf-data">{num(r.agent_now)}</span>,
+      render: (r) => <span className="mf-data">{num(r.agent_fetches)}</span>,
     },
     {
       key: "shift",
       head: sort.head("shift", "Fetch change"),
       numeric: true,
-      render: (r) => <Change now={r.agent_now} before={r.agent_before} tone="machine" />,
+      render: (r) => <Change now={r.agent_fetches} before={r.agent_fetches_prev} tone="machine" />,
     },
     {
       key: "back",
@@ -271,7 +268,7 @@ function DecaySheet({ bench, q }: { bench: MachineEnv; q: ReturnType<typeof useD
     <Panel>
       <PanelHead
         title="Losing visitors, still crawled"
-        note="A page can keep every AI crawler it ever had and quietly lose its human visitors. These are the pages doing that, ranked by visitors lost. Each series uses one scale for the whole column, so the rows compare. Select a row to open the Citation gap filtered to that page."
+        note="A page can keep every AI crawler it ever had and quietly lose its human visitors. These are the pages doing that, ranked by pageviews lost. Each series uses one scale for the whole column, so the rows compare. Select a row to open the Citation gap filtered to that page."
       />
       <div className="mf-wedge__body">
         <p className="mf-rowtrace__legend">
@@ -292,7 +289,7 @@ function DecaySheet({ bench, q }: { bench: MachineEnv; q: ReturnType<typeof useD
         empty={
           <Empty
             title="No page is losing visitors"
-            body="Decay compares each page with the previous period of the same length. No known page lost human visitors while AI crawlers held or increased their fetches. That is a result, not missing data."
+            body="Decay compares each page with the previous period of the same length. No known page lost human pageviews while AI crawlers held or increased their fetches. That is a result, not missing data."
           />
         }
       >
@@ -317,10 +314,10 @@ function DecaySheet({ bench, q }: { bench: MachineEnv; q: ReturnType<typeof useD
 function DecayTotals({ q }: { q: ReturnType<typeof useDecay> }) {
   const totals = useMemo(() => {
     const rows = q.data ?? [];
-    const lost = rows.reduce((a, r) => a + Math.max(0, r.human_before - r.human_now), 0);
-    const before = rows.reduce((a, r) => a + r.human_before, 0);
-    const fetches = rows.reduce((a, r) => a + r.agent_now, 0);
-    const fetchesBefore = rows.reduce((a, r) => a + r.agent_before, 0);
+    const lost = rows.reduce((a, r) => a + Math.max(0, r.human_pageviews_prev - r.human_pageviews), 0);
+    const before = rows.reduce((a, r) => a + r.human_pageviews_prev, 0);
+    const fetches = rows.reduce((a, r) => a + r.agent_fetches, 0);
+    const fetchesBefore = rows.reduce((a, r) => a + r.agent_fetches_prev, 0);
     const returned = rows.reduce((a, r) => a + (r.answer_arrivals ?? 0), 0);
     return { pages: rows.length, lost, before, fetches, fetchesBefore, returned };
   }, [q.data]);
@@ -346,9 +343,9 @@ function DecayTotals({ q }: { q: ReturnType<typeof useDecay> }) {
               { key: "pages", label: "Pages decaying", value: num(totals.pages) },
               {
                 key: "lost",
-                label: "Visitors lost",
+                label: "Pageviews lost",
                 value: num(totals.lost),
-                note: totals.before ? `${pct(totals.lost / totals.before)} of their visitors` : undefined,
+                note: totals.before ? `${pct(totals.lost / totals.before)} of their pageviews` : undefined,
               },
               {
                 key: "fetches",

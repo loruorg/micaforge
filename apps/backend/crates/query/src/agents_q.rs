@@ -202,6 +202,42 @@ pub struct AgentBreakdownRow {
     /// behaviour; what it actually did is measured separately.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub respects_robots: Option<bool>,
+    /// Whether this crawler's claim was checked, when the row is one crawler
+    /// the catalog names. See [`Verification`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verified: Option<Verification>,
+    /// What this site's `robots.txt` says to this crawler at the site root:
+    /// `true` allowed, `false` disallowed, `null` no rule reaches it. Filled by
+    /// the route, which holds the site's policy; absent on other groupings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub robots_allowed: Option<Option<bool>>,
+}
+
+/// Whether a crawler's claimed name was checked against its operator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verification {
+    /// Some of its fetches came from the operator's published addresses.
+    Verified,
+    /// The operator publishes no addresses or reverse-DNS names, so the claim
+    /// cannot be checked.
+    Unverified,
+    /// The operator can be checked and none of the fetches passed.
+    Failed,
+}
+
+impl Verification {
+    /// Read a crawler's verified share, 0 to 100, against whether its operator
+    /// gives any way to check it: published ranges or a reverse-DNS suffix.
+    pub fn read(checkable: bool, verified_pct: f64) -> Self {
+        if verified_pct > 0.0 {
+            Verification::Verified
+        } else if checkable {
+            Verification::Failed
+        } else {
+            Verification::Unverified
+        }
+    }
 }
 
 /// Fill the catalog-derived columns for a row that groups by `agent_id`.
@@ -224,6 +260,10 @@ fn enrich_from_catalog(dimension: &str, row: &mut AgentBreakdownRow) {
         Some(micaforge_agents::catalog::purpose_display(def.purpose.as_str()).to_string());
     row.docs_url = def.docs_url.map(str::to_string);
     row.respects_robots = Some(def.respects_robots);
+    row.verified = Some(Verification::read(
+        def.publishes_ranges() || !def.rdns_suffixes.is_empty(),
+        row.verified_pct,
+    ));
 }
 
 #[derive(Debug, Row, Deserialize)]
@@ -306,6 +346,8 @@ LIMIT {limit} OFFSET {offset}",
                 purpose_label: None,
                 docs_url: None,
                 respects_robots: None,
+                verified: None,
+                robots_allowed: None,
             };
             enrich_from_catalog(column, &mut row);
             row
@@ -610,7 +652,7 @@ FROM (
            argMax(robots_directive, updated_at) AS rd,
            toInt64(ifNull({modified}, 0)) AS lm
     FROM page_index
-    WHERE site_id = ?
+    WHERE site_id = ? AND {pages_only}
     GROUP BY pathname
   ) AS p
   LEFT JOIN (
@@ -627,6 +669,7 @@ FROM (
 ){where_clause}
 ORDER BY fetch_count DESC, pathname ASC
 LIMIT {limit} OFFSET {offset}",
+        pages_only = crate::gap::PAGES_ONLY,
         modified = millis("max(last_modified)"),
         first = millis("min(timestamp)"),
         last = millis("max(timestamp)"),
@@ -681,5 +724,19 @@ fn derive_robots(directive: &str) -> i8 {
         0
     } else {
         1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Verification;
+
+    /// GPTBot's operator publishes ranges, so a fetch from elsewhere failed
+    /// the check; a crawler with nothing to check against is unverified.
+    #[test]
+    fn verification_reads_the_share_against_what_can_be_checked() {
+        assert_eq!(Verification::read(true, 96.9), Verification::Verified);
+        assert_eq!(Verification::read(true, 0.0), Verification::Failed);
+        assert_eq!(Verification::read(false, 0.0), Verification::Unverified);
     }
 }

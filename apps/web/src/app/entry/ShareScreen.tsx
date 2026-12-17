@@ -662,7 +662,7 @@ export function ShareScreen() {
                     {
                       key: "verified",
                       label: "Verified",
-                      value: agents.isPending ? "–" : pct(agents.data?.verified_pct ?? 0),
+                      value: agents.isPending ? "–" : pct((agents.data?.verified_pct ?? 0) / 100),
                       note: "matched a published range",
                     },
                     {

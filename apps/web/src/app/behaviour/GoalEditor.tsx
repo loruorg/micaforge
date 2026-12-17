@@ -23,6 +23,7 @@ import { ApiError, api } from "../../lib/api";
 import { useSite } from "../providers";
 import { Button, Panel, PanelHead } from "../../components/react/ui";
 import { IconAlert, IconChevron, IconClose, IconPlus } from "../../components/react/icons";
+import { writeConditions } from "./goalRule";
 
 /* ── the shape of a goal ─────────────────────────────────────────────────── */
 
@@ -41,7 +42,6 @@ export interface GoalConditions {
   value?: string;
   event_name?: string;
   props?: PropCondition[];
-  currency?: string;
   min_value?: number | null;
 }
 
@@ -94,7 +94,6 @@ export function GoalEditor({
   const [value, setValue] = useState(goal?.conditions.value ?? "");
   const [eventName, setEventName] = useState(goal?.conditions.event_name ?? "");
   const [props, setProps] = useState<PropCondition[]>(goal?.conditions.props ?? []);
-  const [currency, setCurrency] = useState(goal?.conditions.currency ?? "USD");
   const [minValue, setMinValue] = useState(
     goal?.conditions.min_value == null ? "" : String(goal.conditions.min_value),
   );
@@ -141,7 +140,7 @@ export function GoalEditor({
     e.preventDefault();
     setFormError(null);
 
-    const found = validate({ name, kind, op, value, eventName, props, currency, minValue, worth });
+    const found = validate({ name, kind, op, value, eventName, props, minValue, worth });
     setErrors(found);
     if (Object.values(found).some(Boolean)) {
       const first = Object.keys(found).find((k) => found[k]);
@@ -149,13 +148,12 @@ export function GoalEditor({
       return;
     }
 
-    const conditions: GoalConditions =
+    const form: GoalConditions =
       kind === "event"
         ? { event_name: eventName.trim(), props: props.filter((p) => p.key.trim()) }
         : kind === "revenue"
           ? {
               event_name: eventName.trim(),
-              currency: currency.trim().toUpperCase(),
               min_value: minValue.trim() === "" ? null : Number(minValue),
             }
           : { op, value: value.trim() };
@@ -164,7 +162,7 @@ export function GoalEditor({
       site: siteId,
       name: name.trim(),
       kind,
-      conditions,
+      conditions: writeConditions(kind, form),
       value_cents: worth.trim() === "" ? null : Math.round(Number(worth) * 100),
     });
   };
@@ -273,24 +271,6 @@ export function GoalEditor({
 
               {kind === "revenue" ? (
                 <>
-                  <Field
-                    id={`${uid}-currency`}
-                    label="Currency"
-                    hint="Three-letter code."
-                    error={errors.currency}
-                  >
-                    <input
-                      id={`${uid}-currency`}
-                      className="mfb-input mfb-input--data"
-                      value={currency}
-                      maxLength={3}
-                      aria-invalid={errors.currency ? true : undefined}
-                      onChange={(e) => {
-                        setCurrency(e.target.value.toUpperCase());
-                        clearError("currency");
-                      }}
-                    />
-                  </Field>
                   <Field
                     id={`${uid}-minValue`}
                     label="Minimum amount"
@@ -501,7 +481,6 @@ function validate(v: {
   value: string;
   eventName: string;
   props: PropCondition[];
-  currency: string;
   minValue: string;
   worth: string;
 }): Errors {
@@ -533,8 +512,6 @@ function validate(v: {
   }
 
   if (v.kind === "revenue") {
-    if (!/^[A-Za-z]{3}$/.test(v.currency.trim()))
-      e.currency = "Use a three-letter currency code, for example USD.";
     if (v.minValue.trim() !== "") {
       const n = Number(v.minValue);
       if (!Number.isFinite(n)) e.minValue = "The minimum has to be a number.";

@@ -487,7 +487,8 @@ fn build_event_row(
 ) -> EventRow {
     let client = ua::parse(user_agent, sec_ch_ua, sec_ch_ua_platform, sec_ch_ua_mobile);
     let (querystring, url_params) = referrer::strip_and_collect_params(url);
-    let attribution = referrer::attribute(p.r.as_deref(), url, &site.domain, &answer_engine_lookup);
+    let hosts: Vec<&str> = site.hosts.iter().map(String::as_str).collect();
+    let attribution = referrer::attribute(p.r.as_deref(), url, &hosts, &answer_engine_lookup);
     let (props, mut revenue, mut currency) = props_of(p);
     // A trait is a fact about a person, not a sale: a `revenue` trait on an
     // identify call (a customer's company size, say) must never reach the
@@ -1468,9 +1469,8 @@ use crate::client_ip::client_ip;
 struct SiteCtx {
     site_id: u16,
     uuid: Uuid,
-    /// The primary domain, which is also the self-referral check's site host.
-    domain: String,
-    /// Every hostname allowed to write into this site.
+    /// Every hostname allowed to write into this site, the primary domain
+    /// first. Also the self-referral check's site hosts.
     hosts: Vec<String>,
     tz: chrono_tz::Tz,
     trailing_slash: bool,
@@ -1646,7 +1646,7 @@ impl SiteCtx {
         };
 
         let domain = normalise_host(&site.domain);
-        let mut hosts = vec![domain.clone()];
+        let mut hosts = vec![domain];
         // `settings.domains` is the escape hatch for a site served from several
         // hostnames — a docs subdomain, a country domain, a staging host. It is
         // additive: the primary domain is always allowed.
@@ -1678,7 +1678,6 @@ impl SiteCtx {
         SiteCtx {
             site_id: site.site_id_u16(),
             uuid: site.id,
-            domain,
             hosts,
             tz: site.timezone.parse().unwrap_or(chrono_tz::UTC),
             // A site that has not said otherwise keeps `/docs` and `/docs/`
@@ -2822,7 +2821,6 @@ mod tests {
         SiteCtx {
             site_id: 1,
             uuid: Uuid::nil(),
-            domain: normalise_host(domain),
             hosts,
             tz: chrono_tz::UTC,
             trailing_slash: true,

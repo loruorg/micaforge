@@ -76,6 +76,10 @@ pub fn router() -> Router<AppState> {
 /// A site's `robots.txt` as fetched and as parsed.
 #[derive(Debug, Clone, Serialize)]
 struct RobotsView {
+    /// Where the file is read from.
+    url: Option<String>,
+    /// When it was last read. `null` until the first read.
+    fetched_at: Option<DateTime<Utc>>,
     /// False when the site has never been crawled, or served no file.
     present: bool,
     /// The file verbatim. Kept on the wire because a violation report has to be
@@ -96,6 +100,10 @@ struct RobotsView {
 /// A site's `llms.txt` as fetched and as parsed.
 #[derive(Debug, Clone, Serialize)]
 struct LlmsView {
+    /// Where the file is read from.
+    url: Option<String>,
+    /// When it was last read. `null` until the first read.
+    fetched_at: Option<DateTime<Utc>>,
     /// False when the site serves no `llms.txt`. Distinct from an empty one:
     /// only the second is a decision the owner made.
     present: bool,
@@ -186,10 +194,26 @@ async fn policy(
         .map(|def| def.slug)
         .collect();
 
+    let fetched_at = stored.as_ref().and_then(|p| p.fetched_at);
+    let file = |path: &str| {
+        micaforge_jobs::fetch::site_url(&access.site.domain, path)
+            .ok()
+            .map(String::from)
+    };
     let body = json!({
-        "fetched_at": stored.as_ref().and_then(|p| p.fetched_at),
-        "robots": robots_view(stored.as_ref().and_then(|p| p.robots_txt.clone()), &robots)?,
-        "llms": llms_view(stored.as_ref().and_then(|p| p.llms_txt.clone()), llms.as_ref())?,
+        "fetched_at": fetched_at,
+        "robots": robots_view(
+            file("/robots.txt"),
+            fetched_at,
+            stored.as_ref().and_then(|p| p.robots_txt.clone()),
+            &robots,
+        )?,
+        "llms": llms_view(
+            file("/llms.txt"),
+            fetched_at,
+            stored.as_ref().and_then(|p| p.llms_txt.clone()),
+            llms.as_ref(),
+        )?,
         "agents": json_body(&agents)?,
         // Agents the owner has never written a named rule for. Not a fault: a
         // list of the decisions still open.
@@ -262,8 +286,15 @@ fn agent_row(
 }
 
 /// Present the `robots.txt` half.
-fn robots_view(text: Option<String>, robots: &Robots) -> micaforge_core::Result<Value> {
+fn robots_view(
+    url: Option<String>,
+    fetched_at: Option<DateTime<Utc>>,
+    text: Option<String>,
+    robots: &Robots,
+) -> micaforge_core::Result<Value> {
     let view = RobotsView {
+        url,
+        fetched_at,
         present: text.is_some(),
         empty: robots.is_empty(),
         groups: json_body(robots.groups())?,
@@ -275,8 +306,15 @@ fn robots_view(text: Option<String>, robots: &Robots) -> micaforge_core::Result<
 }
 
 /// Present the `llms.txt` half.
-fn llms_view(text: Option<String>, llms: Option<&LlmsTxt>) -> micaforge_core::Result<Value> {
+fn llms_view(
+    url: Option<String>,
+    fetched_at: Option<DateTime<Utc>>,
+    text: Option<String>,
+    llms: Option<&LlmsTxt>,
+) -> micaforge_core::Result<Value> {
     let view = LlmsView {
+        url,
+        fetched_at,
         present: llms.is_some(),
         title: llms.and_then(|l| l.title.clone()),
         summary: llms.and_then(|l| l.summary.clone()),

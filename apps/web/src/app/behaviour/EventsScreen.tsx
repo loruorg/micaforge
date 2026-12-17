@@ -30,19 +30,18 @@ import { agentName, titleCase } from "../display";
 
 interface EventRow {
   name: string;
-  /** pageview | custom | outbound | file_download | form | error | … */
+  /** Always `custom`: the register lists custom events only. */
   kind: string;
   count: number;
   visitors: number;
-  sessions: number;
+  /** This name's share of the events listed, 0 to 1. */
   share: number;
-  last_seen: number | null;
-  property_keys: number;
 }
 
 interface EventsPayload {
   total: number;
   distinct_names: number;
+  /** Every visitor in the period, not only those who fired an event. */
   visitors: number;
   per_session: number;
   rows: EventRow[];
@@ -119,7 +118,7 @@ export function EventsScreen() {
               key: "visitors",
               label: "Visitors",
               value: num(payload?.visitors),
-              note: "fired an event",
+              note: "in this period",
             },
             {
               key: "rate",
@@ -204,10 +203,6 @@ function EventEntry({
           <span className="mfb-reg__title">{row.name || "(unnamed)"}</span>
           <span className="mfb-reg__sub">
             {row.kind}
-            {row.property_keys > 0
-              ? ` · ${row.property_keys} propert${row.property_keys === 1 ? "y" : "ies"}`
-              : " · no properties"}
-            {row.last_seen ? ` · last ${ago(row.last_seen)}` : ""}
           </span>
         </span>
         <span className="mfb-reg__fig">{num(row.count)}</span>

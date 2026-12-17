@@ -38,12 +38,14 @@ interface FunnelStepStat {
   label: string;
   /** The rule, written out by the server, e.g. "path starts with /docs". */
   detail: string;
+  /** Visitors who reached this step. */
   visitors: number;
-  sessions: number;
+  /** Those visitors as a percentage of everyone who entered. */
+  rate: number;
   /** Fraction of the previous step that did not arrive. */
   drop_off: number;
   drop_count: number;
-  avg_seconds_from_previous: number | null;
+  median_seconds_from_previous: number | null;
 }
 
 interface FunnelPayload {
@@ -52,6 +54,7 @@ interface FunnelPayload {
   window_hours: number;
   entered: number;
   completed: number;
+  /** Completed over entered, as a percentage. */
   conversion_rate: number;
   steps: FunnelStepStat[];
 }
@@ -208,7 +211,7 @@ export function FunnelsScreen() {
         ) : list.length === 0 ? (
           <Empty
             title="No funnels built"
-            body="A funnel is an ordered run of steps (a page, an event, a goal) and how many sessions made it from one step to the next. Create one and the drop-off appears here."
+            body="A funnel is an ordered run of steps (a page, an event, a goal) and how many visitors made it from one step to the next. Create one and the drop-off appears here."
             action={
               <Button tone="primary" onClick={() => setEditing({ mode: "new" })}>
                 Create a funnel
@@ -224,7 +227,7 @@ export function FunnelsScreen() {
                 {
                   key: "rate",
                   label: "Completion rate",
-                  value: payload ? pct(payload.conversion_rate, 1) : "–",
+                  value: payload ? pct(payload.conversion_rate / 100, 1) : "–",
                 },
                 {
                   key: "worst",
@@ -297,14 +300,14 @@ function FunnelSteps({
   selected: number | null;
   onSelect: (i: number) => void;
 }) {
-  const top = Math.max(1, steps[0]?.sessions ?? 1);
+  const top = Math.max(1, steps[0]?.visitors ?? 1);
   const last = steps.length - 1;
 
   return (
     <div className="mfb-funnel">
       {steps.map((s, i) => {
-        const held = s.sessions / top;
-        const prevHeld = i === 0 ? 1 : (steps[i - 1].sessions ?? 0) / top;
+        const held = s.visitors / top;
+        const prevHeld = i === 0 ? 1 : (steps[i - 1].visitors ?? 0) / top;
         // The ramp is spread across however many steps there are, so the run
         // reads as one descending scale rather than five colours repeating.
         // It starts at the second step of the ramp: the first is bright enough
@@ -342,8 +345,8 @@ function FunnelSteps({
                 </span>
                 <span className="mfb-fstep__rule">
                   {s.detail}
-                  {s.avg_seconds_from_previous != null && i > 0
-                    ? ` · ${duration(s.avg_seconds_from_previous)} after the step before`
+                  {s.median_seconds_from_previous != null && i > 0
+                    ? ` · median ${duration(s.median_seconds_from_previous)} after the step before`
                     : ""}
                 </span>
                 <span className="mfb-fstep__track">
@@ -367,7 +370,7 @@ function FunnelSteps({
               </span>
 
               <span className="mfb-fstep__figs">
-                <span className="mfb-fstep__count">{num(s.sessions)}</span>
+                <span className="mfb-fstep__count">{num(s.visitors)}</span>
                 <span className="mfb-fstep__share">
                   {pct(held, held < 0.1 ? 1 : 0)} of entrants
                 </span>

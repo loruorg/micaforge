@@ -18,16 +18,18 @@ import { Button, Empty, ErrorState, Panel, PanelHead, Readout } from "../../comp
 import { IconChevron, IconPlus } from "../../components/react/icons";
 import { num, pct } from "../../lib/format";
 import { GoalEditor, type Goal, type GoalKind, type MatchOp } from "./GoalEditor";
+import { readConditions } from "./goalRule";
 import { errorText } from "./EventsScreen";
 
 interface GoalStat {
   id: string;
+  name: string;
   conversions: number;
+  /** Visitors who met the goal. */
   visitors: number;
-  /** Conversions over sessions, as a fraction. */
+  /** Converting visitors over all visitors, as a percentage. */
   rate: number;
-  revenue: number | null;
-  currency: string | null;
+  revenue: number;
   /** One value per bucket in the current interval. */
   trend: number[];
 }
@@ -35,10 +37,13 @@ interface GoalStat {
 interface GoalsPayload {
   goals: GoalStat[];
   conversions: number;
-  conversion_rate: number;
-  revenue: number | null;
-  currency: string | null;
+  /** Visitors who met any goal; null with no goal. */
+  converting_visitors: number | null;
+  /** Converting visitors over all visitors, as a percentage; null with no goal. */
+  conversion_rate: number | null;
+  revenue: number;
   sessions: number;
+  visitors: number;
 }
 
 type Editing = { mode: "new" } | { mode: "edit"; goal: Goal } | null;
@@ -53,7 +58,10 @@ export function GoalsScreen() {
   /* The goals themselves. This query is the spine of the screen. */
   const goals = useQuery({
     queryKey: ["goals", siteId],
-    queryFn: () => api.get<Goal[]>("/api/goals", { site: siteId as number }),
+    queryFn: async () => {
+      const res = await api.get<Goal[]>("/api/goals", { site: siteId as number });
+      return { ...res, data: res.data.map((g) => ({ ...g, conditions: readConditions(g.kind, g.conditions) })) };
+    },
     enabled: siteId != null,
   });
 
@@ -102,7 +110,7 @@ export function GoalsScreen() {
       <Panel>
         <PanelHead
           title="Goals"
-          note="Conversions counted per session over the period you have set."
+          note="Each conversion is one matching event. A rate is visitors who converted over all visitors in the period."
           actions={
             <Button
               tone="primary"
@@ -121,13 +129,13 @@ export function GoalsScreen() {
             {
               key: "rate",
               label: "Conversion rate",
-              value: totals ? pct(totals.conversion_rate, 1) : "–",
-              note: totals ? `of ${num(totals.sessions)} sessions` : undefined,
+              value: totals?.conversion_rate != null ? pct(totals.conversion_rate / 100, 1) : "–",
+              note: totals ? `of ${num(totals.visitors)} visitors` : undefined,
             },
             {
               key: "rev",
               label: "Revenue",
-              value: money(totals?.revenue, totals?.currency),
+              value: money(totals?.revenue),
             },
             {
               key: "count",
@@ -237,10 +245,10 @@ function GoalEntry({
         </span>
         <span className="mfb-reg__fig">{pending ? "…" : num(stat?.conversions ?? 0)}</span>
         <span className="mfb-reg__fig mfb-reg__fig--dim mfb-col-3">
-          {pending ? "…" : stat ? pct(stat.rate, 1) : "0%"}
+          {pending ? "…" : stat ? pct(stat.rate / 100, 1) : "0%"}
         </span>
         <span className="mfb-reg__fig mfb-reg__fig--dim mfb-col-2">
-          {pending ? "…" : money(stat?.revenue, stat?.currency)}
+          {pending ? "…" : money(stat?.revenue)}
         </span>
       </button>
 
@@ -385,7 +393,7 @@ function describe(goal: Goal, full = false): string {
   }
 
   if (goal.kind === "revenue") {
-    const base = `${kind} ${c.event_name || "(unset)"} in ${c.currency || "–"}`;
+    const base = `${kind} ${c.event_name || "any event"}`;
     return c.min_value != null ? `${base}, at least ${c.min_value}` : base;
   }
 
@@ -397,7 +405,7 @@ function describe(goal: Goal, full = false): string {
 }
 
 /** A money figure, or an em dash where there is genuinely no amount. */
-function money(v: number | null | undefined, currency: string | null | undefined): string {
+function money(v: number | null | undefined, currency?: string | null): string {
   if (v == null || !Number.isFinite(v)) return "–";
   /* The API can send a negative zero (or a tiny negative remainder) for a
      period with no revenue, which rounds to a printed "-0". Zero has no sign. */

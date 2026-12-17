@@ -298,7 +298,18 @@ async fn breakdown(
     same_site(&access, &env)?;
     let env = agent_envelope(env);
     let dimension = agent_dimension(params.dimension.as_deref())?;
-    let rows = agents_q::breakdown(&st.ch, &env, &dimension).await?;
+    let mut rows = agents_q::breakdown(&st.ch, &env, &dimension).await?;
+    if dimension == Dimension::AgentId {
+        // The same site-root reading the catalog and policy screens give.
+        let policy = micaforge_store::models::catalog::get_policy(&st.pg, access.site.id).await?;
+        let (robots, llms) = parsed_policy(policy.as_ref());
+        for row in &mut rows {
+            if let Some(def) = micaforge_agents::catalog::find_by_slug(&row.key) {
+                row.robots_allowed =
+                    Some(agent_policy::evaluate(&robots, llms.as_ref(), def, "/").0);
+            }
+        }
+    }
     let meta = json!({ "rows": rows.len(), "dimension": dimension.as_str() });
     Ok(ok_meta(json_body(&rows)?, meta))
 }

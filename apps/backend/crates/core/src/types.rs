@@ -524,6 +524,12 @@ pub enum Dimension {
     Flag(String),
 }
 
+/// `column` with the value cleared on an `internal` hit, whose referrer is the
+/// site itself.
+pub fn internal_masked(column: &str) -> String {
+    format!("if(toString(channel) = 'internal', '', {column})")
+}
+
 impl Dimension {
     /// Parse the wire spelling, including the `props.<key>` and `flag.<key>`
     /// forms.
@@ -695,6 +701,13 @@ impl Dimension {
             Dimension::Country => ("trimBoth(toString(country))".to_string(), Vec::new()),
 
             Dimension::Goal => ("event_name".to_string(), Vec::new()),
+
+            // A hit from the site's own pages is navigation, not acquisition:
+            // its referrer is the site itself, so it names no source. Rows
+            // stored before ingest cleared the source are masked here too.
+            Dimension::Source => (internal_masked("toString(source)"), Vec::new()),
+            Dimension::ReferrerHost => (internal_masked("referrer_host"), Vec::new()),
+            Dimension::Referrer => (internal_masked("referrer"), Vec::new()),
 
             // Everything else is a column whose name is this dimension's own
             // wire spelling, which is not an accident: the contract chose the

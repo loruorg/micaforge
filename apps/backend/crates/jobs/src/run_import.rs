@@ -1115,7 +1115,7 @@ fn to_events(
         micaforge_enrich::referrer::attribute(
             Some(referrer.as_str()).filter(|r| !r.is_empty()),
             url,
-            site_host,
+            &[site_host],
             &|host| {
                 micaforge_agents::answer_engines::classify_referrer_host(host)
                     .map(|engine| engine.slug)

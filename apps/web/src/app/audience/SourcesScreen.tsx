@@ -37,7 +37,9 @@ import type { AudienceRow } from "./PagesScreen";
 import "../../styles/app/audience.css";
 
 interface ChannelRow extends AudienceRow {
+  /** Events that met any goal; null when the site has no goal. */
   conversions?: number | null;
+  /** Visitors who met any goal over visitors, as a percentage; null with no goal. */
   conversion_rate?: number | null;
 }
 
@@ -49,14 +51,10 @@ const PIVOTS: { id: string; label: string }[] = [
   { id: "utm_content", label: "Content" },
 ];
 
-/** A conversion rate, taken as reported or derived when only counts came back. */
+/** A channel's conversion rate as a fraction, or null with no goal. */
 function convRate(r: ChannelRow): number | null {
-  const direct = n(r, "conversion_rate");
-  if (direct != null) return direct;
-  const conv = n(r, "conversions");
-  const base = n(r, "sessions") ?? n(r, "visitors");
-  if (conv != null && base != null && base > 0) return conv / base;
-  return null;
+  const rate = n(r, "conversion_rate");
+  return rate == null ? null : rate / 100;
 }
 
 /** A measured bar with its figure printed beside it, never instead of it. */
@@ -155,8 +153,7 @@ export function SourcesScreen() {
   /* ── the worth comparison ──────────────────────────────────────────────── */
   const worth = useMemo(() => {
     const measured = rows.filter((r) => (n(r, "sessions") ?? n(r, "visitors") ?? 0) > 0);
-    let convNum = 0;
-    let convDen = 0;
+    const siteRate = channelsQ.data?.body?.conversion_rate;
     let timeNum = 0;
     let timeDen = 0;
     let maxConv = 0;
@@ -167,8 +164,6 @@ export function SourcesScreen() {
       const c = convRate(r);
       if (c != null) {
         anyConv = true;
-        convNum += c * base;
-        convDen += base;
         if (c > maxConv) maxConv = c;
       }
       const t = n(r, "avg_duration_s");
@@ -191,14 +186,14 @@ export function SourcesScreen() {
     return {
       rows: measured,
       anyConv,
-      avgConv: convDen > 0 ? convNum / convDen : null,
+      avgConv: typeof siteRate === "number" ? siteRate / 100 : null,
       avgTime: timeDen > 0 ? timeNum / timeDen : null,
       maxConv: maxConv > 0 ? maxConv : 1,
       maxTime: maxTime > 0 ? maxTime : 1,
       leadConv,
       leadTime,
     };
-  }, [rows]);
+  }, [rows, channelsQ.data]);
 
   /* ── sources within the selected channel ───────────────────────────────── */
   const sourceEnv = useMemo<Envelope>(
@@ -400,8 +395,8 @@ export function SourcesScreen() {
           <>
             {!worth.anyConv ? (
               <Caveat>
-                No goal is defined for this site, so there is no conversion rate to compare.
-                Define a goal in settings and this column fills in for every channel, answer
+                This site has no goal, so there is no conversion rate to compare.
+                Add one on the Goals screen and this column fills in for every channel, answer
                 engines included.
               </Caveat>
             ) : null}

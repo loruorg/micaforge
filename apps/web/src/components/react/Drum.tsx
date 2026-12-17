@@ -29,6 +29,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { animate } from "motion";
 import { EASE_IN_OUT, MORPH_S, reducedMotion } from "./motion";
+import { partialFrom } from "../../lib/series";
 
 export type PenStyle = "written" | "stepped";
 
@@ -432,7 +433,7 @@ export function Drum({
   ceilingFrom = "robust",
   height = 264,
   notchEvery,
-  annotations = [],
+  annotations: given = [],
   overRangeNotes = true,
   gainNote = true,
   onMeasure,
@@ -448,6 +449,16 @@ export function Drum({
   advance,
 }: DrumProps) {
   const uid = useId().replace(/:/g, "");
+  /* A bucket that has not ended is drawn and marked "So far" (lib/series).
+     A live record already marks its newest sample with a dot. */
+  const partial = partialFrom(times);
+  const annotations = useMemo<DrumAnnotation[]>(
+    () =>
+      !live && !demo && times.length > 2 && partial < times.length
+        ? [...given, { at: partial, label: "So far", tone: "neutral" }]
+        : given,
+    [given, live, demo, partial, times.length],
+  );
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const pending = useWriteOnView(wrapRef, writeOnView);
   const narrow = width < 620;
@@ -1461,6 +1472,7 @@ export function Drum({
               hour: "2-digit",
               minute: "2-digit",
             })}
+            {hover >= partial ? ", so far" : ""}
           </span>
         )}
         {/* What the space between the two series does and does not mean. The

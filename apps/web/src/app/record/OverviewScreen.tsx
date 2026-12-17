@@ -25,6 +25,7 @@ import type { AgentOverview, ApiMeta, Filter, GapSummary, Overview, Series } fro
 import { compact, delta, duration, num, pct } from "../../lib/format";
 import { gapRatio } from "../display";
 import { demoRecord } from "../../lib/demo";
+import { moves } from "../../lib/series";
 import { Drum } from "../../components/react/Drum";
 import type { DrumAnnotation, DrumChannel } from "../../components/react/Drum";
 import {
@@ -52,8 +53,7 @@ import {
 import type { AnnotationDraft } from "./Annotations";
 import {
   TopSheets,
-  asFraction,
-  asPercent,
+  fromPercent,
   baseEnvelope,
   errorDetail,
   isMeasuredRange,
@@ -104,9 +104,8 @@ const METRICS: MetricDef[] = [
   {
     key: "bounce_rate",
     label: "Bounce rate",
-    fmt: (v) => pct(asFraction(v)),
+    fmt: (v) => pct(fromPercent(v)),
     write: (v) => `${Math.round(v)}%`,
-    toPen: asPercent,
     inverse: true,
   },
   { key: "avg_duration_s", label: "Time on page", fmt: duration, write: duration },
@@ -151,14 +150,14 @@ function AiTrafficPanel({ q, base }: { q: RecordQuery; base: string }) {
      the same site over the same interval cannot print two different ratios on
      two screens. The formatting rule itself lives in app/display.ts. */
   const gapReading = waiting || g == null ? "–" : gapRatio(g.agent_fetches, g.answer_arrivals);
-  const verified = a == null ? null : asFraction(a.verified_pct);
+  const verified = a == null ? null : fromPercent(a.verified_pct);
 
   const channels: Channel[] = [
     {
       key: "fetches",
       label: "Crawler fetches",
       value: waiting ? "–" : num(a?.fetches),
-      delta: a ? asFraction(a.delta_pct) : null,
+      delta: a ? fromPercent(a.delta_pct) : null,
     },
     {
       key: "agents",
@@ -418,39 +417,13 @@ export function OverviewScreen() {
     const out: DrumAnnotation[] = [];
     if (values.length < 3) return out;
 
-    let peak = -Infinity;
-    let peakAt = -1;
-    for (let i = 0; i < values.length; i++) {
-      const v = values[i];
-      if (v != null && v > peak) {
-        peak = v;
-        peakAt = i;
-      }
-    }
     /* The peak is deliberately NOT noted here. The chart notes it in the
        margin itself when a value runs off the top of the scale, and it is the
        only one that knows the true value, so writing a second "Peak" from this
        side put two identical marks on one sample. `peakAt` is still read, to
-       keep the two notes below off the same bucket. */
-
-    let rise = 0;
-    let riseAt = -1;
-    let fall = 0;
-    let fallAt = -1;
-    for (let i = 1; i < values.length; i++) {
-      const a = values[i - 1];
-      const b = values[i];
-      if (a == null || b == null || a <= 0) continue;
-      const d = (b - a) / a;
-      if (d > rise) {
-        rise = d;
-        riseAt = i;
-      }
-      if (d < fall) {
-        fall = d;
-        fallAt = i;
-      }
-    }
+       keep the two notes below off the same bucket. A bucket still open is
+       never read: see lib/series. */
+    const { peakAt, rise, riseAt, fall, fallAt } = moves(values, times);
     const up = metric.inverse ? "warn" : "good";
     const down = metric.inverse ? "good" : "warn";
     if (riseAt > 0 && rise >= 0.15 && riseAt !== peakAt) {
@@ -460,7 +433,7 @@ export function OverviewScreen() {
       out.push({ at: fallAt, label: `Steepest fall ${Math.round(fall * 100)}%`, tone: down });
     }
     return out;
-  }, [values, metric]);
+  }, [values, times, metric]);
 
   /* The notes people wrote, placed on the same samples, after the automatic
      ones. The chart draws them as a different mark (see Drum.tsx). */

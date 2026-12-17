@@ -57,6 +57,7 @@ export interface AudienceRow {
 export interface PageRow extends AudienceRow {
   entries?: number | null;
   exits?: number | null;
+  /** Exits over pageviews of the page, 0–100. */
   exit_rate?: number | null;
   /** Average furthest scroll, 0–100, matching the `scroll_pct` column. */
   avg_scroll_pct?: number | null;
@@ -138,7 +139,7 @@ export function useAudienceQuery<T>(
   path: string,
   env: Envelope,
   ready: boolean,
-): UseQueryResult<{ rows: T[]; total: number | undefined }> {
+): UseQueryResult<{ rows: T[]; total: number | undefined; body: Record<string, unknown> | null }> {
   const { site, range, audience, filters } = env;
   return useQuery({
     queryKey: ["stats", endpoint, site, range, audience, JSON.stringify(filters ?? [])],
@@ -150,7 +151,8 @@ export function useAudienceQuery<T>(
     queryFn: async () => {
       const res = await api.get<T[] | { rows: T[] }>(path, env);
       const rows = Array.isArray(res.data) ? res.data : (res.data?.rows ?? []);
-      return { rows, total: res.meta?.rows };
+      const body = Array.isArray(res.data) ? null : (res.data as Record<string, unknown>);
+      return { rows, total: res.meta?.rows, body };
     },
   });
 }
@@ -462,7 +464,7 @@ export function PagesScreen() {
       key: "exit_rate",
       head: "Exit rate",
       numeric: true,
-      render: (r) => ratio(n(r, "exit_rate")),
+      render: (r) => percentOf100(n(r, "exit_rate")),
     };
 
     if (tab === "entry_path")

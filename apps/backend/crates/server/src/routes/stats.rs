@@ -424,6 +424,12 @@ async fn pages(
                     "visitors": r.visitors,
                     "entries": r.entries,
                     "exits": r.exits,
+                    // Exits over pageviews of this page, as a percentage.
+                    "exit_rate": if r.pageviews == 0 {
+                        Value::Null
+                    } else {
+                        json!((r.exits as f64 / r.pageviews as f64 * 10_000.0).round() / 100.0)
+                    },
                     "bounce_rate": r.bounce_rate,
                     // Engagement on the page, under the name the page report
                     // gives it and the name every other ranked table gives it.
@@ -529,7 +535,10 @@ async fn sources(
         Some(raw) => {
             let dimension = dimension_within(raw, "the acquisition report", SOURCE_DIMENSIONS)?;
             let rows = stats::breakdown(&st.ch, &env, &dimension, &[Metric::Visitors]).await?;
-            ranked(&dimension, &rows)
+            if dimension != Dimension::Channel || env.audience != Audience::Human {
+                return ranked(&dimension, &rows);
+            }
+            channel_worth(&st, access.site.id, &env, &rows).await
         }
         None => {
             require_dimension_for_agents(&env, "the acquisition report", SOURCE_DIMENSIONS)?;
@@ -537,6 +546,82 @@ async fn sources(
             Ok(ok(json_body(&tree)?))
         }
     }
+}
+
+/// The channel rows with what each is worth: `conversions` and
+/// `conversion_rate` against any of the site's goals, where a converting
+/// visitor is one who met any goal. The body's own `conversion_rate` is the
+/// site's, over every channel. All rates are percentages; with no goal they
+/// are `null`.
+async fn channel_worth(
+    st: &AppState,
+    site: Uuid,
+    env: &QueryEnvelope,
+    rows: &[stats::BreakdownRow],
+) -> Result<Json<Value>, ApiError> {
+    let defs = goal_repo::list(&st.pg, site)
+        .await?
+        .iter()
+        .map(|g| {
+            stats::GoalDef::parse(
+                g.id.to_string(),
+                g.name.clone(),
+                &g.kind,
+                &g.conditions.to_string(),
+                g.value_cents,
+            )
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+
+    let mut worth: std::collections::HashMap<String, (Option<f64>, Option<f64>)> =
+        Default::default();
+    let mut site_rate = None;
+    if !defs.is_empty() {
+        let spec = stats::ReportSpec {
+            dimensions: vec![Dimension::Channel],
+            metrics: vec![Metric::Conversions, Metric::ConversionRate],
+            having: Vec::new(),
+            order_by: Vec::new(),
+            limit: 100,
+            offset: 0,
+            totals: true,
+        };
+        let report =
+            stats::report(&st.ch, env, &spec, Some(&stats::GoalDef::any_of(&defs))).await?;
+        site_rate = report
+            .totals
+            .as_ref()
+            .and_then(|t| t.get(1).copied().flatten());
+        for row in report.rows {
+            let key = row.dimensions.into_iter().next().unwrap_or_default();
+            let conversions = row.metrics.first().copied().flatten();
+            let rate = row.metrics.get(1).copied().flatten();
+            worth.insert(key, (conversions, rate));
+        }
+    }
+
+    let mut shaped = Vec::with_capacity(rows.len());
+    for row in rows {
+        let mut value = json_body(row)?;
+        let (conversions, rate) = match worth.get(&row.key) {
+            Some(w) => *w,
+            // No goal is no figure; a goal nobody in this channel met is zero.
+            None if defs.is_empty() => (None, None),
+            None => (Some(0.0), Some(0.0)),
+        };
+        value["conversions"] = json!(conversions);
+        value["conversion_rate"] = json!(rate);
+        shaped.push(value);
+    }
+    let meta = json!({ "rows": rows.len(), "dimension": "channel", "goals": defs.len() });
+    Ok(ok_meta(
+        json!({
+            "dimension": "channel",
+            "rows": shaped,
+            "conversion_rate": site_rate,
+        }),
+        meta,
+    ))
 }
 
 /// `GET /api/stats/locations` — country, region and city.

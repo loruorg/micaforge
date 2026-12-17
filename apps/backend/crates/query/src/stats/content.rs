@@ -147,15 +147,7 @@ pub async fn breakdown(
 
     match env.audience {
         Audience::Human => {
-            let (key_expr, key_params) = dimension.column_expr();
-            let (sub, params) = sessions_subquery(
-                env,
-                Some((
-                    &key_expr,
-                    key_params.into_iter().map(Param::Str).collect::<Vec<_>>(),
-                )),
-                None,
-            )?;
+            let (sub, params) = sessions_subquery(env, Some(dimension), None)?;
             let sql = format!(
                 "SELECT key, visitors, sessions, pageviews_total AS pageviews, bounce_rate, avg_duration_s,
        toFloat64(ifNull(visitors / nullIf(sum(visitors) OVER (), 0), 0)) AS share

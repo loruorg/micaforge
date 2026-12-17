@@ -4,7 +4,7 @@
 use chrono::{Duration, Utc};
 use clickhouse::Row;
 use micaforge_core::{
-    time::previous_period, Audience, Metric, MetricUnit, QueryEnvelope, Result, Table,
+    time::previous_period, Audience, Dimension, Metric, MetricUnit, QueryEnvelope, Result, Table,
 };
 use micaforge_store::Ch;
 use serde::{Deserialize, Serialize};
@@ -681,11 +681,13 @@ GROUP BY key ORDER BY visitors DESC, key ASC LIMIT {REALTIME_TOP_N}"
         ch,
         "realtime_sources",
         &format!(
-            "SELECT if(source != '', toString(source), if(referrer_host != '', referrer_host, 'direct')) AS key,
+            "SELECT if({src} != '', {src}, if({refh} != '', {refh}, 'direct')) AS key,
        uniq(visitor_id) AS visitors
 FROM events
 WHERE site_id = ? AND timestamp >= toDateTime64(?, 3, 'UTC')
-GROUP BY key ORDER BY visitors DESC, key ASC LIMIT {REALTIME_TOP_N}"
+GROUP BY key ORDER BY visitors DESC, key ASC LIMIT {REALTIME_TOP_N}",
+            src = Dimension::Source.column_expr().0,
+            refh = Dimension::ReferrerHost.column_expr().0,
         ),
         &[site.clone(), Param::Str(live_from.clone())],
     )
@@ -744,7 +746,7 @@ GROUP BY agent_id ORDER BY fetches DESC, agent_id ASC LIMIT {REALTIME_TOP_N}"
     let recent_sql = format!(
         "SELECT t, hit_kind, path, ref_host, cc, city_name, brw, osn, dev, is_agent, agent
 FROM (
-  SELECT {hit_ts} AS t, kind AS hit_kind, pathname AS path, referrer_host AS ref_host,
+  SELECT {hit_ts} AS t, kind AS hit_kind, pathname AS path, {refh} AS ref_host,
          trimBoth(toString(country)) AS cc, city AS city_name,
          browser AS brw, os AS osn, device_type AS dev,
          toUInt8(0) AS is_agent, '' AS agent
@@ -757,7 +759,8 @@ FROM (
   FROM agent_events WHERE site_id = ? AND timestamp >= toDateTime64(?, 3, 'UTC')
 )
 ORDER BY t DESC
-LIMIT {REALTIME_FEED_N}"
+LIMIT {REALTIME_FEED_N}",
+        refh = Dimension::ReferrerHost.column_expr().0,
     );
     let recent = fetch_all::<RecentRow>(
         ch,

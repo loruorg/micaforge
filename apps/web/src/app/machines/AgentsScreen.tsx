@@ -19,6 +19,7 @@ import type { DrumChannel } from "../../components/react/Drum";
 import { IconCheck, IconClose } from "../../components/react/icons";
 import { ago, bytes, compact, num, pct, purposeLabel, shortPath } from "../../lib/format";
 import { agentName, titleCase } from "../display";
+import { moves } from "../../lib/series";
 import {
   AgentDetail,
   Bench,
@@ -83,20 +84,18 @@ function CrawlRecord({ bench }: { bench: MachineEnv }) {
       ? d.buckets.map((_, i) => rest.reduce((a, r) => a + (r.s.values[i] ?? 0), 0))
       : null;
     const perBucket = d.buckets.map((_, i) => series.reduce((a, s) => a + (s.values[i] ?? 0), 0));
-    let peak = 0;
-    let low = 0;
-    let surge = 0;
-    let surgeBy = 0;
-    for (let i = 1; i < perBucket.length; i++) {
-      if (perBucket[i] > perBucket[peak]) peak = i;
-      if (perBucket[i] < perBucket[low]) low = i;
-      const rise = perBucket[i] - perBucket[i - 1];
-      if (rise > surgeBy) {
-        surgeBy = rise;
-        surge = i;
-      }
-    }
-    return { top, other, foldedCount: rest.length, perBucket, peak, low, surge, surgeBy };
+    // Read over whole buckets only: see lib/series.
+    const m = moves(perBucket, d.buckets);
+    return {
+      top,
+      other,
+      foldedCount: rest.length,
+      perBucket,
+      peak: Math.max(0, m.peakAt),
+      low: Math.max(0, m.lowAt),
+      surge: Math.max(0, m.surgeAt),
+      surgeBy: m.surgeBy,
+    };
   }, [q.data]);
 
   const channels: DrumChannel[] = useMemo(() => {
@@ -485,6 +484,7 @@ function AgentSheet({
                         (r.operator ? titleCase(r.operator) : "Operator not in the catalog"),
                       purpose: r.purpose ?? "unknown",
                       verified: r.verified ?? "unverified",
+                      verified_pct: r.verified_pct,
                       robots_allowed: r.robots_allowed,
                       fetches: r.fetches,
                       unique_paths: r.unique_paths,
@@ -536,9 +536,9 @@ function CoveragePanel({ bench }: { bench: MachineEnv }) {
         sort.by === "path"
           ? r.path
           : sort.by === "first"
-            ? (r.first_crawl ?? 0)
+            ? Date.parse(r.first_crawl ?? "") || 0
             : sort.by === "last"
-              ? (r.last_crawl ?? 0)
+              ? Date.parse(r.last_crawl ?? "") || 0
               : sort.by === "fetches"
                 ? r.fetch_count
                 : // A page never crawled has the largest gap there is, not a missing one.

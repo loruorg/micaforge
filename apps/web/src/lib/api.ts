@@ -223,8 +223,9 @@ export interface CoverageRow {
   path: string;
   title: string;
   fetch_count: number;
-  first_crawl: number | null;
-  last_crawl: number | null;
+  /** ISO times. */
+  first_crawl: string | null;
+  last_crawl: string | null;
   freshness_gap_hours: number | null;
   agents: string[];
   in_sitemap: boolean;

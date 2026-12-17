@@ -86,12 +86,10 @@ fn goal_def(row: &goal_repo::Goal) -> Result<GoalDef, Error> {
 
 /// `GET /api/stats/goals` — conversions, rate and revenue per configured goal.
 ///
-/// The site-level `conversion_rate` is `null` on purpose. A visitor who
-/// converted three goals is one converting visitor, and the per-goal rows cannot
-/// be summed without counting them three times; reporting a number that can
-/// exceed 100% would be worse than reporting none. `conversions` and `sessions`
-/// are both here, so a client that wants conversions-per-session can say so in
-/// its own words.
+/// Every rate is converting visitors over visitors, as a percentage. The
+/// site-level `conversion_rate` counts a visitor who met any goal once, so a
+/// visitor who met three goals is one converting visitor and the rate never
+/// passes 100%; it is `null` when the site has no goal.
 async fn goals(
     State(st): State<AppState>,
     access: SiteAccess,
@@ -151,11 +149,19 @@ pub(crate) async fn goals_report(
 
     let conversions: u64 = rows.iter().map(|r| r.conversions).sum();
     let revenue: f64 = rows.iter().map(|r| r.revenue).sum();
+    let any = if defs.is_empty() {
+        None
+    } else {
+        stats::goals(&st.ch, env, &[GoalDef::any_of(&defs)])
+            .await?
+            .pop()
+    };
 
     Ok(json!({
         "goals": shaped,
         "conversions": conversions,
-        "conversion_rate": Value::Null,
+        "converting_visitors": any.as_ref().map(|r| r.visitors),
+        "conversion_rate": any.as_ref().map(|r| r.rate),
         "revenue": revenue,
         "sessions": totals.sessions,
         "visitors": totals.visitors,
@@ -366,18 +372,17 @@ async fn funnel(
             "label": step.label,
             "detail": detail,
             "visitors": step.visitors,
-            "sessions": step.visitors,
             "rate": step.rate,
             "drop_off": drop_share,
             "drop_count": step.drop_off,
-            "avg_seconds_from_previous": Value::Null,
             "median_seconds_from_previous": step.median_s_from_previous,
         }));
         previous = Some(step.visitors);
     }
 
+    // A percentage, as every rate on the wire is.
     let conversion_rate = if report.total_entered > 0 {
-        report.completed as f64 / report.total_entered as f64
+        (report.completed as f64 / report.total_entered as f64 * 10_000.0).round() / 100.0
     } else {
         0.0
     };
@@ -495,8 +500,9 @@ pub(crate) async fn journeys_report(
                 "id": n.id,
                 "label": n.label,
                 "depth": n.depth,
+                // Sessions: the engine's `visitors` field counts sessions.
                 "value": n.visitors,
-                "visitors": n.visitors,
+                "sessions": n.visitors,
                 "kind": "page",
             })
         })
@@ -510,7 +516,7 @@ pub(crate) async fn journeys_report(
                 "source": l.source,
                 "target": l.target,
                 "value": l.visitors,
-                "visitors": l.visitors,
+                "sessions": l.visitors,
             })
         })
         .collect();

@@ -34,10 +34,12 @@ import type { MachineEnv, RobotsState, VerifiedState } from "./AgentDetail";
 
 /** Mirrors the `site_policy` row plus the per-agent join the contract describes. */
 interface PolicyDoc {
-  url: string;
+  /** Where the file is read from; null when the site's domain is not a URL. */
+  url: string | null;
   present: boolean;
   text: string | null;
-  fetched_at: number | null;
+  /** ISO time of the last read; null until the first. */
+  fetched_at: string | null;
 }
 
 /**
@@ -278,9 +280,9 @@ function FileListing({
       <PanelHead
         title={title}
         note={
-          doc.fetched_at
-            ? `${doc.url} · read ${ago(doc.fetched_at)}`
-            : `${doc.url} · never read`
+          [doc.url, doc.fetched_at ? `read ${ago(doc.fetched_at)}` : "never read"]
+            .filter(Boolean)
+            .join(" · ")
         }
       />
       {agents?.length ? (
@@ -651,18 +653,20 @@ function usePolicy(bench: MachineEnv, polling: boolean) {
 }
 
 function RefetchKey({
+  siteId,
   policy,
   job,
   setJob,
 }: {
+  siteId: number | string | undefined;
   policy: ReturnType<typeof usePolicy>;
-  job: { startedAt: number; before: number | null; status?: string; progress?: number | null } | null;
-  setJob: (j: { startedAt: number; before: number | null; status?: string; progress?: number | null } | null) => void;
+  job: { startedAt: number; before: string | null; status?: string; progress?: number | null } | null;
+  setJob: (j: { startedAt: number; before: string | null; status?: string; progress?: number | null } | null) => void;
 }) {
   const [slow, setSlow] = useState(false);
 
   const run = useMutation({
-    mutationFn: async () => (await api.post<RefetchJob>("/api/policy/refetch")).data,
+    mutationFn: async () => (await api.post<RefetchJob>(`/api/policy/refetch?site=${encodeURIComponent(String(siteId ?? ""))}`)).data,
     onSuccess: (d) => {
       setSlow(false);
       setJob({
@@ -721,7 +725,7 @@ function RefetchKey({
 
 export function PolicyScreen() {
   const bench = useMachineEnv("agent");
-  const [job, setJob] = useState<{ startedAt: number; before: number | null; status?: string; progress?: number | null } | null>(
+  const [job, setJob] = useState<{ startedAt: number; before: string | null; status?: string; progress?: number | null } | null>(
     null,
   );
   const policy = usePolicy(bench, job != null);
@@ -741,7 +745,7 @@ export function PolicyScreen() {
       <Bench
         title="Robots.txt rules"
         bench={bench}
-        controls={<RefetchKey policy={policy} job={job} setJob={setJob} />}
+        controls={<RefetchKey siteId={bench.siteId} policy={policy} job={job} setJob={setJob} />}
       />
 
       <div className="mf-wedge-pair">

@@ -147,13 +147,20 @@ pub struct GoalDef {
     pub id: String,
     /// Display name.
     pub name: String,
-    /// Which slice of the stream is eligible.
-    pub kind: GoalKind,
-    /// The conditions that narrow it, in the same shape as a segment.
-    pub conditions: FilterGroup,
+    /// The rules, any one of which converts. One for a configured goal; one per
+    /// goal for [`GoalDef::any_of`].
+    rules: Vec<GoalRule>,
     /// Monetary value of one conversion, in minor units. Used when the events
     /// themselves carry no revenue.
     pub value_cents: i64,
+}
+
+/// One goal's rule: the slice of the stream its kind makes eligible, narrowed
+/// by its conditions.
+#[derive(Debug, Clone)]
+struct GoalRule {
+    kind: GoalKind,
+    conditions: FilterGroup,
 }
 
 impl GoalDef {
@@ -178,19 +185,45 @@ impl GoalDef {
         Ok(GoalDef {
             id: id.into(),
             name: name.into(),
-            kind: GoalKind::parse(kind)?,
-            conditions,
+            rules: vec![GoalRule {
+                kind: GoalKind::parse(kind)?,
+                conditions,
+            }],
             value_cents,
         })
     }
 
+    /// A goal met by meeting any of `goals`: what "converted" means for a site
+    /// with several goals. A visitor who met three of them is one converting
+    /// visitor here, so its rate never passes 100%. No goals never converts.
+    pub fn any_of(goals: &[GoalDef]) -> Self {
+        GoalDef {
+            id: "any".to_string(),
+            name: "Any goal".to_string(),
+            rules: goals.iter().flat_map(|g| g.rules.iter().cloned()).collect(),
+            value_cents: 0,
+        }
+    }
+
     /// The predicate that is true for an event row satisfying this goal.
     pub fn predicate(&self) -> Result<(String, Vec<Param>)> {
-        let base = self.kind.base_predicate().to_string();
-        match compile_filter_group(&self.conditions, Table::Events)? {
-            Some((sql, params)) => Ok((format!("(({base}) AND {sql})"), params)),
-            None => Ok((format!("({base})"), Vec::new())),
+        let mut parts = Vec::with_capacity(self.rules.len());
+        let mut params = Vec::new();
+        for rule in &self.rules {
+            let base = rule.kind.base_predicate();
+            match compile_filter_group(&rule.conditions, Table::Events)? {
+                Some((sql, p)) => {
+                    parts.push(format!("(({base}) AND {sql})"));
+                    params.extend(p);
+                }
+                None => parts.push(format!("({base})")),
+            }
         }
+        Ok(match parts.len() {
+            0 => ("(0)".to_string(), params),
+            1 => (parts.remove(0), params),
+            _ => (format!("({})", parts.join(" OR ")), params),
+        })
     }
 }
 
@@ -356,6 +389,39 @@ fn regex_escape(literal: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A visitor who met two goals is one converting visitor: the site's
+    /// goals are one predicate joined by OR, never a sum of rates.
+    #[test]
+    fn any_goal_is_one_predicate() {
+        let a = GoalDef::parse(
+            "a",
+            "Signed up",
+            "event",
+            r#"[{"dimension":"event_name","op":"is","value":"signup"}]"#,
+            0,
+        )
+        .unwrap();
+        let b = GoalDef::parse(
+            "b",
+            "Pricing",
+            "path",
+            r#"{"logic":"and","filters":[{"dimension":"pathname","op":"is","value":"/pricing"}]}"#,
+            0,
+        )
+        .unwrap();
+        let (sql, params) = GoalDef::any_of(&[a, b]).predicate().unwrap();
+        assert!(sql.contains(" OR "), "{sql}");
+        assert!(
+            sql.contains("kind = 'custom'") && sql.contains("kind = 'pageview'"),
+            "{sql}"
+        );
+        assert_eq!(params.len(), 2);
+
+        let (none, params) = GoalDef::any_of(&[]).predicate().unwrap();
+        assert_eq!(none, "(0)");
+        assert!(params.is_empty());
+    }
 
     fn leaf_of(step: &FunnelStepDef) -> &Filter {
         match &step.conditions.filters[0] {

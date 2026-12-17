@@ -71,6 +71,15 @@ pub const CITED_ARRIVALS: u64 = 3;
 /// are on every row for exactly that reason.
 pub const EXTRACTED_RATIO: f64 = 25.0;
 
+/// Keeps the site's machine-readable files out of the report: `robots.txt`,
+/// `llms.txt`, sitemaps and `/.well-known/`. A crawler reads them to decide
+/// what to fetch, so a fetch of one is not a page taken, and no answer ever
+/// cites one.
+pub const PAGES_ONLY: &str = "pathname NOT IN ('/robots.txt', '/llms.txt', '/llms-full.txt', \
+'/ads.txt', '/app-ads.txt', '/security.txt', '/humans.txt', '/favicon.ico') \
+AND NOT match(pathname, '^/sitemap[^/]*[.]xml([.]gz)?$') \
+AND NOT startsWith(pathname, '/.well-known/')";
+
 /// Pages scanned when counting verdicts for the site-level summary.
 ///
 /// The verdicts are decided in Rust, from the constants above, so that the
@@ -274,12 +283,12 @@ fn universe_sql(env: &QueryEnvelope) -> Result<(String, Vec<Param>)> {
            toUInt64(0) AS pageviews
     FROM (
       SELECT pathname AS pn, argMax(title, updated_at) AS tt
-      FROM page_index WHERE site_id = ? GROUP BY pathname
+      FROM page_index WHERE site_id = ? AND {PAGES_ONLY} GROUP BY pathname
     )
     UNION ALL
     SELECT pathname AS path, '' AS title, toUInt64(count()) AS fetches, toUInt64(0) AS arrivals,
            toUInt64(0) AS pageviews
-    FROM agent_events WHERE {agent_scope} GROUP BY pathname
+    FROM agent_events WHERE {agent_scope} AND {PAGES_ONLY} GROUP BY pathname
     UNION ALL
     SELECT pathname AS path, '' AS title, toUInt64(0) AS fetches,
            toUInt64(uniqIf(session_id, channel = '{answer}')) AS arrivals,
@@ -369,7 +378,7 @@ pub(crate) async fn trend_buckets(ch: &Ch, env: &QueryEnvelope) -> Result<Vec<(i
         "SELECT t, toUInt64(sum(fetches)) AS fetches, toUInt64(sum(arrivals)) AS arrivals
 FROM (
   SELECT {bucket} AS t, toUInt64(count()) AS fetches, toUInt64(0) AS arrivals
-  FROM agent_events WHERE {agent_scope} GROUP BY t
+  FROM agent_events WHERE {agent_scope} AND {PAGES_ONLY} GROUP BY t
   UNION ALL
   SELECT {bucket} AS t, toUInt64(0) AS fetches,
          toUInt64(uniqIf(session_id, channel = '{answer}')) AS arrivals
@@ -401,7 +410,9 @@ pub async fn summary(ch: &Ch, env: &QueryEnvelope) -> Result<GapSummary> {
     let agent_fetches = fetch_optional::<ScalarU64Row>(
         ch,
         "citation_gap_fetches",
-        &format!("SELECT toUInt64(count()) AS v FROM agent_events WHERE {agent_scope}"),
+        &format!(
+            "SELECT toUInt64(count()) AS v FROM agent_events WHERE {agent_scope} AND {PAGES_ONLY}"
+        ),
         &agent_params,
     )
     .await?
@@ -508,14 +519,14 @@ FROM (
            toUInt64(0) AS a_now, toUInt64(0) AS a_prev, toUInt64(0) AS arr_now
     FROM (
       SELECT pathname AS pn, argMax(title, updated_at) AS tt
-      FROM page_index WHERE site_id = ? GROUP BY pathname
+      FROM page_index WHERE site_id = ? AND {PAGES_ONLY} GROUP BY pathname
     )
     UNION ALL
     SELECT pathname AS path, '' AS title, toUInt64(0) AS h_now, toUInt64(0) AS h_prev,
            toUInt64(countIf(timestamp >= toDateTime64(?, 3, 'UTC'))) AS a_now,
            toUInt64(countIf(timestamp < toDateTime64(?, 3, 'UTC'))) AS a_prev,
            toUInt64(0) AS arr_now
-    FROM agent_events WHERE {agent_scope} GROUP BY pathname
+    FROM agent_events WHERE {agent_scope} AND {PAGES_ONLY} GROUP BY pathname
     UNION ALL
     SELECT pathname AS path, '' AS title,
            toUInt64(countIf(kind = 'pageview' AND timestamp >= toDateTime64(?, 3, 'UTC'))) AS h_now,

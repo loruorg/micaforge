@@ -162,7 +162,7 @@ LIMIT {MAX_CALLS}",
   {started} AS started, {ended} AS ended,
   toUInt64(countIf(kind = 'pageview')) AS pv,
   argMin(pathname, timestamp) AS entry_p,
-  any(toString(channel)) AS chan
+  argMin(toString(channel), timestamp) AS chan
 FROM events
 WHERE {scope} AND visitor_id IN ({slots})
 GROUP BY session_id
