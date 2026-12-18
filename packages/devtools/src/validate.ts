@@ -27,7 +27,6 @@ export const KINDS = [
 export const MAX_NAME = 200;
 export const MAX_PROPS_BYTES = 8 * 1024;
 
-const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 const PHONE = /(?:^|[^\d])(\+?\d[\d\s().-]{8,}\d)(?:[^\d]|$)/;
 const LONG_DIGITS = /\d{13,19}/;
 const ID_LIKE = /\d{6,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -48,9 +47,21 @@ export function luhn(digits: string): boolean {
   return digits.length >= 13 && sum % 10 == 0;
 }
 
+/**
+ * Does `value` hold an email address: `local@domain.tld`, a TLD of two letters or more?
+ * Each `@` and the domain after it, then the character before: one regex over the whole
+ * address is quadratic on a long run of address characters with no `@`.
+ */
+export function hasEmail(value: string): boolean {
+  for (const m of value.matchAll(/@([A-Z0-9.-]+)/gi)) {
+    if (/[A-Z0-9._%+-]/i.test(value[(m.index as number) - 1] ?? "") && /.\.[A-Z]{2}/i.test(m[1])) return true;
+  }
+  return false;
+}
+
 /** What a value looks like, when it looks like personal data; `null` otherwise. */
 export function personalData(value: string): string | null {
-  if (EMAIL.test(value)) return "an email address";
+  if (hasEmail(value)) return "an email address";
   const run = value.replace(/[\s-]/g, "").match(LONG_DIGITS);
   if (run && luhn(run[0])) return "a payment card number";
   const phone = value.match(PHONE);

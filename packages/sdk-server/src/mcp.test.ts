@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hashSessionId, MCP_PATH, Micaforge, SIGNATURE_HEADER, toWireMcpCall, VERSION } from "./index.js";
-import { instrumentMcpServer, redact, transportName } from "./mcp.js";
+import { instrumentMcpServer, looksLikeEmail, redact, transportName } from "./mcp.js";
 import type { McpPayload, WireMcpCall } from "./types.js";
 
 const KEY = "mfi_ingest_test_key";
@@ -358,5 +358,18 @@ describe("helpers", () => {
     let deep: any = "x";
     for (let i = 0; i < 20; i++) deep = { d: deep };
     expect(JSON.stringify(redact(deep))).toContain("[redacted]");
+  });
+});
+
+describe("looksLikeEmail", () => {
+  it("agrees with the address pattern it replaced, in linear time", () => {
+    const old = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+    for (const s of ["a@b.c", "write to a@b.c now", "@b.c", "a@.c", "a@b.", "a@bc", "a@@b.c", "x@y@a@b.com", "a@b..", "a@b.c\td", " ", ""]) {
+      expect(looksLikeEmail(s), s).toBe(old.test(s));
+    }
+    const start = performance.now();
+    expect(looksLikeEmail("!".repeat(200_000))).toBe(false);
+    expect(looksLikeEmail(`a@${"b".repeat(200_000)}`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });

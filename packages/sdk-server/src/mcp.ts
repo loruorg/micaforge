@@ -124,8 +124,20 @@ const INSTRUMENTED = Symbol.for("micaforge.mcp.instrumented");
 const SECRET_KEY =
   /pass(word)?|secret|token|auth|cookie|session|api[-_]?key|credential|private|email|e-mail|phone|ssn/i;
 
-/** A string that looks like an email address. */
-const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+/**
+ * Does a string hold something that looks like an email address: `a@b.c` inside one word?
+ * Split rather than one regex, which is quadratic on a long word with no `@` or no dot.
+ */
+export function looksLikeEmail(s: string): boolean {
+  for (const word of s.split(/\s+/)) {
+    const parts = word.split("@");
+    for (let i = 1; i < parts.length; i++) {
+      const dot = parts[i].indexOf(".", 1);
+      if (parts[i - 1] && dot > 0 && dot < parts[i].length - 1) return true;
+    }
+  }
+  return false;
+}
 
 /** What one instrumented server has learned about its session. */
 interface SessionFacts {
@@ -389,7 +401,7 @@ export function redact(value: unknown, depth = 0): unknown {
     }
     return out;
   }
-  if (typeof value == "string" && EMAIL.test(value)) return "[redacted]";
+  if (typeof value == "string" && looksLikeEmail(value)) return "[redacted]";
   return value;
 }
 

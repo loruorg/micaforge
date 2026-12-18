@@ -27,7 +27,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 
 import { classify } from "./agents.js";
-import { readRequest, splitUrl } from "./request.js";
+import { readRequest, splitUrl, trimSlashes } from "./request.js";
 import type {
   AgentHit,
   EdgePayload,
@@ -942,7 +942,7 @@ function normaliseHost(host: string): string {
   const raw = String(host ?? "").trim();
   if (!raw) return "";
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
-  return withScheme.replace(/\/+$/, "");
+  return trimSlashes(withScheme);
 }
 
 function headerValue(res: ResponseLike, name: string): string | undefined {

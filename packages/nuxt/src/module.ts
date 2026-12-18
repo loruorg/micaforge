@@ -32,7 +32,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { addImports, addPlugin, addServerImports, createResolver, defineNuxtModule, useLogger } from "@nuxt/kit";
 import type { NuxtModule } from "@nuxt/schema";
-import { normalisePlugins, trackerScript, type FlagOptions, type PluginName, type PublicConfig, type TrackerOptions } from "./runtime/core.js";
+import { normalisePlugins, trackerScript, trimSlashes, type FlagOptions, type PluginName, type PublicConfig, type TrackerOptions } from "./runtime/core.js";
 
 export type { FlagBinding, FlagOptions, MicaforgeApi, PluginName, PublicConfig, TrackerOptions } from "./runtime/core.js";
 
@@ -72,7 +72,7 @@ export interface ModuleOptions {
 export function publicConfig(options: ModuleOptions): PublicConfig {
   return {
     siteKey: options.siteKey == null ? "" : String(options.siteKey).trim(),
-    host: String(options.host || "").trim().replace(/\/+$/, ""),
+    host: trimSlashes(String(options.host || "").trim()),
     scriptSrc: String(options.scriptSrc || "").trim(),
     enabled: options.enabled !== false,
     routeTracking: options.routeTracking !== false,

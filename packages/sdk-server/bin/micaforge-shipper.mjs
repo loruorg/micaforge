@@ -622,11 +622,18 @@ function signBody(ingestKey, body, atSeconds) {
   return `t=${t},v1=${v1}`;
 }
 
+/** `s` without its trailing slashes. A loop: `/\/+$/` is quadratic on a long run of slashes. */
+function trimSlashes(s) {
+  let end = s.length;
+  while (end && s[end - 1] == "/") end--;
+  return s.slice(0, end);
+}
+
 class Sender {
   constructor(config, log) {
     this.config = config;
     this.log = log;
-    this.endpoint = config.host.replace(/\/+$/, "") + EDGE_PATH;
+    this.endpoint = trimSlashes(config.host) + EDGE_PATH;
     this.events = [];
     this.agents = [];
     this.sent = 0;

@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { requestCheckoutRef } from "./checkout.js";
+import { trimSlashes } from "./host.js";
 
 const answer = (status: number, body: unknown) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
@@ -32,5 +33,16 @@ describe("requestCheckoutRef", () => {
     expect(await requestCheckoutRef({ site: "", host: "https://h", fetch: unused })).toBeNull();
     expect(await requestCheckoutRef({ site: 7, host: "", fetch: unused })).toBeNull();
     expect((unused as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(0);
+  });
+});
+
+describe("trimSlashes", () => {
+  it("drops trailing slashes only, in linear time", () => {
+    expect(trimSlashes("https://h/mf//")).toBe("https://h/mf");
+    expect(trimSlashes("https://h")).toBe("https://h");
+    expect(trimSlashes("///")).toBe("");
+    const start = performance.now();
+    expect(trimSlashes(`${"/".repeat(200_000)}x`)).toHaveLength(200_001);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });

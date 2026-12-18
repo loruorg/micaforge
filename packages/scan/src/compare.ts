@@ -14,6 +14,7 @@
  * The key travels only in the `Authorization` header and appears in no message this
  * module builds.
  */
+import { trimSlashes } from "./files.js";
 import type { Comparison } from "./model.js";
 
 /** Where to compare, and with what. */
@@ -47,7 +48,7 @@ export async function compareWithSite(
   options: CompareOptions,
 ): Promise<Comparison> {
   const range = options.range ?? "30d";
-  const host = options.host.trim().replace(/\/+$/, "");
+  const host = trimSlashes(options.host.trim());
   const url = new URL(`${/^https?:\/\//i.test(host) ? host : `https://${host}`}/api/stats/events`);
   url.searchParams.set("site", String(options.site));
   url.searchParams.set("range", range);

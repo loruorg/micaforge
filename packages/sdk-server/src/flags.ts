@@ -24,6 +24,7 @@
  * variant reached. `stats: false` turns that off.
  */
 import { compileRuleset, type CompiledRuleset, type FlagDecision, type FlagRuleset } from "./flag-eval.js";
+import { trimSlashes } from "./request.js";
 
 /** How the client is set up. */
 export interface FlagsClientConfig {
@@ -94,7 +95,7 @@ interface Tally {
 
 /** Build a flag client and start loading the ruleset. */
 export function createFlagsClient(config: FlagsClientConfig): FlagsClient {
-  const host = String(config.host || "").replace(/\/+$/, "");
+  const host = trimSlashes(String(config.host || ""));
   const refreshMs = config.refreshIntervalMs ?? 30000;
   const flushMs = config.flushIntervalMs ?? 10000;
   const statsOn = config.stats !== false;

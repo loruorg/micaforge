@@ -78,6 +78,13 @@ export interface PublicConfig {
 }
 
 
+/** `s` without its trailing slashes. A loop: `/\/+$/` is quadratic on a long run of slashes. */
+export const trimSlashes = (s: string): string => {
+  let end = s.length;
+  while (end && s[end - 1] == "/") end--;
+  return s.slice(0, end);
+};
+
 /**
  * The tracker's `<script>` for `useHead`, or `null` when there is nothing to load (the
  * module is disabled, or has no site or host).
@@ -88,7 +95,7 @@ export interface PublicConfig {
  */
 export function trackerScript(config: PublicConfig): Record<string, string | boolean> | null {
   const site = String(config.siteKey ?? "").trim();
-  const host = String(config.host || "").replace(/\/+$/, "");
+  const host = trimSlashes(String(config.host || ""));
   if (!config.enabled || !/^\d+$/.test(site) || +site < 1 || !host) return null;
   const t = config.tracker || {};
   const attrs: Record<string, string | boolean | undefined> = {

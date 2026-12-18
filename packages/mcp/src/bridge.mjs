@@ -68,7 +68,9 @@ export function endpointOf(raw) {
     return null;
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-  let path = url.pathname.replace(/\/+$/, "");
+  let end = url.pathname.length;
+  while (end && url.pathname[end - 1] == "/") end--;
+  let path = url.pathname.slice(0, end);
   if (!path.endsWith(MCP_PATH)) path += MCP_PATH;
   url.pathname = path;
   url.search = "";

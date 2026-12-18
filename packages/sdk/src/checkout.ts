@@ -13,6 +13,8 @@
  * Nothing is stored in the browser and nothing is sent unless this is called.
  */
 
+import { trimSlashes } from "./host.js";
+
 /** Where to ask. */
 export interface CheckoutRefConfig {
   /** Numeric site id. */
@@ -32,7 +34,7 @@ export interface CheckoutRefConfig {
  */
 export async function requestCheckoutRef(config: CheckoutRefConfig): Promise<string | null> {
   const site = String(config.site || "").trim();
-  const host = (config.host || "").replace(/\/+$/, "");
+  const host = trimSlashes(config.host || "");
   const doFetch = config.fetch || (typeof fetch === "function" ? fetch : undefined);
   if (!site || !host || !doFetch) return null;
   try {

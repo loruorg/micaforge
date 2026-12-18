@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { luhn, personalData, validate } from "./validate.js";
+import { hasEmail, luhn, personalData, validate } from "./validate.js";
 
 const page = "https://example.com/pricing";
 
@@ -54,5 +54,16 @@ describe("personal data", () => {
     expect(personalData("+44 20 7946 0958")).toBe("a phone number");
     expect(personalData("2026-10-09")).toBeNull();
     expect(personalData("hello@micaforge.test")).toBe("an email address");
+  });
+
+  it("finds an email as the old address pattern did, in linear time", () => {
+    const old = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+    for (const s of ["a@b.co", "x a@b.co y", "@b.co", "a@.co", "a@b.c", "a@b..co", "a@@b.co", "a@b@c.de", "a%@b-c.d.ef", "a@b.co1", "!a@b.c0m", "a@b.", ""]) {
+      expect(hasEmail(s), s).toBe(old.test(s));
+    }
+    const start = performance.now();
+    expect(hasEmail("%".repeat(200_000))).toBe(false);
+    expect(hasEmail(`a@${"1".repeat(200_000)}`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });

@@ -107,6 +107,13 @@ export function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${out}$`);
 }
 
+/** `s` without its trailing slashes. A loop: `/\/+$/` is quadratic on a long run of slashes. */
+export const trimSlashes = (s: string): string => {
+  let end = s.length;
+  while (end && s[end - 1] == "/") end--;
+  return s.slice(0, end);
+};
+
 /**
  * Does `path` match one of `globs`?
  *
@@ -116,7 +123,7 @@ export function globToRegExp(glob: string): RegExp {
  */
 export function matchesAny(path: string, globs: string[]): boolean {
   return globs.some((glob) => {
-    const clean = glob.replace(/^\.\//, "").replace(/\/+$/, "");
+    const clean = trimSlashes(glob.replace(/^\.\//, ""));
     if (!clean) return false;
     const re = globToRegExp(clean.includes("/") ? clean : `**/${clean}`);
     if (re.test(path)) return true;

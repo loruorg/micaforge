@@ -23,6 +23,7 @@
  */
 import { G } from "./core.js";
 import { compileRuleset, flagBucket, type CompiledRuleset, type FlagDecision } from "./flag-eval.js";
+import { trimSlashes } from "./host.js";
 import type { FlagFallback, FlagRecord, FlagsClient, FlagsConfig, PropValue } from "./types.js";
 
 /**
@@ -83,7 +84,7 @@ interface Tally {
 
 /** Build a flag client. Never throws, never rejects, works with no network at all. */
 export function createFlags(config: FlagsConfig): FlagsClient {
-  const host = String(config.host || "").replace(/\/+$/, "");
+  const host = trimSlashes(String(config.host || ""));
   const ttl = config.ttlMs == null ? 60000 : config.ttlMs;
   const bootstrap = normaliseAll(config.bootstrap);
   const fallback = config.fallback || {};
