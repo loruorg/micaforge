@@ -353,9 +353,11 @@ jobs:
           done
 
   # ---------------------------------------------------------------------
+  # Not after npm: a release whose npm publish failed still gets its images and
+  # notes, and the npm job can be re-run alone.
   release:
     name: GitHub release
-    needs: [check, manifests, npm]
+    needs: [check, manifests]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
