@@ -26,7 +26,7 @@ Version 1.0.0 is the first release. The data model, the HTTP surface and the
 tracker payload are in [`docs/CONTRACT.md`](docs/CONTRACT.md). Each tag publishes
 signed multi-architecture images and the npm packages (see
 [`.github/workflows/release.yml`](.github/workflows/release.yml)). What changed
-is in the [changelog](https://micaforge.com/changelog).
+is in the [release notes](https://github.com/loruorg/micaforge/releases).
 
 ## Hosted
 

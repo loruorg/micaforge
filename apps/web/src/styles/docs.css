@@ -1,5 +1,5 @@
 /* ============================================================================
-   READ MODE: the docs, the changelog and the blog.
+   READ MODE: the docs and the blog.
 
    Comprehension first: one measure, one ink, one scale of headings, a section
    index on the left and the page's own outline on the right. The article sits
@@ -606,45 +606,7 @@
 }
 .doc-register__link:hover span { color: var(--mf-ink-2); }
 
-/* ── the log, and the argument ───────────────────────────────────────────── */
-
-.doc-log { margin-top: var(--mf-10); }
-
-.doc-log__entry {
-  display: grid;
-  grid-template-columns: minmax(0, 152px) minmax(0, 1fr);
-  gap: var(--mf-4) var(--mf-8);
-  padding: var(--mf-8) 0;
-}
-
-.doc-log__stamp { display: flex; flex-direction: column; gap: var(--mf-1); }
-.doc-log__version {
-  font-family: var(--mf-font-data);
-  font-size: var(--mf-t-sm);
-  font-weight: 500;
-  color: var(--mf-ink);
-}
-.doc-log__date {
-  font-family: var(--mf-font-data);
-  font-size: var(--mf-t-xs);
-  color: var(--mf-ink-3);
-}
-.doc-log__state { font-size: var(--mf-t-xs); color: var(--mf-ink-2); }
-
-.doc-log__body { min-width: 0; max-width: var(--mf-measure); }
-/* Inside a log entry the section ticks would sit in the stamp column, and the
-   first heading needs no room made above it. */
-.doc-log__body h2::before { display: none; }
-.doc-log__body h2 { margin-top: var(--mf-8); font-size: var(--mf-t-md); }
-.doc-log__body h3 { margin-top: var(--mf-6); font-size: var(--mf-t-base); }
-.doc-log__body > :first-child { margin-top: 0; }
-.doc-log__title {
-  font-size: var(--mf-t-lg);
-  font-weight: 600;
-  line-height: 1.18;
-  color: var(--mf-ink);
-  margin: 0 0 var(--mf-4);
-}
+/* ── the argument ───────────────────────────────────────────────────────── */
 
 /* Each entry lights by tone under the pointer; the tone reaches past the text
    on both sides so it reads as a surface, not a highlight. */
@@ -770,7 +732,6 @@
   }
   .doc-open__title { font-size: var(--mf-t-2xl); }
   .doc-register__row { grid-template-columns: minmax(0, 1fr); }
-  .doc-log__entry,
   .doc-posts__link { grid-template-columns: minmax(0, 1fr); }
 }
 

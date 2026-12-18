@@ -156,7 +156,7 @@ export const LIVE: { kind: LiveKind; who: string; page: string; note?: string }[
   { kind: "crawler", who: "ClaudeBot", page: "/docs/api", note: "verified" },
   { kind: "ai-referral", who: "Perplexity", page: "/compare/stripe" },
   { kind: "people", who: "Direct", page: "/" },
-  { kind: "crawler", who: "OAI-SearchBot", page: "/changelog", note: "verified" },
+  { kind: "crawler", who: "OAI-SearchBot", page: "/docs/tracking", note: "verified" },
   { kind: "people", who: "Hacker News", page: "/blog/launch" },
   { kind: "ai-referral", who: "Claude", page: "/docs/webhooks" },
   { kind: "crawler", who: "PerplexityBot", page: "/docs/sdks", note: "verified" },

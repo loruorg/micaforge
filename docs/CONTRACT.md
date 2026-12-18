@@ -807,7 +807,6 @@ Pure Astro (static, marketing + docs):
 /pricing                 hosted plans, monthly and yearly
 /docs/*                  content collection
 /blog/*                  content collection
-/changelog
 /privacy  /terms  /dpa
 ```
 

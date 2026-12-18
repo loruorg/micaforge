@@ -22,7 +22,7 @@ interface Props {
   title: string;
   description: string;
   /** Which top-level section is being read, for the bar. */
-  section?: "docs" | "blog" | "changelog";
+  section?: "docs" | "blog";
   /** The docs entry id being read, e.g. `agents/the-citation-gap`. */
   current?: string;
   /** The h1 on the sheet. Omit and the page supplies its own opening. */
@@ -74,7 +74,6 @@ const turn: { prev?: Turn; next?: Turn } = ownTurn ?? {
 const bar = [
   { href: "/docs", label: "Documentation", short: "Docs", key: "docs" },
   { href: "/blog", label: "Blog", short: "Blog", key: "blog" },
-  { href: "/changelog", label: "Changelog", short: "Log", key: "changelog" },
 ];
 
 const SOURCE = "https://github.com/loruorg/micaforge";
@@ -190,7 +189,6 @@ const SOURCE = "https://github.com/loruorg/micaforge";
         <nav class="doc-foot__links" aria-label="Elsewhere">
           <a class="doc-foot__link" href="/docs">Documentation</a>
           <a class="doc-foot__link" href="/blog">Blog</a>
-          <a class="doc-foot__link" href="/changelog">Changelog</a>
           <a class="doc-foot__link" href={SOURCE} rel="noreferrer">
             <span>Source</span>
             <IconOut size={12} />

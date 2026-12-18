@@ -1,9 +1,8 @@
 /**
  * Content collections.
  *
- * Four collections, four jobs: the manual (`docs`), the task guides (`guides`), the
- * argument (`blog`) and the record of what changed (`changelog`). All four are
- * file-backed and static. There is no CMS, no API call at build time, and nothing here
+ * Three collections, three jobs: the manual (`docs`), the task guides (`guides`) and
+ * the argument (`blog`). All three are file-backed and static. There is no CMS, no API call at build time, and nothing here
  * reaches the network.
  *
  * The schemas are deliberately strict. A page that forgets its `group` would silently
@@ -60,22 +59,6 @@ const blog = defineCollection({
   }),
 });
 
-const changelog = defineCollection({
-  loader: glob({ base: "./src/content/changelog", pattern: "**/*.mdx" }),
-  schema: z.object({
-    /** The version, exactly as it is tagged. */
-    title: z.string().max(60),
-    description: z.string().max(220),
-    /** The date of the entry. */
-    updated: z.coerce.date(),
-    /** Newest first is `order` ascending. */
-    order: z.number().int().default(100),
-    /** `release` for a tagged version, `unreleased` for what is on main. */
-    group: z.enum(["release", "unreleased"]).default("release"),
-    draft: z.boolean().default(false),
-  }),
-});
-
 /** What follows the page title in every `<title>`. */
 export const TITLE_SUFFIX = " · Micaforge";
 
@@ -114,4 +97,4 @@ const guides = defineCollection({
     }),
 });
 
-export const collections = { docs, blog, changelog, guides };
+export const collections = { docs, blog, guides };
