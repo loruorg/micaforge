@@ -1,0 +1,18 @@
+# Analyse production code only. Rust unit tests sit in `#[cfg(test)]` modules
+# inside the source files, so the workflow drops them with the extractor's cfg
+# override, and the paths below drop the test files and folders.
+name: micaforge
+
+paths-ignore:
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.test.mjs"
+  - "packages/*/test/**"
+  - "apps/backend/crates/*/tests/**"
+
+query-filters:
+  # The server parses untrusted bodies only with serde_json and
+  # serde_urlencoded. Neither builds types the input names, so the
+  # deserialization rule has nothing to find.
+  - exclude:
+      id: rust/unsafe-deserialization
