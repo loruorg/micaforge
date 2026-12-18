@@ -221,13 +221,13 @@ pub fn router() -> Router<AppState> {
 // ---------------------------------------------------------------------------
 
 /// The body was not JSON at all.
-const PARSE_ERROR: i64 = -32700;
+pub(crate) const PARSE_ERROR: i64 = -32700;
 /// Well-formed JSON that is not a JSON-RPC request.
-const INVALID_REQUEST: i64 = -32600;
+pub(crate) const INVALID_REQUEST: i64 = -32600;
 /// A method this server does not implement.
-const METHOD_NOT_FOUND: i64 = -32601;
+pub(crate) const METHOD_NOT_FOUND: i64 = -32601;
 /// The method exists; the arguments do not work.
-const INVALID_PARAMS: i64 = -32602;
+pub(crate) const INVALID_PARAMS: i64 = -32602;
 /// Ours, not the caller's.
 const INTERNAL_ERROR: i64 = -32603;
 /// `resources/read` of a URI this server does not have, as MCP numbers it.
@@ -252,18 +252,18 @@ const ERR_UPSTREAM: i64 = -32006;
 
 /// A JSON-RPC error object, before it is placed in a response.
 #[derive(Debug, Clone)]
-struct RpcError {
+pub(crate) struct RpcError {
     /// The numeric code a client branches on.
-    code: i64,
+    pub(crate) code: i64,
     /// One human sentence. Never carries store or driver text.
-    message: String,
+    pub(crate) message: String,
     /// The Micaforge error code, and the offending field when there is one.
-    data: Option<Value>,
+    pub(crate) data: Option<Value>,
 }
 
 impl RpcError {
     /// A protocol-level failure, which has no Micaforge error behind it.
-    fn protocol(code: i64, message: impl Into<String>) -> RpcError {
+    pub(crate) fn protocol(code: i64, message: impl Into<String>) -> RpcError {
         RpcError {
             code,
             message: message.into(),
@@ -300,7 +300,7 @@ impl RpcError {
 /// message of a store failure is written. The response gets a fixed sentence:
 /// ClickHouse error text quotes the failing statement, and a bound filter value
 /// is inside that statement.
-fn rpc_error_from(tool: &str, e: Error) -> RpcError {
+pub(crate) fn rpc_error_from(tool: &str, e: Error) -> RpcError {
     let code = match &e {
         Error::NotFound(_) => ERR_NOT_FOUND,
         Error::Unauthorized(_) => ERR_UNAUTHORIZED,
@@ -334,7 +334,7 @@ fn rpc_error_from(tool: &str, e: Error) -> RpcError {
 }
 
 /// A successful JSON-RPC response.
-fn rpc_ok(id: Value, result: Value) -> Value {
+pub(crate) fn rpc_ok(id: Value, result: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "result": result })
 }
 
@@ -343,7 +343,7 @@ fn rpc_ok(id: Value, result: Value) -> Value {
 /// `data` is omitted rather than sent as `null` when there is nothing to put in
 /// it, because a client that tests for the key's presence should not have to
 /// also test for its nullity.
-fn rpc_fail(id: Value, error: &RpcError) -> Value {
+pub(crate) fn rpc_fail(id: Value, error: &RpcError) -> Value {
     let mut object = Map::new();
     object.insert("code".to_string(), json!(error.code));
     object.insert("message".to_string(), Value::String(error.message.clone()));
@@ -486,7 +486,7 @@ fn program(
 }
 
 /// A trimmed, non-empty header value.
-fn header_text(headers: &HeaderMap, name: &str) -> Option<String> {
+pub(crate) fn header_text(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get(name)
         .and_then(|v| v.to_str().ok())
@@ -646,12 +646,12 @@ async fn dispatch(st: &AppState, auth: Option<&AuthUser>, item: &Value) -> Optio
 }
 
 /// A JSON-RPC body always travels with `200`; the error is inside it.
-fn json_response(value: Value) -> Response {
+pub(crate) fn json_response(value: Value) -> Response {
     (StatusCode::OK, Json(value)).into_response()
 }
 
 /// Nothing to say: a notification, or a batch of them.
-fn accepted() -> Response {
+pub(crate) fn accepted() -> Response {
     StatusCode::ACCEPTED.into_response()
 }
 

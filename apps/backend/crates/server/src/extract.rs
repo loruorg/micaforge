@@ -408,7 +408,12 @@ async fn authenticate_session(parts: &mut Parts, state: &AppState) -> Result<Aut
 /// half-configured client, falls through to the cookie path, which produces a
 /// far more useful error than "that key does not exist".
 fn bearer_token(parts: &Parts) -> Option<String> {
-    let raw = parts.headers.get("authorization")?.to_str().ok()?.trim();
+    bearer_key(&parts.headers)
+}
+
+/// The `mfg_…` bearer token in a header map, when one was presented.
+fn bearer_key(headers: &axum::http::HeaderMap) -> Option<String> {
+    let raw = headers.get("authorization")?.to_str().ok()?.trim();
     let token = raw
         .strip_prefix("Bearer ")
         .or_else(|| raw.strip_prefix("bearer "))?
@@ -614,6 +619,83 @@ async fn authenticate_key(state: &AppState, token: &str) -> Result<ResolvedKey> 
 
     let scopes = string_list(&key.scopes);
     Ok(ResolvedKey { key, user, scopes })
+}
+
+// ---------------------------------------------------------------------------
+// Operator keys
+// ---------------------------------------------------------------------------
+
+/// The scope that makes an API key an operator key, for the admin MCP
+/// (`crate::routes::admin_mcp`).
+///
+/// Deliberately absent from `routes::keys::SCOPES`, so no dashboard screen and
+/// no key can mint one: the instance operator inserts the row by hand, with a
+/// digest computed where the token was generated, and the token never passes
+/// through the server. Every ordinary route reads its scopes from that list,
+/// so this scope opens nothing there.
+pub const OPERATOR_SCOPE: &str = "operator";
+
+/// A verified operator key and the account it acts as.
+#[derive(Debug, Clone)]
+pub struct Operator {
+    /// The organisation owner the key acts as, with that person's whole
+    /// authority: no [`KeyGrant`] holds it, because the admin MCP is the
+    /// person's own tool, not a tenant's integration.
+    pub auth: AuthUser,
+    /// The key's row id, for audit lines.
+    pub key_id: Uuid,
+    /// The organisation the key row belongs to.
+    pub org_id: Uuid,
+    /// The key's public prefix.
+    pub key_prefix: String,
+    /// What the operator called the key.
+    pub key_name: String,
+}
+
+/// Verify an operator key from the request headers.
+///
+/// Three conditions, all required: a live `mfg_` key with [`OPERATOR_SCOPE`],
+/// minted for a whole organisation rather than one site, whose organisation
+/// owner is an instance admin. The last one means a copied row in a tenant's
+/// organisation grants nothing. A missing or unknown key is `401`; a valid key
+/// that fails a condition is `403`.
+pub async fn authenticate_operator(
+    state: &AppState,
+    headers: &axum::http::HeaderMap,
+) -> Result<Operator> {
+    let token = bearer_key(headers).ok_or_else(|| {
+        Error::Unauthorized(
+            "the admin endpoint takes an operator key: `Authorization: Bearer mfg_...`".to_string(),
+        )
+    })?;
+    let resolved = authenticate_key(state, &token).await?;
+    let refused = || Error::Forbidden("this key is not an operator key".to_string());
+    if !resolved.scopes.iter().any(|s| s == OPERATOR_SCOPE) || resolved.key.site_id.is_some() {
+        return Err(refused());
+    }
+    if !users::is_instance_admin(&state.pg, &resolved.user).await? {
+        return Err(refused());
+    }
+
+    // Typed as an API key so the audit log names the key, with every scope so
+    // `has_scope` checks inside shared functions pass, and with no grant so
+    // the role functions see the owner's real roles.
+    let auth = AuthUser {
+        user: resolved.user,
+        method: AuthMethod::ApiKey(resolved.key.id),
+        scopes: crate::routes::keys::SCOPES
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+        key: None,
+    };
+    Ok(Operator {
+        auth,
+        key_id: resolved.key.id,
+        org_id: resolved.key.org_id,
+        key_prefix: resolved.key.prefix,
+        key_name: resolved.key.name,
+    })
 }
 
 /// Read a JSON array of strings, ignoring anything that is not one.

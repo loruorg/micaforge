@@ -665,6 +665,7 @@ against the organisation owner's memberships but never carries the owner's autho
   `/api/admin/*`, `/api/invitations/*`, `POST /api/orgs`, `DELETE /api/orgs/:id`,
   `/api/orgs/:id/owner`, `/api/orgs/:id/members*`, `/api/orgs/:id/invitations*`,
   `/api/sites/:id/access*`, `/api/teams/:id/members*`, and any route not classified above.
+- **Operator keys** are the one exception, on two routes only (§12).
 
 ### 3.6 Accounts and roles
 
@@ -1214,3 +1215,25 @@ current_period_end, cancel_at_period_end }`. The webhook handles
 `checkout.session.completed`, `customer.subscription.created|updated|deleted` (either price
 maps to its plan and interval), `invoice.paid` (clears `payment_failed_at`) and
 `invoice.payment_failed`.
+
+## 12. Operator keys and the admin MCP
+
+An operator key is an `api_keys` row with the scope `operator` (and no other), `site_id`
+null, in an organisation whose owner is an instance admin. `operator` is not in the scope
+list a person or key can grant: the operator generates the token where it will be used and
+inserts only its digest (`prefix` = first 16 characters, `hash` = hex SHA-256 of the token).
+It acts as the organisation's owner with that account's full roles, and only on:
+
+```
+POST /api/admin/mcp                          MCP (JSON-RPC over one POST), operator key only
+GET  /api/admin/sites/:site/ingest-key       the bare ingest key, text/plain, no-store
+```
+
+Without a valid operator key both answer `401`; a valid key without the conditions above,
+`403`. `:site` is the numeric id, the UUID or the domain. Tools: `whoami`, `list_orgs`,
+`list_sites`, `get_site`, `create_site` (`org` defaults to "Websites"), `update_site`,
+`delete_site` (`confirm` = the site's domain), `get_tracking_setup`, `rotate_ingest_key`,
+`get_site_stats`. No tool result carries the ingest key: tools show its first 8
+characters and the first 12 hex digits of its SHA-256. Each `tools/call` writes audit
+action `admin.tool_called` (tool, arguments with secret-named values redacted, outcome) to
+the key's organisation; each key read writes `admin.ingest_key_read`.

@@ -386,27 +386,52 @@ async fn create_site(
     auth: AuthUser,
     Json(body): Json<NewSite>,
 ) -> ApiResult<Json<Value>> {
-    let (org, _) =
-        crate::routes::orgs::authorize_org(&st.pg, body.org_id, auth.user.id, ADMIN).await?;
+    let site = add_site(
+        &st,
+        &auth,
+        body.org_id,
+        &body.domain,
+        body.name.as_deref(),
+        body.timezone.as_deref(),
+    )
+    .await?;
+    Ok(ok(site_json(&site, Some(ADMIN))))
+}
 
-    let domain = clean_domain(&body.domain)?;
-    let name = match body.name.as_deref() {
+/// Add a site to an organisation the caller administers, and audit it.
+///
+/// The one implementation behind `POST /api/sites` and the admin MCP's
+/// `create_site`, so both enforce the same domain, uniqueness and cap rules.
+pub(crate) async fn add_site(
+    st: &AppState,
+    auth: &AuthUser,
+    org_id: Uuid,
+    raw_domain: &str,
+    raw_name: Option<&str>,
+    raw_timezone: Option<&str>,
+) -> Result<Site> {
+    let (org, _) = crate::routes::orgs::authorize_org(&st.pg, org_id, auth.user.id, ADMIN).await?;
+
+    let domain = clean_domain(raw_domain)?;
+    let name = match raw_name {
         Some(raw) => clean_name(raw, "name")?,
         None => domain.clone(),
     };
-    let timezone = clean_timezone(body.timezone.as_deref().unwrap_or("UTC"))?;
+    let timezone = clean_timezone(raw_timezone.unwrap_or("UTC"))?;
 
     // One property per hostname across the install. Two sites collecting the
     // same domain would split every number in half with no way to tell which
     // half was which.
     if sites::get_by_domain(&st.pg, &domain).await?.is_some() {
-        return Err(Error::Conflict(format!("{domain} is already being tracked")).into());
+        return Err(Error::Conflict(format!(
+            "{domain} is already being tracked"
+        )));
     }
 
     // The per-organisation cap a shared install sets (`MICAFORGE_MAX_SITES_PER_ORG`),
     // or the organisation's plan when billing is on. Checked after the domain,
     // so a duplicate still gets the clearer answer.
-    let cap = crate::routes::billing::site_cap(&st, org.id).await?;
+    let cap = crate::routes::billing::site_cap(st, org.id).await?;
     if cap > 0
         && sites::list_for_org(&st.pg, org.id).await?.len() >= cap as usize
         && !micaforge_store::models::users::is_instance_admin(&st.pg, &auth.user).await?
@@ -418,20 +443,19 @@ async fn create_site(
         };
         return Err(Error::Forbidden(format!(
             "this organisation already has {cap} sites, the most {whose}"
-        ))
-        .into());
+        )));
     }
 
     let site = sites::create(&st.pg, new_id(), org.id, &domain, &name, &timezone).await?;
     audit::record(
-        &st,
-        &auth,
+        st,
+        auth,
         Entry::new("site.created")
             .site(&site)
             .after(audit_view(&site)),
     )
     .await;
-    Ok(ok(site_json(&site, Some(ADMIN))))
+    Ok(site)
 }
 
 /// `GET /api/sites/{site}` — one site.
@@ -446,19 +470,19 @@ async fn get_site(
 }
 
 /// Editable site fields. Everything is optional; absent means unchanged.
-#[derive(Debug, Deserialize)]
-struct SitePatch {
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct SitePatch {
     #[serde(default)]
-    name: Option<String>,
+    pub name: Option<String>,
     #[serde(default)]
-    domain: Option<String>,
+    pub domain: Option<String>,
     #[serde(default)]
-    timezone: Option<String>,
+    pub timezone: Option<String>,
     #[serde(default)]
-    public: Option<bool>,
+    pub public: Option<bool>,
     /// Tracking options: excluded paths, auto-capture switches.
     #[serde(default)]
-    settings: Option<Value>,
+    pub settings: Option<Value>,
 }
 
 /// `PATCH /api/sites/{site}` — edit the settings screen's fields.
@@ -469,7 +493,20 @@ async fn update_site(
     Json(body): Json<SitePatch>,
 ) -> ApiResult<Json<Value>> {
     let site = authorize_site_ref(&st, &site_ref, auth.user.id, ADMIN).await?;
+    let updated = edit_site(&st, &auth, &site, body).await?;
+    let role = effective_site_role(&st.pg, &updated, auth.user.id).await?;
+    Ok(ok(site_json(&updated, Some(&role))))
+}
 
+/// Apply a patch to a site the caller administers, and audit it.
+///
+/// Shared by `PATCH /api/sites/{site}` and the admin MCP's `update_site`.
+pub(crate) async fn edit_site(
+    st: &AppState,
+    auth: &AuthUser,
+    site: &Site,
+    body: SitePatch,
+) -> Result<Site> {
     let name = match body.name.as_deref() {
         Some(raw) => clean_name(raw, "name")?,
         None => site.name.clone(),
@@ -487,7 +524,9 @@ async fn update_site(
     if domain != site.domain {
         if let Some(existing) = sites::get_by_domain(&st.pg, &domain).await? {
             if existing.id != site.id {
-                return Err(Error::Conflict(format!("{domain} is already being tracked")).into());
+                return Err(Error::Conflict(format!(
+                    "{domain} is already being tracked"
+                )));
             }
         }
     }
@@ -511,16 +550,15 @@ async fn update_site(
     }
 
     audit::record(
-        &st,
-        &auth,
+        st,
+        auth,
         Entry::new("site.updated")
             .site(&updated)
-            .before(audit_view(&site))
+            .before(audit_view(site))
             .after(audit_view(&updated)),
     )
     .await;
-    let role = effective_site_role(&st.pg, &updated, auth.user.id).await?;
-    Ok(ok(site_json(&updated, Some(&role))))
+    Ok(updated)
 }
 
 /// `DELETE /api/sites/{site}` — remove the property.
@@ -534,21 +572,32 @@ async fn delete_site(
     Path(site_ref): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let site = authorize_site_ref(&st, &site_ref, auth.user.id, OWNER).await?;
+    remove_site(&st, &auth, &site).await?;
+    Ok(ok(deleted_json(&site)))
+}
+
+/// Delete a site's Postgres rows and audit it. The caller has checked `owner`.
+pub(crate) async fn remove_site(st: &AppState, auth: &AuthUser, site: &Site) -> Result<()> {
     sites::delete(&st.pg, site.id).await?;
     audit::record(
-        &st,
-        &auth,
+        st,
+        auth,
         Entry::new("site.deleted")
-            .site(&site)
-            .before(audit_view(&site)),
+            .site(site)
+            .before(audit_view(site)),
     )
     .await;
-    Ok(ok(json!({
+    Ok(())
+}
+
+/// What a delete answers.
+pub(crate) fn deleted_json(site: &Site) -> Value {
+    json!({
         "deleted": site.id,
         "site_id": site.site_id,
         "events_removed": false,
         "note": "event rows are removed by the retention job, not synchronously",
-    })))
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -566,6 +615,15 @@ async fn tracking(
 ) -> ApiResult<Json<Value>> {
     let site = authorize_site_ref(&st, &site_ref, auth.user.id, ADMIN).await?;
     let key = ingest_key(&st.pg, &st.cfg, &site).await?;
+    let mut out = tracking_setup(&st, &site).await?;
+    out["ingest_key"] = json!(key);
+    out["ingest_key_header"] = json!("X-Micaforge-Signature");
+    Ok(ok(out))
+}
+
+/// The public half of a site's tracking setup: the snippet and the addresses.
+/// Carries no secret, so the admin MCP returns it as is.
+pub(crate) async fn tracking_setup(st: &AppState, site: &Site) -> Result<Value> {
     let base = st.cfg.public_url.trim_end_matches('/');
     let numeric = site.site_id_u16();
     // The recorder is loaded by its attribute and refused by the server while
@@ -575,7 +633,7 @@ async fn tracking(
         .await?
         .is_some_and(|r| r.enabled);
 
-    Ok(ok(json!({
+    Ok(json!({
         "site_id": numeric,
         "domain": site.domain,
         "script_url": format!("{base}/mf.js"),
@@ -585,9 +643,7 @@ async fn tracking(
         ),
         "pixel_url": format!("{base}/api/track/pixel.gif?s={numeric}"),
         "edge_endpoint": format!("{base}/api/log/edge"),
-        "ingest_key": key,
-        "ingest_key_header": "X-Micaforge-Signature",
-    })))
+    }))
 }
 
 /// One site's row counts, as ClickHouse reports them.
@@ -733,21 +789,25 @@ async fn rotate_key(
     Path(site_ref): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let site = authorize_site_ref(&st, &site_ref, auth.user.id, ADMIN).await?;
-    let key = rotate_ingest_key(&st.pg, &st.cfg, &site).await?;
-
-    tracing::info!(site = %site.id, actor = %auth.user.id, "ingest key rotated");
-    audit::record(
-        &st,
-        &auth,
-        Entry::new("site.ingest_key_rotated").site(&site),
-    )
-    .await;
+    let key = rotate_and_record(&st, &auth, &site).await?;
     Ok(ok(json!({
         "site_id": site.site_id_u16(),
         "ingest_key": key,
         "rotated_at": Utc::now(),
         "note": "the previous key stopped verifying immediately",
     })))
+}
+
+/// Rotate a site's ingest key and audit it. The caller has checked `admin`.
+pub(crate) async fn rotate_and_record(
+    st: &AppState,
+    auth: &AuthUser,
+    site: &Site,
+) -> Result<String> {
+    let key = rotate_ingest_key(&st.pg, &st.cfg, site).await?;
+    tracing::info!(site = %site.id, actor = %auth.user.id, "ingest key rotated");
+    audit::record(st, auth, Entry::new("site.ingest_key_rotated").site(site)).await;
+    Ok(key)
 }
 
 // ---------------------------------------------------------------------------

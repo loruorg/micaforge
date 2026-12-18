@@ -55,6 +55,7 @@ use crate::middleware;
 use crate::state::AppState;
 
 pub mod admin;
+pub mod admin_mcp;
 pub mod agents;
 pub mod ai;
 pub mod annotations;
@@ -155,6 +156,7 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(notify::router())
         .merge(keys::router())
         .merge(admin::router())
+        .merge(admin_mcp::router())
         // Machine surfaces that are still ordinary JSON routes.
         .merge(mcp::router())
         .merge(health::router())
@@ -330,7 +332,7 @@ pub(crate) mod tests {
             .filter_map(|rest| rest.strip_suffix(';'))
             .filter(|module| !module.starts_with("mcp_"))
             .collect();
-        assert_eq!(declared.len(), 47, "a module was added or removed");
+        assert_eq!(declared.len(), 48, "a module was added or removed");
 
         for module in declared {
             // Preceded by `(` or a space, so `auth` is not counted inside `oauth`.

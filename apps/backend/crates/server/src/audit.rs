@@ -95,6 +95,11 @@ pub const ACTIONS: &[(&str, &str)] = &[
     ("api_key.created", "Created an API key"),
     ("api_key.updated", "Changed an API key"),
     ("api_key.revoked", "Revoked an API key"),
+    ("admin.tool_called", "Called an admin MCP tool"),
+    (
+        "admin.ingest_key_read",
+        "Read a site's ingest key with an operator key",
+    ),
     ("share.created", "Created a share link"),
     ("share.updated", "Changed a share link"),
     ("share.deleted", "Deleted a share link"),
