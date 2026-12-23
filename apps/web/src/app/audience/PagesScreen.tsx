@@ -15,18 +15,15 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 
 import {
-  AudienceSwitch,
-  Button,
-  Empty,
+    Empty,
   ErrorState,
   Panel,
   PanelHead,
-  RangePicker,
   Readout,
   Sheet,
 } from "../../components/react/ui";
 import type { Channel, Column } from "../../components/react/ui";
-import { IconClose, IconDownload, IconInfo } from "../../components/react/icons";
+import { IconDownload, IconInfo } from "../../components/react/icons";
 import { api, ApiError } from "../../lib/api";
 import type { Audience, Envelope, Filter, Overview } from "../../lib/api";
 import { compact, delta, duration, num, pct } from "../../lib/format";
@@ -50,7 +47,7 @@ export interface AudienceRow {
   sessions?: number | null;
   pageviews?: number | null;
   bounce_rate?: number | null;
-  avg_duration_s?: number | null;
+  median_duration_s?: number | null;
   share?: number | null;
   [extra: string]: unknown;
 }
@@ -158,18 +155,6 @@ export function useAudienceQuery<T>(
   });
 }
 
-/** Range and audience, the two controls every audience screen carries. */
-export function AudienceBar({ extra }: { extra?: ReactNode }) {
-  const { range, setRange, audience, setAudience } = useAppState();
-  return (
-    <div className="mfa-bar">
-      <RangePicker value={range} onChange={setRange} />
-      <AudienceSwitch value={audience} onChange={setAudience} />
-      {extra}
-    </div>
-  );
-}
-
 /**
  * A CSV of exactly what is on screen, envelope and all.
  *
@@ -219,61 +204,6 @@ const DIMENSION_NAMES: Record<string, string> = {
   language: "Language",
 };
 export const dimensionName = (d: string): string => DIMENSION_NAMES[d] ?? d;
-
-const OP_WORDS: Record<string, string> = {
-  is: "is",
-  is_not: "is not",
-  contains: "contains",
-  not_contains: "excludes",
-  starts_with: "starts with",
-  ends_with: "ends with",
-  matches: "matches",
-  is_set: "is set",
-  is_not_set: "is not set",
-  gt: ">",
-  lt: "<",
-  gte: "≥",
-  lte: "≤",
-};
-
-/**
- * The filters that apply now. Each one names its dimension and removes
- * itself; nothing here is decorative.
- */
-export function FilterTrail() {
-  const { filters, removeFilter, clearFilters } = useAppState();
-  const list = (filters ?? []) as Filter[];
-  if (!list.length) return null;
-  // The store exposes the remover by position; the trail is the only place
-  // that needs it, so the coercion is contained here.
-  const removeAt = removeFilter as unknown as (index: number) => void;
-
-  return (
-    <div className="mfa-trail">
-      <span className="mf-stamp">Filtered by</span>
-      {list.map((f, i) => (
-        <span className="mfa-clip" key={`${f.dimension}-${f.op}-${String(f.value)}-${i}`}>
-          <span className="mfa-clip__dim">{dimensionName(f.dimension)}</span>
-          <span className="mfa-clip__op">{OP_WORDS[f.op] ?? f.op}</span>
-          <span className="mfa-clip__val">
-            {Array.isArray(f.value) ? f.value.join(", ") : String(f.value)}
-          </span>
-          <button
-            type="button"
-            className="mfa-clip__drop"
-            onClick={() => removeAt(i)}
-            aria-label={`Remove the ${dimensionName(f.dimension)} filter`}
-          >
-            <IconClose size={12} />
-          </button>
-        </span>
-      ))}
-      <Button tone="quiet" size="sm" onClick={() => clearFilters()}>
-        Clear all filters
-      </Button>
-    </div>
-  );
-}
 
 /** Something the screen knows about its own data and says out loud. */
 export function Caveat({ children }: { children: ReactNode }) {
@@ -376,7 +306,7 @@ export function PagesScreen() {
       },
       {
         key: "vps",
-        label: "Views per visit",
+        label: "Views per session",
         value: o?.views_per_session == null ? "–" : o.views_per_session.toFixed(2),
         delta: o ? delta(o.views_per_session, before?.views_per_session) : null,
       },
@@ -390,9 +320,9 @@ export function PagesScreen() {
       },
       {
         key: "visit",
-        label: "Average visit",
-        value: secs(o?.avg_duration_s),
-        delta: o ? delta(o.avg_duration_s, before?.avg_duration_s) : null,
+        label: "Session time",
+        value: secs(o?.median_duration_s),
+        delta: o ? delta(o.median_duration_s, before?.median_duration_s) : null,
       },
     ];
   }, [totals.data, machines]);
@@ -451,9 +381,9 @@ export function PagesScreen() {
     };
     const time: Column<PageRow> = {
       key: "time",
-      head: "Avg time",
+      head: "Time",
       numeric: true,
-      render: (r) => secs(n(r, "avg_duration_s")),
+      render: (r) => secs(n(r, "median_duration_s")),
     };
     const scroll: Column<PageRow> = {
       key: "scroll",
@@ -487,7 +417,7 @@ export function PagesScreen() {
         <PanelHead
           title="Pages"
           note={active.note}
-          actions={<AudienceBar extra={<ExportKey report={`pages:${tab}`} env={env} />} />}
+          actions={<ExportKey report={`pages:${tab}`} env={env} />}
         />
 
         {totals.isError ? (
@@ -515,8 +445,6 @@ export function PagesScreen() {
             </button>
           ))}
         </div>
-
-        <FilterTrail />
 
         {machines ? (
           <Caveat>

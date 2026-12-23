@@ -33,6 +33,7 @@ import { IconAlert, IconCheck, IconClock, IconClose, IconOut, IconPlus } from ".
 import { PlainText } from "../../components/react/PlainText";
 import { QueryTrail } from "../../components/react/QueryTrail";
 import { errText } from "../settings/SettingsLayout";
+import { LOCALE } from "../../lib/time";
 
 /** Where the set-up guide for this feature lives on the docs site. */
 export const ASK_DOCS = "/docs/dashboard/ask-ai";
@@ -81,7 +82,7 @@ export function AiBadge() {
 function When({ at }: { at: string }) {
   const t = Date.parse(at);
   return (
-    <time className="mf-ask-msg__time" dateTime={at} title={Number.isFinite(t) ? new Date(t).toLocaleString() : undefined}>
+    <time className="mf-ask-msg__time" dateTime={at} title={Number.isFinite(t) ? new Date(t).toLocaleString(LOCALE) : undefined}>
       {ago(at)}
     </time>
   );

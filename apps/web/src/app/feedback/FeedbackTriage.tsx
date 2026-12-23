@@ -57,6 +57,7 @@ import { ago, num } from "../../lib/format";
 import { Field, Foot, Select, errText } from "../settings/SettingsLayout";
 import { KIND_WORDS, SEVERITY_WORDS, SOURCE_WORDS, STATUS_WORDS } from "./words";
 import "../../styles/app/feedback.css";
+import { LOCALE } from "../../lib/time";
 
 const LIMIT = 50;
 
@@ -107,7 +108,7 @@ function reporterVia(r: Feedback["reporter"]): string | null {
 const when = (iso: string): string => {
   const t = Date.parse(iso);
   return Number.isFinite(t)
-    ? new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+    ? new Date(t).toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" })
     : iso;
 };
 

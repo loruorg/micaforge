@@ -23,7 +23,7 @@ import type {
   InvestigationStatus,
 } from "../../lib/api";
 import { num, pct } from "../../lib/format";
-import { fromPercent } from "../record/TopSheets";
+import { fromPercent } from "../record/reading";
 import {
   IconAlert,
   IconCheck,
@@ -33,6 +33,7 @@ import {
   IconPartial,
   IconReplay,
 } from "../../components/react/icons";
+import { LOCALE } from "../../lib/time";
 
 /* ── two glyphs the shared set has no word for ─────────────────────────────
    Drawn in the same grammar as components/react/icons.tsx (a 16-unit grid, a
@@ -222,7 +223,7 @@ export function fullTime(iso: string | null | undefined): string {
   if (!iso) return "";
   const t = Date.parse(iso);
   return Number.isFinite(t)
-    ? new Date(t).toLocaleString(undefined, {
+    ? new Date(t).toLocaleString(LOCALE, {
         year: "numeric",
         month: "short",
         day: "numeric",

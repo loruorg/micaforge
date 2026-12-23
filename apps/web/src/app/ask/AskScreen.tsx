@@ -47,7 +47,8 @@ import type {
 } from "../../lib/api";
 import { ago, num } from "../../lib/format";
 import { Button, Empty, ErrorState, Panel, PanelHead } from "../../components/react/ui";
-import { rangeWords, useAppState } from "../state";
+import { rangeName } from "../../lib/period";
+import { useAppState } from "../state";
 import { useSite } from "../providers";
 import { errText } from "../settings/SettingsLayout";
 import {
@@ -445,7 +446,7 @@ export function AskScreen() {
   const threadEmpty = !threadLoading && !threadFailed && stored.length === 0 && !live;
 
   const scope = [
-    rangeWords(range),
+    rangeName(range),
     AUDIENCE_WORDS[audience],
     filterCount ? `${filterCount} ${filterCount === 1 ? "filter" : "filters"}` : "no filters",
   ].join(" · ");

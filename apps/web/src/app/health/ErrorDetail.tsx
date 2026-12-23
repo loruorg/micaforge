@@ -13,10 +13,10 @@
  * has not caught up: the state is not changed locally unless the write lands,
  * and the failure says so.
  */
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import { Drum, type DrumAnnotation } from "../../components/react/Drum";
+import { TimeChart } from "../../components/react/TimeChart";
 import { api, ApiError, type Audience, type Bucket, type Filter } from "../../lib/api";
 import { ago, num, shortPath } from "../../lib/format";
 import {
@@ -147,7 +147,7 @@ export function ErrorDetail(props: { fingerprint?: string }) {
   const fingerprint = props.fingerprint ?? params.fingerprint ?? params.id ?? "";
   const site = params.site ?? "";
 
-  const { siteId, isLoading: siteLoading } = useSite();
+  const { siteId, timezone, isLoading: siteLoading } = useSite();
   const { range, audience, filters } = useAppState();
   const qc = useQueryClient();
   const [copied, setCopied] = useState(false);
@@ -192,36 +192,6 @@ export function ErrorDetail(props: { fingerprint?: string }) {
   /* Two facts read straight off the series, written in the chart's margin:
      the worst interval, and the last one that carried anything at all.
      Neither is invented. */
-  const annotations: DrumAnnotation[] = useMemo(() => {
-    if (series.length < 2) return [];
-    let peak = 0;
-    let peakAt = 0;
-    let lastAt = -1;
-    series.forEach((b, i) => {
-      if (b.v > peak) {
-        peak = b.v;
-        peakAt = i;
-      }
-      if (b.v > 0) lastAt = i;
-    });
-    const marks: DrumAnnotation[] = [];
-    if (peak > 0) marks.push({ at: peakAt, label: `Peak ${num(peak)}`, tone: "warn" });
-    if (lastAt >= 0 && lastAt !== peakAt) {
-      marks.push({ at: lastAt, label: "Last occurrence", tone: "neutral" });
-    }
-    return marks;
-  }, [series]);
-
-  /* An hourly chart labelled by date repeats the same word eight times, so
-     the axis is written in whichever unit the interval actually moves in. */
-  const span = series.length > 1 ? series[series.length - 1].t - series[0].t : 0;
-  const hourly = span > 0 && span <= 2 * 86_400_000;
-  const formatTime = (t: number) =>
-    new Date(t).toLocaleString(
-      undefined,
-      hourly ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" },
-    );
-
   const channels: Channel[] = [
     { key: "count", label: "Occurrences", value: num(detail?.count) },
     { key: "visitors", label: "Visitors affected", value: num(detail?.visitors) },
@@ -380,21 +350,19 @@ export function ErrorDetail(props: { fingerprint?: string }) {
               title="When it fired"
               note="Occurrences across the selected period."
             />
-            <Drum
+            <TimeChart
               times={series.map((b) => b.t)}
-              channels={[
+              series={[
                 {
                   id: "occurrences",
                   label: "Occurrences",
                   color: "var(--mf-danger)",
+                  shape: "bar",
                   values: series.map((b) => b.v),
-                  pen: "written",
-                  format: (n: number) => num(n),
                 },
               ]}
               height={220}
-              annotations={annotations}
-              formatTime={formatTime}
+              timeZone={timezone}
               emptyLabel="No occurrences in this period."
             />
           </Panel>

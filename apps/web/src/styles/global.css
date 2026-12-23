@@ -127,171 +127,309 @@
   }
 }
 
-/* ── the time-series chart (Drum.tsx) ────────────────────────────────────── */
+/* ── the time-series chart (TimeChart.tsx) ───────────────────────────────── */
 @layer components {
-  .mf-drum {
-    position: relative;
-    width: 100%;
-    /* Axis labels and margin notes: small, in the dimmest text ink that still
-       passes contrast on white (4.8:1), at 11px so the stroke has body. */
-    --mf-drum-label: var(--mf-ink-3);
-  }
+  .mf-chart { width: 100%; min-width: 0; }
+  .mf-chart__plot { position: relative; border-radius: var(--mf-r-sm); }
+  .mf-chart__plot svg { display: block; }
 
-  .mf-drum svg { display: block; }
-
-  .mf-drum__gain,
-  .mf-drum__time,
-  .mf-drum__annot {
-    font-family: var(--mf-font-data);
+  .mf-chart__axis,
+  .mf-chart__row {
+    font-family: var(--mf-font-ui);
     font-size: var(--mf-t-2xs);
     font-variant-numeric: tabular-nums;
-    fill: var(--mf-drum-label);
+    fill: var(--mf-ink-3);
+  }
+  .mf-chart__row { font-size: var(--mf-t-xs); font-weight: 500; fill: var(--mf-ink-2); }
+
+  .mf-chart__empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    font-size: var(--mf-t-sm);
+    color: var(--mf-ink-3);
+    pointer-events: none;
   }
 
-  /* A live chart draws one tick at its newest sample, which draws and then
-     holds. The mark is present at full length with no animation at all, so
-     nothing on this plot depends on a keyframe ever running. */
-  .mf-drum__tick {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 0;
-    animation: mf-drum-tick var(--mf-dur-4) var(--mf-ease-out) both;
+  /* The reading under the cursor. The value leads and the name follows. */
+  .mf-chart__card {
+    position: absolute;
+    top: var(--mf-2);
+    z-index: 5;
+    min-width: 11rem;
+    max-width: 17rem;
+    padding: var(--mf-3) var(--mf-4);
+    background: var(--mf-ground-2);
+    border-radius: var(--mf-r-md);
+    box-shadow: var(--mf-shadow-lg);
+    pointer-events: none;
   }
-  @keyframes mf-drum-tick {
-    from { stroke-dashoffset: 1; }
-    to   { stroke-dashoffset: 0; }
+  .mf-chart__when { font-size: var(--mf-t-xs); color: var(--mf-ink-3); }
+  .mf-chart__reads { display: grid; gap: var(--mf-1); margin: var(--mf-2) 0 0; }
+  .mf-chart__read {
+    display: grid;
+    grid-template-columns: 16px auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--mf-2);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .mf-drum__tick { animation: none; stroke-dashoffset: 0; }
+  .mf-chart__read dd {
+    margin: 0;
+    font-size: var(--mf-t-base);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--mf-ink-strong);
   }
+  .mf-chart__read dt { font-size: var(--mf-t-xs); color: var(--mf-ink-3); white-space: nowrap; }
+  .mf-chart__change { margin-left: var(--mf-2); color: var(--mf-ink-2); font-weight: 500; }
+  .mf-chart__key { flex: none; align-self: center; }
+  .mf-chart__note {
+    display: flex;
+    align-items: baseline;
+    gap: var(--mf-2);
+    margin-top: var(--mf-2);
+    font-size: var(--mf-t-xs);
+    color: var(--mf-ink);
+  }
+  .mf-chart__note svg { flex: none; }
+  .mf-chart__hint { margin-top: var(--mf-2); font-size: var(--mf-t-2xs); color: var(--mf-ink-3); }
 
-  /* ── chart motion ────────────────────────────────────────────────────────
-     The one authored motion in this product. A series is drawn left to right
-     by revealing a clip, never by scaling it, and a live chart advances by
-     sliding one sample to the left under a newest-sample marker that stays
-     still.
+  .mf-chart__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mf-2) var(--mf-5);
+    padding-top: var(--mf-3);
+  }
+  .mf-chart__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mf-1) var(--mf-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--mf-t-xs);
+    color: var(--mf-ink-2);
+  }
+  .mf-chart__legend li { display: inline-flex; align-items: center; gap: var(--mf-2); }
+  .mf-chart__legend-note { color: var(--mf-ink-3); }
+  .mf-chart__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mf-2); margin-left: auto; }
 
-     Only chart marks move: lines, grid and bars. Words and figures as text
-     never fade, slide or rise. Everything here is gated on the reader not
-     having asked for reduced motion, and nothing is held hidden unless a script
-     has already arranged to draw it back (see lib/pen.ts). */
+  /* The one motion a chart has of its own: the data is drawn left to right
+     when it first appears. A new range morphs it (TimeChart.tsx). */
   @keyframes mf-pen-write {
     from { clip-path: inset(0 100% 0 0); }
     to   { clip-path: inset(0 0 0 0); }
   }
-  @keyframes mf-drum-advance {
-    from { transform: translateX(var(--mf-adv, 0px)); }
-    to   { transform: translateX(0); }
-  }
-  @keyframes mf-drum-hold {
-    from { transform: translateX(calc(var(--mf-adv, 0px) * -1)); }
-    to   { transform: translateX(0); }
-  }
   @media (prefers-reduced-motion: no-preference) {
-    .mf-drum__write { animation: mf-pen-write var(--mf-dur-4) var(--mf-ease-out) both; }
-    .mf-drum__adv { animation: mf-drum-advance 640ms var(--mf-ease-out) both; }
-    /* The newest-sample marker does not travel with the chart: it is held in
-       place by the exact opposite slide, so the two cancel and only the data
-       moves. */
-    .mf-drum__adv .mf-drum__head { animation: mf-drum-hold 640ms var(--mf-ease-out) both; }
+    .mf-chart__ink { animation: mf-pen-write var(--mf-dur-4) var(--mf-ease-out) both; }
     [data-pen="pending"] { clip-path: inset(0 100% 0 0); }
     [data-pen="write"] {
       animation: mf-pen-write var(--mf-dur-4) var(--mf-ease-out) var(--mf-pen-delay, 0ms) both;
     }
-    /* A new figure revealed in a metric strip when its value changes. Short,
-       because it is read often. */
-    .mf-ink-write { animation: mf-pen-write var(--mf-dur-3) var(--mf-ease-out) both; }
   }
 
-  .mf-drum__empty {
-    font-family: var(--mf-font-ui);
-    font-size: var(--mf-t-sm);
-    fill: var(--mf-ink-3);
-  }
-
-  .mf-drum__readout {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--mf-2) var(--mf-5);
-    padding: var(--mf-4) 0 0;
-  }
-
-  .mf-drum__stamp {
-    font-family: var(--mf-font-ui);
-    font-size: var(--mf-t-xs);
-    color: var(--mf-ink-3);
-  }
-
-  .mf-drum__chan {
-    display: inline-flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 2px var(--mf-2);
-    min-width: 0;
-  }
-  /* At phone width each series takes its own row, so its label, figure and
-     scale note read as one entry instead of three columns wrapping against
-     each other on different baselines. */
-  @media (max-width: 560px) {
-    .mf-drum__readout { flex-direction: column; align-items: stretch; gap: var(--mf-3); }
-    .mf-drum__chan { width: 100%; }
-    .mf-drum__at { margin-left: 0; }
-  }
-
-  /* The swatch repeats the series' own line style, so the legend tells the
-     series apart by SHAPE as well as by colour. Colour is never the only cue. */
-  .mf-drum__swatch {
-    position: relative;
-    align-self: center;
+  /* A line's own style as a small swatch, beside its name in running text. */
+  .mf-line-swatch {
     display: inline-block;
+    align-self: center;
     width: 18px;
     height: 2px;
     border-radius: 1px;
+    background: currentColor;
   }
-  .mf-drum__swatch[data-pen="stepped"] {
+  .mf-line-swatch[data-pen="stepped"] {
+    width: 9px;
     height: 8px;
-    background: none !important;
-    border-top: 2px solid currentColor;
-    border-right: 2px solid currentColor;
-    width: 9px;
     margin-right: 9px;
+    background: none;
+    border-top: 2px solid;
+    border-right: 2px solid;
+    border-radius: 0;
   }
-  .mf-drum__swatch[data-pen="stepped"]::after {
-    content: "";
-    position: absolute;
-    left: 100%;
-    bottom: -2px;
-    width: 9px;
-    border-bottom: 2px solid currentColor;
-  }
+}
 
-  .mf-drum__chan-label { font-size: var(--mf-t-sm); color: var(--mf-ink-2); }
-  .mf-drum__dir { margin-right: 4px; font-size: 9px; color: var(--mf-ink-3); vertical-align: 1px; }
-  .mf-drum__chan-val {
-    font-size: var(--mf-t-md);
-    font-weight: 500;
-    color: var(--mf-ink);
+/* ── the bar above every report (ReportBar.tsx) ──────────────────────────── */
+@layer components {
+  .mf-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mf-3) var(--mf-4);
+    max-width: 1320px;
+    margin: 0 auto var(--mf-5);
+    min-width: 0;
   }
-  .mf-drum__at { font-size: var(--mf-t-xs); color: var(--mf-ink-3); margin-left: auto; }
+  /* Nothing to set and no filter on: no bar, and no gap where it would be. */
+  .mf-bar:empty { display: none; }
+  .mf-bar__title { font-size: var(--mf-t-lg); line-height: 1.3; }
+  /* On the page tone the track needs a step of its own to be seen. */
+  .mf-bar > .mf-seg { background: var(--mf-rule); }
+  .mf-bar .mf-audience__key { padding: 5px var(--mf-4); font-size: var(--mf-t-sm); color: var(--mf-ink-2); }
+  .mf-bar__end { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--mf-2); min-width: 0; }
 
-  /* What the space between two mirrored series does and does not measure. Its
-     own line, under the legend, because it qualifies all of them. */
-  .mf-drum__note {
-    flex-basis: 100%;
-    font-size: var(--mf-t-xs);
-    line-height: var(--mf-lead-snug);
+  .mf-trail { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--mf-2); margin: 0; padding: 0; list-style: none; }
+  .mf-trail__clip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mf-2);
+    min-width: 0;
+    padding: 2px 2px 2px var(--mf-3);
+    font-size: var(--mf-t-sm);
     color: var(--mf-ink-2);
+    background: var(--mf-ground-2);
+    border-radius: var(--mf-r-sm);
+    box-shadow: var(--mf-shadow-xs);
   }
-
-  .mf-drum__clear {
-    font: inherit;
-    font-size: var(--mf-t-xs);
-    color: var(--mf-blue-ink);
+  .mf-trail__value { max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--mf-ink-strong); }
+  .mf-trail__drop {
+    display: grid;
+    place-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    color: var(--mf-ink-3);
     background: none;
     border: 0;
-    border-bottom: 1px solid currentColor;
-    padding: 0 0 1px;
+    border-radius: 4px;
     cursor: pointer;
+  }
+  .mf-trail__drop:hover { color: var(--mf-ink-strong); background: var(--mf-ground-3); }
+
+  @media (max-width: 560px) {
+    .mf-bar > .mf-seg, .mf-bar__end { width: 100%; }
+    .mf-bar .mf-seg__opt { flex: 1; justify-content: center; }
+  }
+}
+
+/* ── the date range control (PeriodPicker.tsx) ───────────────────────────── */
+@layer components {
+  .mf-period {
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 100%;
+    background: var(--mf-ground-2);
+    border-radius: var(--mf-r-sm);
+    box-shadow: var(--mf-shadow-xs);
+  }
+  .mf-period__step,
+  .mf-period__now {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mf-2);
+    padding: 7px var(--mf-3);
+    font: inherit;
+    font-size: var(--mf-t-sm);
+    line-height: 1.2;
+    color: var(--mf-ink-2);
+    background: none;
+    border: 0;
+    border-radius: var(--mf-r-sm);
+    cursor: pointer;
+    transition: color var(--mf-dur-1) ease, background-color var(--mf-dur-1) ease;
+  }
+  .mf-period__step { padding-inline: var(--mf-2); color: var(--mf-ink-3); }
+  .mf-period__step:hover:not([disabled]),
+  .mf-period__now:hover { color: var(--mf-ink-strong); background: var(--mf-ground-3); }
+  .mf-period__step[disabled] { opacity: 0.35; cursor: default; }
+  .mf-period__now { min-width: 0; white-space: nowrap; }
+  .mf-period__now > svg { flex: none; color: var(--mf-ink-3); }
+  .mf-period__name { font-weight: 500; color: var(--mf-ink-strong); }
+  .mf-period__dates { color: var(--mf-ink-3); overflow: hidden; text-overflow: ellipsis; }
+
+  .mf-period__panel { width: min(24rem, calc(100vw - var(--mf-6))); padding: var(--mf-3); }
+  .mf-period__lists { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--mf-3); }
+  .mf-period__list { list-style: none; margin: 0; padding: 0; }
+  .mf-period__list:nth-child(3) { grid-column: 1 / -1; columns: 2; column-gap: var(--mf-3); margin-top: var(--mf-2); }
+  .mf-period__option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 7px var(--mf-3);
+    font: inherit;
+    font-size: var(--mf-t-sm);
+    text-align: left;
+    color: var(--mf-ink-2);
+    background: none;
+    border: 0;
+    border-radius: var(--mf-r-sm);
+    cursor: pointer;
+  }
+  .mf-period__option:hover { background: var(--mf-ground-3); color: var(--mf-ink-strong); }
+  .mf-period__option[aria-pressed="true"] { font-weight: 500; color: var(--mf-ink-strong); }
+
+  .mf-period__own {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+    gap: var(--mf-2);
+    margin: var(--mf-3) 0 0;
+    padding: var(--mf-3);
+    background: var(--mf-ground-3);
+    border-radius: var(--mf-r-sm);
+  }
+  .mf-period__own .mfs-say { grid-column: 1 / -1; }
+  .mf-period__own .mf-btn { padding-block: 7px; }
+  .mf-period__field { display: grid; gap: var(--mf-1); min-width: 0; font-size: var(--mf-t-xs); color: var(--mf-ink-2); }
+
+  .mf-period__against {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 var(--mf-3);
+    margin: var(--mf-4) 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .mf-period__against legend { padding: 0 var(--mf-3) var(--mf-1); font-size: var(--mf-t-xs); color: var(--mf-ink-3); }
+  .mf-period__zone { padding: var(--mf-3) var(--mf-3) var(--mf-1); font-size: var(--mf-t-xs); color: var(--mf-ink-3); }
+
+  @media (max-width: 560px) {
+    .mf-period { width: 100%; }
+    .mf-period__now { flex: 1; justify-content: center; }
+    .mf-period__own { grid-template-columns: 1fr 1fr; }
+    .mf-period__own .mf-btn { grid-column: 1 / -1; justify-content: center; }
+  }
+}
+
+/* ── how a figure is counted (Hint.tsx), a country's flag (Flag.tsx) ─────── */
+@layer components {
+  .mf-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    color: var(--mf-ink-3);
+    background: none;
+    border: 0;
+    border-radius: var(--mf-r-sm);
+    cursor: help;
+  }
+  .mf-hint:hover, .mf-hint[data-state="open"] { color: var(--mf-ink-strong); }
+  .mf-hint__card {
+    z-index: 60;
+    max-width: 18rem;
+    padding: var(--mf-3) var(--mf-4);
+    font-size: var(--mf-t-sm);
+    line-height: 1.5;
+    color: var(--mf-ink-2);
+    background: var(--mf-ground-2);
+    border-radius: var(--mf-r-md);
+    box-shadow: var(--mf-shadow-lg);
+  }
+
+  .mf-flag {
+    flex: none;
+    display: inline-block;
+    width: 18px;
+    height: 12px;
+    border-radius: 2px;
+    object-fit: cover;
+    /* A white flag still has an edge on a white panel. */
+    box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.08);
   }
 }
 
@@ -511,13 +649,13 @@
   }
   .mf-panel__head-text { min-width: 0; }
   .mf-panel__title {
-    font-size: var(--mf-t-lg);
+    font-size: var(--mf-t-md);
     font-weight: 600;
-    line-height: 1.15;
-    color: var(--mf-ink);
+    line-height: 1.3;
+    color: var(--mf-ink-strong);
   }
   .mf-panel__note {
-    margin-top: var(--mf-2);
+    margin-top: var(--mf-1);
     font-size: var(--mf-t-sm);
     color: var(--mf-ink-3);
     max-width: 60ch;
@@ -567,11 +705,10 @@
   }
   .mf-readout__value {
     font-family: var(--mf-font-display);
-    font-size: var(--mf-t-2xl);
+    font-size: var(--mf-t-xl);
     font-weight: 600;
-    line-height: 1;
+    line-height: 1.2;
     color: var(--mf-ink-strong);
-    font-variant-numeric: tabular-nums lining-nums;
   }
   .mf-readout__foot {
     display: flex;
@@ -583,7 +720,7 @@
     line-height: 18px;
     min-width: 0;
   }
-  .mf-readout__delta { font-size: var(--mf-t-xs); display: inline-flex; gap: 4px; align-items: center; }
+  .mf-readout__delta { font-size: var(--mf-t-xs); font-weight: 500; font-variant-numeric: tabular-nums; display: inline-flex; gap: 4px; align-items: center; }
   .mf-readout__mark { flex: none; }
   .mf-readout__delta[data-tone="good"] { color: var(--mf-success); }
   .mf-readout__delta[data-tone="warn"] { color: var(--mf-danger); }
@@ -691,8 +828,6 @@
   .mf-seg__opt:hover { color: var(--mf-ink); }
   .mf-seg__opt[aria-pressed="true"] { color: var(--mf-ink-strong); font-weight: 500; }
 
-  .mf-caliper { display: inline-flex; align-items: center; max-width: 100%; }
-
   .mf-audience__pen {
     display: inline-block;
     width: 13px;
@@ -706,13 +841,6 @@
     border-top: 2px solid var(--mf-ai);
     border-right: 2px solid var(--mf-ai);
   }
-  .mf-audience__pen[data-pen="both"] {
-    background: none;
-    width: 13px; height: 7px;
-    border-top: 2px solid var(--mf-ai);
-    border-bottom: 2px solid var(--mf-people);
-  }
-
   /* ── table ───────────────────────────────────────────────────────────────
      No rules between rows: rows are spaced, and a hovered row takes the inset
      tone. Positioned so it is the containing block of any absolutely placed
@@ -924,14 +1052,5 @@
     .mf-readout__value { font-size: var(--mf-t-xl); }
     .mf-panel__head { flex-direction: column; padding: var(--mf-4); }
     .mf-panel__actions { margin-left: 0; flex-wrap: wrap; }
-  }
-}
-
-@layer components {
-  /* Each series' own scale, stated so two series on different scales are
-     never mistaken for two series on one scale. */
-  .mf-drum__gain-note {
-    font-size: var(--mf-t-2xs);
-    color: var(--mf-ink-3);
   }
 }

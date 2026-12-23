@@ -25,6 +25,7 @@ import { useMemo, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { ms, num } from "../../lib/format";
 import type { SeriesPoint, SeriesRange } from "./types";
+import { LOCALE } from "../../lib/time";
 
 const W = 1000;
 const H = 180;
@@ -84,14 +85,12 @@ export function LatencyChart({ points, range }: { points: SeriesPoint[]; range: 
     const y = (v: number) => H - 4 - (v / top) * (H - 12);
 
     const bucketMs = n > 1 ? points[1].t - points[0].t : 3_600_000;
-    const fmtPoint = new Intl.DateTimeFormat(
-      undefined,
+    const fmtPoint = new Intl.DateTimeFormat(LOCALE,
       bucketMs < 86_400_000
         ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
         : { month: "short", day: "numeric" },
     );
-    const fmtTick = new Intl.DateTimeFormat(
-      undefined,
+    const fmtTick = new Intl.DateTimeFormat(LOCALE,
       range === "24h" ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" },
     );
 

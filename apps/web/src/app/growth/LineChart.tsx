@@ -2,11 +2,8 @@
  * A small line chart for the Growth screens: clicks on one short link, and
  * revenue over time.
  *
- * Why not the shared Drum chart: Drum is built around the two audiences (a
- * smooth people line against a stepped AI line, with a scale per series), and
- * neither chart here is about AI. Clicks split into people and bots, and money
- * runs below zero when refunds outweigh sales, which Drum's baselines do not
- * allow. So this chart does three things and no more:
+ * Money runs below zero when refunds outweigh sales, which the shared
+ * TimeChart, standing on zero, does not draw. This one does three things:
  *
  *   1. ONE SHARED SCALE THAT CAN CROSS ZERO. Refunds are drawn as negative
  *      values under a zero line drawn stronger than the grid, so "money went
@@ -25,6 +22,7 @@
  */
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LOCALE } from "../../lib/time";
 
 export interface LineSeries {
   key: string;
@@ -76,15 +74,15 @@ function niceTicks(min: number, max: number, count: number, integer: boolean): n
 function timeText(t: number, stepMs: number): string {
   const d = new Date(t);
   return stepMs < DAY
-    ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    ? d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
 }
 
 function timeLong(t: number, stepMs: number): string {
   const d = new Date(t);
   return stepMs < DAY
-    ? d.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    ? d.toLocaleString(LOCALE, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
 export function LineChart({

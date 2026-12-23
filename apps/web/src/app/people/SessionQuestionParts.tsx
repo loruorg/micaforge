@@ -25,14 +25,14 @@ import type { SessionAnswer, SessionQuestion, SessionTheme } from "../../lib/api
 import { ago, num, pct } from "../../lib/format";
 import { Button, ErrorState } from "../../components/react/ui";
 import { IconAlert, IconChevron, IconClose } from "../../components/react/icons";
-import { rangeWords } from "../state";
+import { rangeName } from "../../lib/period";
 import { AiBadge } from "../ask/AskParts";
 import { apiMessage, countryName, dayAt, deviceLabel } from "./SessionsScreen";
 
 /** "Last 30 days · 2 filters · recorded sessions only". */
 export function scopeWords(range: string, filters: number, recorded: boolean): string {
   return [
-    rangeWords(range),
+    rangeName(range),
     filters ? `${num(filters)} ${filters === 1 ? "filter" : "filters"}` : "no filters",
     recorded ? "recorded sessions only" : null,
   ]

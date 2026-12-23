@@ -10,14 +10,9 @@
    through, and it keeps the styles out of the lazy chunks, where they would
    arrive a frame after the markup they dress.
 
-   caliper.css comes first because it settles one shared control for every
-   screen below it, and it is deliberately unlayered so that it wins over both
-   the base rule in global.css and any area sheet that disagrees.
-
    Imported once, from app/providers.tsx.
    ========================================================================= */
 
-@import "./caliper.css";
 @import "./record.css";
 @import "./machines.css";
 @import "./audience.css";

@@ -12,17 +12,15 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 
 import { api } from "../../lib/api";
 import type { AgentOverview, CoverageRow, Filter } from "../../lib/api";
-import { Button, Empty, Panel, PanelHead, Readout, Sheet, VerifiedMark } from "../../components/react/ui";
+import { Button, Empty, Panel, PanelHead, Readout, Segmented, Sheet, VerifiedMark } from "../../components/react/ui";
 import type { Column } from "../../components/react/ui";
-import { Drum } from "../../components/react/Drum";
-import type { DrumChannel } from "../../components/react/Drum";
+import { TimeChart } from "../../components/react/TimeChart";
+import type { ChartSeries } from "../../components/react/TimeChart";
 import { IconCheck, IconClose } from "../../components/react/icons";
-import { ago, bytes, compact, num, pct, purposeLabel, shortPath } from "../../lib/format";
+import { ago, bytes, num, pct, purposeLabel, shortPath } from "../../lib/format";
 import { agentName, titleCase } from "../display";
-import { moves } from "../../lib/series";
 import {
   AgentDetail,
-  Bench,
   FreshnessCell,
   Reading,
   VerificationCaveat,
@@ -48,21 +46,14 @@ const PIVOTS: { v: Pivot; label: string }[] = [
   { v: "status", label: "Status" },
 ];
 
-/**
- * Every operator is drawn in the one AI orange. Each has its own band and its
- * own label, so no band needs a shade of its own to be told apart.
- */
-const RAMP = ["var(--mf-ai)"];
 const MAX_TRACES = 5;
 
 /* ── crawls over time ────────────────────────────────────────────────────── */
 
 function CrawlRecord({ bench }: { bench: MachineEnv }) {
-  /* Separate scales are the default because five of the six bands are usually
-     an order of magnitude apart, and a series pressed flat on its baseline
-     shows nothing at all. Each band prints its own scale in the legend, and one
-     shared scale is one click away. */
-  const [gain, setGain] = useState<"shared" | "per-channel">("per-channel");
+  /* One scale by default: the first question is who fetches most. The quiet
+     operators are flat on it, so a scale for each row is one click away. */
+  const [shared, setShared] = useState(true);
 
   const q = useQuery({
     queryKey: bench.key("agents/timeseries", "operator"),
@@ -84,79 +75,50 @@ function CrawlRecord({ bench }: { bench: MachineEnv }) {
     const other = rest.length
       ? d.buckets.map((_, i) => rest.reduce((a, r) => a + (r.s.values[i] ?? 0), 0))
       : null;
-    const perBucket = d.buckets.map((_, i) => series.reduce((a, s) => a + (s.values[i] ?? 0), 0));
-    // Read over whole buckets only: see lib/series.
-    const m = moves(perBucket, d.buckets);
-    return {
-      top,
-      other,
-      foldedCount: rest.length,
-      perBucket,
-      peak: Math.max(0, m.peakAt),
-      low: Math.max(0, m.lowAt),
-      surge: Math.max(0, m.surgeAt),
-      surgeBy: m.surgeBy,
-    };
+    return { top, other, foldedCount: rest.length };
   }, [q.data]);
 
-  const channels: DrumChannel[] = useMemo(() => {
+  const rows = useMemo<ChartSeries[]>(() => {
     if (!folded) return [];
-    const list: DrumChannel[] = folded.top.map((r, i) => ({
+    // Every operator is the one AI orange: its own row and name tell it apart.
+    const list: ChartSeries[] = folded.top.map((r) => ({
       id: r.s.key,
       label: r.s.label ?? r.s.key,
-      color: RAMP[i] ?? RAMP[RAMP.length - 1],
-      pen: "stepped",
+      color: "var(--mf-ai)",
+      shape: "step",
       values: r.s.values,
-      format: (n) => num(n),
     }));
     if (folded.other) {
       list.push({
         id: "other",
-        label: `Other operators (${folded.foldedCount})`,
+        label: `${folded.foldedCount} other ${folded.foldedCount === 1 ? "operator" : "operators"}`,
         color: "var(--mf-ink-3)",
-        pen: "stepped",
+        shape: "step",
         values: folded.other,
-        format: (n) => num(n),
       });
     }
     return list;
   }, [folded]);
-
-  const foldNote =
-    folded && folded.foldedCount > 0
-      ? `The five busiest operators each get a band; the other ${folded.foldedCount} ${folded.foldedCount === 1 ? "is" : "are"} grouped as "Other".`
-      : "One stepped line per operator: a crawler fetches in discrete jumps, so its line steps rather than curves.";
 
   return (
     <Panel>
       <PanelHead
         title="Crawls over time"
         note={
-          gain === "shared"
-            ? `${foldNote} All bands share one scale, so their heights compare directly.`
-            : `${foldNote} Each band has its own scale, shown in the legend, so a quiet operator stays readable, but band heights do not compare.`
+          shared
+            ? "One row for each operator, all on one scale."
+            : "One row for each operator, each on its own scale. Compare the shapes, not the heights."
         }
         actions={
-          <div className="mf-pivot" role="group" aria-label="Scale">
-            <button
-              type="button"
-              className="mf-pivot__key"
-              aria-pressed={gain === "shared"}
-              onClick={() => setGain("shared")}
-              title="Every operator on one scale. Band heights compare directly."
-            >
-              Shared scale
-            </button>
-            <button
-              type="button"
-              className="mf-pivot__key"
-              aria-pressed={gain === "per-channel"}
-              onClick={() => setGain("per-channel")}
-              title="Each operator scaled to its own maximum, with that maximum shown in the legend."
-            >
-              Separate scales
-            </button>
-          </div>
+          <Segmented<"shared" | "own">
+            label="Scale"
+            value={shared ? "shared" : "own"}
+            onChange={(v) => setShared(v === "shared")}
+            options={[
+              { value: "shared", label: "One scale" },
+              { value: "own", label: "Own scales" },
+            ]}
+          />
         }
       />
       <div className="mf-wedge__plot">
@@ -172,34 +134,13 @@ function CrawlRecord({ bench }: { bench: MachineEnv }) {
           }
         >
           {(d) => (
-            <Drum
+            <TimeChart
               times={d.buckets}
-              channels={channels}
-              mode="stacked"
-              scale={gain}
-              height={420}
-              live
-              /* Every annotation is read off the data itself, so none of them
-                 can say something the data does not. */
-              annotations={
-                folded && folded.perBucket[folded.peak] > 0
-                  ? [
-                      { at: folded.peak, label: `Peak ${compact(folded.perBucket[folded.peak])} fetches` },
-                      ...(folded.surgeBy > 0
-                        ? [
-                            {
-                              at: folded.surge,
-                              label: `Surge +${compact(folded.surgeBy)}`,
-                              tone: "warn" as const,
-                            },
-                          ]
-                        : []),
-                      ...(folded.low !== folded.peak
-                        ? [{ at: folded.low, label: `Quietest ${compact(folded.perBucket[folded.low])}` }]
-                        : []),
-                    ]
-                  : []
-              }
+              series={rows}
+              layout="rows"
+              sharedScale={shared}
+              height={88 * rows.length + 40}
+              timeZone={bench.timezone}
               emptyLabel="No crawls in this period."
             />
           )}
@@ -695,7 +636,6 @@ export function AgentsScreen() {
 
   return (
     <div className="mf-wedge">
-      <Bench title="AI crawlers" bench={bench} />
       <TotalsBank bench={bench} />
       <CrawlRecord bench={bench} />
       <AgentSheet bench={bench} onOpen={setOpen} />

@@ -25,6 +25,8 @@
  * The rule itself is documented there.
  */
 export { ratioText, gapRatio } from "../lib/format";
+import { channelLabel, purposeLabel } from "../lib/format";
+import { countryName, languageName } from "../lib/places";
 
 /* ── the names ───────────────────────────────────────────────────────────── */
 
@@ -75,6 +77,12 @@ const NAMES: Record<string, string> = {
   cohere: "Cohere",
   "cohere-ai": "Cohere-AI",
   mistral: "Mistral",
+  "meta-ai": "Meta AI",
+  "le-chat": "Le Chat",
+  deepseek: "DeepSeek",
+  "duck-ai": "Duck.ai",
+  "duckduckgo-ai": "DuckDuckGo AI Chat",
+  you: "You.com",
   "mistralai-user": "MistralAI-User",
   youbot: "YouBot",
   diffbot: "Diffbot",
@@ -95,6 +103,10 @@ const NAMES: Record<string, string> = {
   bluesky: "Bluesky",
   stackoverflow: "Stack Overflow",
   producthunt: "Product Hunt",
+  "product-hunt": "Product Hunt",
+  vk: "VK",
+  "coc-coc": "Cốc Cốc",
+  "360-search": "360 Search",
   "dev-to": "DEV",
   substack: "Substack",
   medium: "Medium",
@@ -130,15 +142,31 @@ export function titleCase(key: string | null | undefined): string {
 }
 
 /**
- * How a source row is named on screen. The server's own label wins; a bare key
- * is cased for display only, and the key itself is what gets filtered on.
+ * How a source row is named on screen. The server's own label wins where it has
+ * one of its own; a bare key is cased for display only, and the key itself is
+ * what gets filtered on.
  */
 export function sourceName(row: { key?: string | null; label?: string | null }): string {
   const label = (row.label ?? "").trim();
-  if (label) return label;
   const key = (row.key ?? "").trim();
+  if (label && label !== key) return label;
   return key ? titleCase(key) : "Direct";
 }
+
+const DEVICES: Record<string, string> = {
+  desktop: "Desktop",
+  mobile: "Phone",
+  tablet: "Tablet",
+  tv: "TV",
+  wearable: "Watch",
+  console: "Console",
+};
+
+/** A device class as a word. */
+export const deviceName = (key: string | null | undefined): string => {
+  const k = (key ?? "").trim();
+  return k ? (DEVICES[k] ?? titleCase(k)) : "Unknown";
+};
 
 /**
  * How a named client is written: the catalog's display name where the server
@@ -152,6 +180,29 @@ export function agentName(
   if (l) return l;
   const k = (key ?? "").trim();
   return k ? titleCase(k) : "Unnamed client";
+}
+
+/** A dimension's stored value as a person reads it. Paths and names pass through. */
+export function valueName(dimension: string, value: string): string {
+  switch (dimension) {
+    case "source":
+      return titleCase(value);
+    case "channel":
+      return channelLabel(value);
+    case "country":
+      return countryName(value);
+    case "language":
+      return languageName(value);
+    case "device_type":
+      return deviceName(value);
+    case "agent_id":
+    case "operator":
+      return titleCase(value);
+    case "purpose":
+      return purposeLabel(value);
+    default:
+      return value;
+  }
 }
 
 /* ── the share bar behind a row ──────────────────────────────────────────── */

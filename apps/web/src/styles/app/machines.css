@@ -7,7 +7,7 @@
      2. Depth is a soft shadow token (--mf-shadow-*) or a value shift. Nothing
         glows or lifts.
      3. New classes exist only where no .mf-* class already fits. Where one
-        fits (.mf-panel, .mf-sheet, .mf-readout, .mf-btn, .mf-caliper) it is
+        fits (.mf-panel, .mf-sheet, .mf-readout, .mf-btn) it is
         reused rather than reskinned.
    ========================================================================= */
 
@@ -48,95 +48,7 @@
   .mf-wedge-pair { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ── the control bar ─────────────────────────────────────────────────────
-   Title left, controls right, one rule under both. Deliberately not a stacked
-   page-title-then-subtitle-then-toolbar hero. */
-
-.mf-wedge-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mf-3) var(--mf-5);
-  padding-bottom: var(--mf-4);
-}
-.mf-wedge-bar__title {
-  font-family: var(--mf-font-display);
-  font-size: var(--mf-t-xl);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: var(--mf-track-display);
-  color: var(--mf-ink);
-  margin: 0;
-}
-.mf-wedge-bar__controls {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--mf-3);
-}
-.mf-wedge-bar__marks {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mf-2);
-}
-.mf-wedge-bar__marks-label {
-  font-size: var(--mf-t-xs);
-  color: var(--mf-ink-3);
-  margin-right: var(--mf-1);
-}
-@media (max-width: 760px) {
-  .mf-wedge-bar__controls { margin-left: 0; flex-basis: 100%; }
-}
-
-/* The range control is a fixed row of buttons and cannot shrink, so on a
-   narrow screen it takes a row of its own. How it folds at that width is not
-   this file's business: one behaviour for the whole app lives in
-   styles/app/caliper.css. */
-@media (max-width: 620px) {
-  .mf-wedge-bar__controls { width: 100%; }
-}
-
-/* An active filter. A real control with a real action, not a tinted chip
-   wrapped round a noun. */
-.mf-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mf-2);
-  padding: 2px var(--mf-1) 2px var(--mf-3);
-  background: var(--mf-ground-3);
-  border-radius: var(--mf-r-sm);
-  font-size: var(--mf-t-xs);
-  color: var(--mf-ink-2);
-  max-width: 32ch;
-}
-.mf-mark__dim { color: var(--mf-ink-3); white-space: nowrap; }
-.mf-mark__val {
-  font-family: var(--mf-font-data);
-  color: var(--mf-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mf-mark__off {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  flex: none;
-  padding: 0;
-  font: inherit;
-  color: var(--mf-ink-3);
-  background: none;
-  border: 0;
-  border-radius: var(--mf-r-sm);
-  cursor: pointer;
-  transition: color var(--mf-dur-1) linear, background-color var(--mf-dur-1) linear;
-}
-.mf-mark__off:hover { color: var(--mf-danger); background: var(--mf-ground-2); }
+.mf-wedge__tools { display: flex; justify-content: flex-end; }
 
 /* ── metric strip ────────────────────────────────────────────────────────
    On these screens the strip is the panel itself: one white surface, figures

@@ -27,7 +27,7 @@ import type { Column } from "../../components/react/ui";
 import { IconAlert, IconCheck, IconClose, IconInfo, IconOut, IconPolicy } from "../../components/react/icons";
 import { ago, num, shortPath } from "../../lib/format";
 import { agentName, titleCase } from "../display";
-import { Bench, Reading, VerificationCaveat, Waiting, errorText, useMachineEnv } from "./AgentDetail";
+import { Reading, VerificationCaveat, Waiting, errorText, useMachineEnv } from "./AgentDetail";
 import type { MachineEnv, RobotsState, VerifiedState } from "./AgentDetail";
 
 /* ── shapes ─────────────────────────────────────────────────────────────── */
@@ -742,11 +742,9 @@ export function PolicyScreen() {
 
   return (
     <div className="mf-wedge">
-      <Bench
-        title="Robots.txt rules"
-        bench={bench}
-        controls={<RefetchKey siteId={bench.siteId} policy={policy} job={job} setJob={setJob} />}
-      />
+      <div className="mf-wedge__tools">
+        <RefetchKey siteId={bench.siteId} policy={policy} job={job} setJob={setJob} />
+      </div>
 
       <div className="mf-wedge-pair">
         <div className="mf-wedge-col">

@@ -107,7 +107,7 @@ function Listener({ live, siteId }: { live: HasData | undefined; siteId: string 
             {live.has_human_data ? (
               <span className="mf-set-listen__chan">
                 <span
-                  className="mf-drum__swatch"
+                  className="mf-line-swatch"
                   style={{ background: "var(--mf-people)" }}
                   aria-hidden="true"
                 />
@@ -117,7 +117,7 @@ function Listener({ live, siteId }: { live: HasData | undefined; siteId: string 
             {live.has_agent_data ? (
               <span className="mf-set-listen__chan">
                 <span
-                  className="mf-drum__swatch"
+                  className="mf-line-swatch"
                   data-pen="stepped"
                   style={{ color: "var(--mf-ai)" }}
                   aria-hidden="true"

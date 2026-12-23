@@ -26,6 +26,8 @@
  */
 import { ApiError } from "../../lib/api";
 import type { SiteSummary } from "../../lib/api";
+export { countryName } from "../../lib/places";
+import { LOCALE } from "../../lib/time";
 
 /* ── short links ─────────────────────────────────────────────────────────── */
 
@@ -230,7 +232,7 @@ export function day(iso: string | null | undefined): string {
   if (!iso) return "–";
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "–";
-  return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(t).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** A moment, to the minute: "8 Oct 2026, 14:05". */
@@ -238,35 +240,13 @@ export function moment(iso: string | null | undefined): string {
   if (!iso) return "–";
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "–";
-  return new Date(t).toLocaleString(undefined, {
+  return new Date(t).toLocaleString(LOCALE, {
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-/* ── countries ───────────────────────────────────────────────────────────── */
-
-let regionNames: Intl.DisplayNames | null | undefined;
-
-/** An ISO alpha-2 code as the country's name in the reader's language. */
-export function countryName(code: string): string {
-  const c = code.trim().toUpperCase();
-  if (!c) return "Unknown";
-  if (regionNames === undefined) {
-    try {
-      regionNames = new Intl.DisplayNames(undefined, { type: "region" });
-    } catch {
-      regionNames = null;
-    }
-  }
-  try {
-    return regionNames?.of(c) ?? c;
-  } catch {
-    return c;
-  }
 }
 
 /* ── revenue ─────────────────────────────────────────────────────────────── */
@@ -429,7 +409,7 @@ export function money(minor: number, currency: string): string {
   const d = minorDigits(currency);
   const major = minor / 10 ** d;
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(major);
+    return new Intl.NumberFormat(LOCALE, { style: "currency", currency }).format(major);
   } catch {
     return `${major.toFixed(d)} ${currency}`;
   }
@@ -440,7 +420,7 @@ export function moneyCompact(minor: number, currency: string): string {
   if (!Number.isFinite(minor)) return "–";
   const major = minor / 10 ** minorDigits(currency);
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(LOCALE, {
       style: "currency",
       currency,
       notation: "compact",

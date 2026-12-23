@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import { useAppState } from "../state";
+import { applicable, useAppState } from "../state";
 import { useSite } from "../providers";
 import { publicOrigin, ApiError, api } from "../../lib/api";
 import type { Audience, Envelope, Filter } from "../../lib/api";
@@ -21,13 +21,12 @@ import {
   Button,
   Empty,
   ErrorState,
-  RangePicker,
   Readout,
   Sheet,
   VerifiedMark,
 } from "../../components/react/ui";
 import type { Column } from "../../components/react/ui";
-import { Drum } from "../../components/react/Drum";
+import { TimeChart } from "../../components/react/TimeChart";
 import { IconChevron, IconClose, IconInfo, IconOut } from "../../components/react/icons";
 import { ago, bytes, gapHours, num, pct, purposeLabel, shortPath } from "../../lib/format";
 import { agentName } from "../display";
@@ -58,6 +57,7 @@ export interface MachineEnv {
   siteId: number | string | undefined;
   site: string;
   domain: string | undefined;
+  timezone: string | undefined;
   range: string;
   filters: Filter[];
   addFilter: (f: Filter) => void;
@@ -77,7 +77,8 @@ export interface MachineEnv {
 export function useMachineEnv(audience: Audience = "agent"): MachineEnv {
   const state = useAppState();
   const { siteId, domain, timezone, isLoading } = useSite();
-  const { range, filters, addFilter, removeFilter, clearFilters } = state;
+  const { range, addFilter, clearFilters } = state;
+  const filters = useMemo(() => applicable(state.filters, "agent"), [state.filters]);
 
   const env = useMemo<Envelope>(
     () => ({
@@ -103,10 +104,11 @@ export function useMachineEnv(audience: Audience = "agent"): MachineEnv {
     siteId,
     site: String(siteId ?? ""),
     domain,
+    timezone,
     range,
     filters,
     addFilter,
-    dropFilter: (index: number) => removeFilter(index),
+    dropFilter: (index: number) => state.removeFilter(state.filters.indexOf(filters[index])),
     clearFilters,
   };
 }
@@ -181,72 +183,6 @@ export function Reading<T>({
 /* ══ the control bar ════════════════════════════════════════════════════════ */
 
 /** An active filter, with the button that removes it. */
-function FilterMark({ filter, index, onDrop }: { filter: Filter; index: number; onDrop: (i: number) => void }) {
-  const value = Array.isArray(filter.value) ? filter.value.join(", ") : String(filter.value);
-  const op =
-    filter.op === "is"
-      ? ""
-      : filter.op === "is_not"
-        ? "not "
-        : `${filter.op.replace(/_/g, " ")} `;
-  return (
-    <span className="mf-mark">
-      <span className="mf-mark__dim">
-        {filter.dimension.replace(/_/g, " ")} {op}
-      </span>
-      <span className="mf-mark__val" title={value}>
-        {value}
-      </span>
-      <button
-        type="button"
-        className="mf-mark__off"
-        onClick={() => onDrop(index)}
-        aria-label={`Remove the ${filter.dimension} filter`}
-      >
-        <IconClose size={12} />
-      </button>
-    </span>
-  );
-}
-
-/**
- * The control bar: the screen title on the left and the range on the right, on
- * one line with one rule under both. Deliberately not a title stacked over a
- * subtitle stacked over a toolbar.
- */
-export function Bench({
-  title,
-  controls,
-  bench,
-}: {
-  title: string;
-  controls?: ReactNode;
-  bench: MachineEnv;
-}) {
-  const { range, filters, dropFilter, clearFilters } = bench;
-  const state = useAppState();
-  return (
-    <header className="mf-wedge-bar">
-      <h1 className="mf-wedge-bar__title">{title}</h1>
-      <div className="mf-wedge-bar__controls">
-        {controls}
-        <RangePicker value={range} onChange={state.setRange} />
-      </div>
-      {filters.length > 0 && (
-        <div className="mf-wedge-bar__marks">
-          <span className="mf-wedge-bar__marks-label">Filtered to</span>
-          {filters.map((f, i) => (
-            <FilterMark key={`${f.dimension}-${f.op}-${i}`} filter={f} index={i} onDrop={dropFilter} />
-          ))}
-          <Button size="sm" tone="quiet" onClick={clearFilters}>
-            Clear all filters
-          </Button>
-        </div>
-      )}
-    </header>
-  );
-}
-
 /* ══ sorting ════════════════════════════════════════════════════════════════ */
 
 export function SortHead({
@@ -641,18 +577,17 @@ export function AgentDetail({
             }
           >
             {(d) => (
-              <Drum
+              <TimeChart
                 times={d.buckets}
-                height={150}
-                live
-                channels={[
+                height={170}
+                timeZone={bench.timezone}
+                series={[
                   {
                     id: agent.agent_id,
                     label: agent.label,
                     color: "var(--mf-ai)",
-                    pen: "stepped",
+                    shape: "step",
                     values: d.series[0]?.values ?? [],
-                    format: (n) => num(n),
                   },
                 ]}
               />

@@ -32,6 +32,7 @@ import {
   useSyncedForm,
 } from "./SettingsLayout";
 import "../../styles/app/workspace.css";
+import { LOCALE } from "../../lib/time";
 
 /* ── what the server sends ───────────────────────────────────────────────── */
 
@@ -86,7 +87,7 @@ const MAX_ENTRIES = 200;
 
 function dayLabel(day: string): string {
   const d = new Date(`${day}T00:00:00`);
-  return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString(LOCALE, { weekday: "short", month: "short", day: "numeric" });
 }
 
 /* ── one list of addresses ───────────────────────────────────────────────── */

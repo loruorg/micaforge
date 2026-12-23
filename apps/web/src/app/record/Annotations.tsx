@@ -14,9 +14,7 @@
  *      same note therefore lands on the right day at a 90-day range and on the
  *      right hour at 24 hours.
  *   2. IT LOOKS LIKE A NOTE, NOT LIKE DATA. The chart draws a person's note as
- *      a dashed rule with a flag (see Drum.tsx), and the automatic "steepest
- *      rise" notes as a dot with a dotted leader, so the two never read as the
- *      same kind of claim.
+ *      a flag on the top edge (see TimeChart.tsx), never as a mark on a line.
  *   3. THREE COLOURS, NONE OF THEM AN AUDIENCE. Neutral, green and red only.
  *      Blue means people and orange means AI everywhere in this product, and a
  *      note is neither.
@@ -30,10 +28,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../lib/api";
 import type { Annotation, AnnotationBody, AnnotationColor } from "../../lib/api";
-import type { DrumAnnotation } from "../../components/react/Drum";
+import type { ChartNote } from "../../components/react/TimeChart";
+import { dateTimeText, fromField, toField } from "../../lib/time";
 import { Button, Disclosure } from "../../components/react/ui";
 import { IconCheck, IconClose, IconOut } from "../../components/react/icons";
-import { errorDetail, rangeEnvelope } from "./TopSheets";
+import { errorDetail } from "./reading";
 import "../../styles/app/annotations.css";
 
 /* ── colours ─────────────────────────────────────────────────────────────── */
@@ -50,16 +49,12 @@ const inkOf = (c: AnnotationColor): string =>
 /* ── reading them ────────────────────────────────────────────────────────── */
 
 /** The notes overlapping the window being read, oldest first. */
-export function useAnnotations(siteId: number | null | undefined, range: string, timezone?: string) {
+export function useAnnotations(siteId: number | null | undefined, range: string) {
   return useQuery({
     queryKey: ["annotations", siteId ?? null, range],
     queryFn: () =>
       api
-        .get<Annotation[]>("/api/annotations", {
-          site: siteId as number,
-          ...rangeEnvelope(range),
-          ...(timezone ? { tz: timezone } : {}),
-        })
+        .get<Annotation[]>("/api/annotations", { site: siteId as number, range })
         .then((r) => r.data),
     enabled: siteId != null,
     staleTime: 30_000,
@@ -89,11 +84,11 @@ export function bucketIndex(times: number[], t: number): number {
  * outside the window is left off, because the server's window and the
  * chart's buckets can differ by a bucket at the edges.
  */
-export function annotationMarks(times: number[], notes: Annotation[]): DrumAnnotation[] {
+export function annotationMarks(times: number[], notes: Annotation[]): ChartNote[] {
   if (!times.length) return [];
   const step = times.length > 1 ? (times[times.length - 1] - times[0]) / (times.length - 1) : 0;
   const windowEnd = times[times.length - 1] + step;
-  const out: DrumAnnotation[] = [];
+  const out: ChartNote[] = [];
   for (const a of notes) {
     const s = Date.parse(a.starts_at);
     const e = a.ends_at ? Date.parse(a.ends_at) : null;
@@ -108,7 +103,6 @@ export function annotationMarks(times: number[], notes: Annotation[]): DrumAnnot
       at,
       to: to != null && to > at ? to : undefined,
       label: a.text,
-      kind: "user",
       color: inkOf(a.color),
       id: a.id,
     });
@@ -116,32 +110,10 @@ export function annotationMarks(times: number[], notes: Annotation[]): DrumAnnot
   return out;
 }
 
-/* ── times, for people and for the date field ────────────────────────────── */
-
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** A time as a `datetime-local` value, in the reader's own zone. */
-export function toLocalInput(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** A `datetime-local` value back to an ISO time, or null when it is not one. */
-function fromLocalInput(v: string): string | null {
-  if (!v) return null;
-  const t = new Date(v).getTime();
-  return Number.isFinite(t) ? new Date(t).toISOString() : null;
-}
-
-function whenWords(a: Annotation): string {
-  const f = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  return a.ends_at ? `${f(a.starts_at)} to ${f(a.ends_at)}` : f(a.starts_at);
+/** When a note happened, in the site's time zone, as the chart's axis is. */
+function whenWords(a: Annotation, zone?: string): string {
+  const say = (iso: string) => dateTimeText(Date.parse(iso), zone);
+  return a.ends_at ? `${say(a.starts_at)} to ${say(a.ends_at)}` : say(a.starts_at);
 }
 
 /** The flag a note is drawn with on the chart, in its own colour. */
@@ -172,17 +144,17 @@ export interface AnnotationDraft {
   category: string;
 }
 
-export const draftFrom = (a: Annotation): AnnotationDraft => ({
+export const draftFrom = (a: Annotation, zone?: string): AnnotationDraft => ({
   id: a.id,
-  start: toLocalInput(Date.parse(a.starts_at)),
-  end: a.ends_at ? toLocalInput(Date.parse(a.ends_at)) : "",
+  start: toField(Date.parse(a.starts_at), zone),
+  end: a.ends_at ? toField(Date.parse(a.ends_at), zone) : "",
   text: a.text,
   color: a.color,
   category: a.category ?? "",
 });
 
-export const blankDraft = (startMs: number): AnnotationDraft => ({
-  start: toLocalInput(startMs),
+export const blankDraft = (startMs: number, zone?: string): AnnotationDraft => ({
+  start: toField(startMs, zone),
   end: "",
   text: "",
   color: "neutral",
@@ -194,11 +166,13 @@ const CATEGORY_MAX = 40;
 
 export function AnnotationForm({
   siteId,
+  zone,
   draft,
   onDraft,
   onDone,
 }: {
   siteId: number;
+  zone?: string;
   draft: AnnotationDraft;
   onDraft: (d: AnnotationDraft) => void;
   onDone: () => void;
@@ -215,8 +189,12 @@ export function AnnotationForm({
     textRef.current?.focus();
   }, []);
 
-  const startIso = fromLocalInput(draft.start);
-  const endIso = fromLocalInput(draft.end);
+  const iso = (field: string) => {
+    const t = fromField(field, zone);
+    return t == null ? null : new Date(t).toISOString();
+  };
+  const startIso = iso(draft.start);
+  const endIso = iso(draft.end);
   const problems = {
     start: startIso ? null : "Choose when this happened.",
     end: draft.end && !endIso ? "This end time is not a date." : endIso && startIso && endIso < startIso ? "The end is before the start." : null,
@@ -259,8 +237,7 @@ export function AnnotationForm({
     >
       <p className="mf-ann-form__title">{draft.id ? "Change this annotation" : "Add an annotation"}</p>
       <p className="mf-ann-form__hint">
-        Select a point on the chart to set the time, or type it. Everyone who can read this site sees
-        the note.
+        Everyone who can read this site sees the note.{zone ? ` Times are in ${zone.replace(/_/g, " ")}.` : ""}
       </p>
 
       <div className="mf-ann-form__grid">
@@ -372,10 +349,12 @@ export function AnnotationForm({
 function NoteRow({
   note,
   siteId,
+  zone,
   onEdit,
 }: {
   note: Annotation;
   siteId: number;
+  zone?: string;
   onEdit: (a: Annotation) => void;
 }) {
   const qc = useQueryClient();
@@ -398,7 +377,7 @@ function NoteRow({
       <div className="mf-ann-row__text">
         <p className="mf-ann-row__what">{note.text}</p>
         <p className="mf-ann-row__meta">
-          <span className="mf-data">{whenWords(note)}</span>
+          <span className="mf-data">{whenWords(note, zone)}</span>
           {note.category ? <span>{note.category}</span> : null}
           <span>
             {note.author?.name
@@ -458,30 +437,20 @@ function NoteRow({
   );
 }
 
-/**
- * Every note in the window, under the chart. The chart can only write five
- * notes in its margin and none at phone width, so this list is where each one
- * can always be read in full, changed or removed.
- */
+/** Every note in the window, under the chart, where it can be changed or removed. */
 export function AnnotationList({
   query,
   siteId,
+  zone,
   onEdit,
 }: {
   query: ReturnType<typeof useAnnotations>;
   siteId: number;
+  zone?: string;
   onEdit: (a: Annotation) => void;
 }) {
   const notes = useMemo(() => query.data ?? [], [query.data]);
 
-  if (query.isPending) {
-    return (
-      <div className="mf-ann-list mf-ann-list--waiting" aria-busy="true" aria-live="polite">
-        <span className="mf-sr">Loading annotations…</span>
-        <span className="mf-wait" style={{ width: "38%" }} />
-      </div>
-    );
-  }
   if (query.isError) {
     return (
       <p className="mf-ann-list mf-ann-say" data-tone="warn" role="alert">
@@ -492,14 +461,7 @@ export function AnnotationList({
       </p>
     );
   }
-  if (!notes.length) {
-    return (
-      <p className="mf-ann-list mf-ann-say">
-        No annotations in this period. Add one to mark a release, a campaign or an outage on the
-        chart.
-      </p>
-    );
-  }
+  if (!notes.length) return null;
   return (
     <div className="mf-ann-list">
       <Disclosure
@@ -511,7 +473,7 @@ export function AnnotationList({
       >
         <ul className="mf-ann-rows">
           {notes.map((a) => (
-            <NoteRow key={a.id} note={a} siteId={siteId} onEdit={onEdit} />
+            <NoteRow key={a.id} note={a} siteId={siteId} zone={zone} onEdit={onEdit} />
           ))}
         </ul>
       </Disclosure>

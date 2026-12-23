@@ -26,7 +26,7 @@ import { api } from "../../lib/api";
 import type { Audience, BreakdownRow, Envelope, Filter, Granularity, Overview, Series } from "../../lib/api";
 import { Button, Empty, ErrorState, Panel, Readout, Sheet } from "../../components/react/ui";
 import type { Channel, Column } from "../../components/react/ui";
-import { Drum } from "../../components/react/Drum";
+import { TimeChart } from "../../components/react/TimeChart";
 import { IconClose, IconPlus, IconSettings } from "../../components/react/icons";
 import { pct } from "../../lib/format";
 import { useAppState } from "../state";
@@ -154,37 +154,10 @@ function endpointFor(vis: CardVis): string {
   return "/api/stats/breakdown";
 }
 
-/**
- * The height the chart's plot may occupy inside a card: the body box, less the
- * legend strip the chart always writes beneath it (margin included). Measured
- * from the real elements so no pixel figure is guessed here or in the
- * stylesheet.
- */
-function useDrumHeight(host: { current: HTMLElement | null }, bodyH: number, on: boolean) {
-  const [foot, setFoot] = useState(0);
-  useEffect(() => {
-    if (!on) return;
-    const el = host.current?.querySelector(".mf-drum__readout") as HTMLElement | null;
-    if (!el) return;
-    const read = () => {
-      const box = el.getBoundingClientRect().height;
-      const mt = parseFloat(window.getComputedStyle(el).marginTop) || 0;
-      setFoot((prev) => (Math.abs(prev - (box + mt)) > 1 ? box + mt : prev));
-    };
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    read();
-    return () => ro.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, bodyH]);
-  return Math.max(0, bodyH - foot);
-}
-
 function CardReading({ card }: { card: DashCard }) {
   const { range, audience, filters } = useAppState();
-  const { siteId } = useSite();
+  const { siteId, timezone } = useSite();
   const [bodyRef, bodyH] = useBoxHeight<HTMLDivElement>();
-  const drumH = useDrumHeight(bodyRef, bodyH, card.vis === "record");
 
   const aud: Audience = card.audience === "inherit" ? audience : card.audience;
   const merged: Filter[] = useMemo(
@@ -260,17 +233,18 @@ function CardReading({ card }: { card: DashCard }) {
         ) : null}
 
         {card.vis === "record" && data ? (
-          <Drum
+          <TimeChart
             times={(data as Series).buckets.map((b) => b.t)}
-            height={drumH > 0 ? drumH : undefined}
-            channels={[
+            height={Math.max(140, bodyH || 220)}
+            timeZone={timezone}
+            unit={def.unit ?? "count"}
+            series={[
               {
                 id: card.id,
                 label: def.label,
                 color: aud === "agent" ? "var(--mf-ai)" : "var(--mf-people)",
-                pen: aud === "agent" ? "stepped" : "written",
+                shape: aud === "agent" ? "step" : "line",
                 values: (data as Series).buckets.map((b) => b.v),
-                format: def.fmt,
               },
             ]}
           />
@@ -432,7 +406,7 @@ function CardComposer({
               <option value="inherit">Follows the screen</option>
               <option value="human">People</option>
               <option value="agent">AI crawlers</option>
-              <option value="all">All</option>
+              <option value="all">People and AI crawlers, added</option>
             </Select>
           )}
         />

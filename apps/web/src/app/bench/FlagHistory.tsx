@@ -20,6 +20,7 @@ import { Reading, errText } from "./QueryScreen";
 import { describeConditions, readConditions } from "./ConditionEditor";
 import type { FlagWire } from "./FlagEditor";
 import "../../styles/app/flags.css";
+import { LOCALE } from "../../lib/time";
 
 /** A flag's editable definition, as a change stores it. */
 export type FlagSnapshot = Pick<
@@ -200,7 +201,7 @@ export function FlagHistory({
                   <span className="mf-fl-history__what">{headline(c)}</span>
                   <span className="mf-fl-history__who">
                     {actorText(c.actor)} ·{" "}
-                    <time dateTime={c.created_at} title={new Date(c.created_at).toLocaleString()}>
+                    <time dateTime={c.created_at} title={new Date(c.created_at).toLocaleString(LOCALE)}>
                       {ago(c.created_at)}
                     </time>
                   </span>

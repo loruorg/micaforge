@@ -20,8 +20,12 @@ import { api } from "../../lib/api";
 import type { Realtime } from "../../lib/api";
 import { ago, num, shortPath } from "../../lib/format";
 import { agentName, titleCase } from "../display";
-import { Drum } from "../../components/react/Drum";
-import type { DrumAnnotation, DrumChannel } from "../../components/react/Drum";
+import { TimeChart } from "../../components/react/TimeChart";
+import type { ChartSeries } from "../../components/react/TimeChart";
+import { write } from "../../lib/time";
+import { countryName } from "../../lib/places";
+import { useSite } from "../providers";
+import { useAppState } from "../state";
 import {
   Button,
   Empty,
@@ -33,7 +37,7 @@ import {
   Sheet,
 } from "../../components/react/ui";
 import type { Column } from "../../components/react/ui";
-import { errorDetail, statsKey, toMs, useRecordSite, useRecordState } from "./TopSheets";
+import { errorDetail, statsKey, toMs } from "./reading";
 import "../../styles/app/record.css";
 
 /** The refresh interval. The progress bar in the status line is driven by it. */
@@ -49,13 +53,6 @@ const KINDS: Record<string, string> = {
   web_vitals: "Web vitals",
   engagement: "Engagement",
 };
-
-const clock = (t: number) =>
-  new Date(toMs(t)).toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
 
 const pagesOpen = (n: number) => `${num(n)} ${n === 1 ? "page" : "pages"} open`;
 
@@ -77,8 +74,8 @@ type SourceRow = { source: string; n: number };
 type FeedRow = Realtime["recent"][number];
 
 export function RealtimeScreen() {
-  const { filters } = useRecordState();
-  const { siteId, domain, timezone } = useRecordSite();
+  const { filters } = useAppState();
+  const { siteId, domain, timezone } = useSite();
 
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -96,14 +93,13 @@ export function RealtimeScreen() {
   const paused = hidden || held;
 
   const rt = useQuery({
-    queryKey: statsKey("realtime", siteId, "5m", "all", filtersJson),
+    queryKey: statsKey("realtime", { siteId, range: "5m", audience: "all", filtersJson }),
     queryFn: () =>
       api
         .get<Realtime>("/api/stats/realtime", {
           site: siteId ?? 0,
           audience: "all",
           ...(active.length ? { filters: active } : {}),
-          ...(timezone ? { tz: timezone } : {}),
         })
         .then((r) => r.data),
     enabled: siteId != null,
@@ -124,54 +120,30 @@ export function RealtimeScreen() {
   const data = rt.data;
   const waiting = siteId == null || rt.isPending;
 
-  const per = useMemo(() => data?.per_minute ?? [], [data]);
-  const times = useMemo(() => per.map((p) => toMs(p[0])), [per]);
-
-  const channels: DrumChannel[] = [
-    {
-      id: "readers",
-      label: "People",
-      color: "var(--mf-people)",
-      pen: "written",
-      values: per.map((p) => p[1] ?? 0),
-      format: (v) => num(v),
-    },
-    {
-      id: "machines",
-      label: "AI crawlers",
-      color: "var(--mf-ai)",
-      pen: "stepped",
-      values: per.map((p) => p[2] ?? 0),
-      format: (v) => num(v),
-    },
-  ];
-
-  /** Read off the data: each series' own peak minute. */
-  const annotations = useMemo<DrumAnnotation[]>(() => {
-    const out: DrumAnnotation[] = [];
-    if (per.length < 3) return out;
-    const peakOf = (col: 1 | 2) => {
-      let best = -Infinity;
-      let at = -1;
-      for (let i = 0; i < per.length; i++) {
-        const v = per[i][col] ?? 0;
-        if (v > best) {
-          best = v;
-          at = i;
-        }
-      }
-      return { at, best };
-    };
-    const readers = peakOf(1);
-    const machines = peakOf(2);
-    if (readers.at >= 0 && readers.best > 0) {
-      out.push({ at: readers.at, label: `People peak ${num(readers.best)}`, tone: "neutral" });
-    }
-    if (machines.at >= 0 && machines.best > 0) {
-      out.push({ at: machines.at, label: `Crawler peak ${num(machines.best)}`, tone: "neutral" });
-    }
-    return out;
-  }, [per]);
+  /* The server sends only the minutes that saw someone. The quiet ones are
+     part of the last half hour too. */
+  const { times, series } = useMemo(() => {
+    const seen = new Map((data?.per_minute ?? []).map(([t, people, crawlers]) => [toMs(t), { people, crawlers }]));
+    const last = Math.floor((rt.dataUpdatedAt || Date.now()) / 60_000) * 60_000;
+    const minutes = Array.from({ length: 30 }, (_, i) => last - (29 - i) * 60_000);
+    const rows: ChartSeries[] = [
+      {
+        id: "people",
+        label: "People",
+        color: "var(--mf-people)",
+        shape: "bar",
+        values: minutes.map((t) => seen.get(t)?.people ?? 0),
+      },
+      {
+        id: "crawlers",
+        label: "AI crawler fetches",
+        color: "var(--mf-ai)",
+        shape: "bar",
+        values: minutes.map((t) => seen.get(t)?.crawlers ?? 0),
+      },
+    ];
+    return { times: minutes, series: rows };
+  }, [data, rt.dataUpdatedAt]);
 
   const pageCols: Column<PageRow>[] = [
     {
@@ -218,7 +190,7 @@ export function RealtimeScreen() {
       key: "t",
       head: "Time",
       width: "7rem",
-      render: (r) => <span className="mf-data mfr-feed__when">{clock(r.t)}</span>,
+      render: (r) => <span className="mf-data mfr-feed__when">{write(toMs(r.t), { hour: "2-digit", minute: "2-digit", second: "2-digit" }, timezone)}</span>,
     },
     {
       key: "what",
@@ -248,7 +220,7 @@ export function RealtimeScreen() {
       width: "10rem",
       render: (r) =>
         r.agent ? (
-          <span className="mf-data">{r.country?.trim() || "–"}</span>
+          <span className="mfr-name">{countryName(r.country)}</span>
         ) : (
           <span className="mfr-name">{titleCase(r.source) || "Direct"}</span>
         ),
@@ -262,7 +234,7 @@ export function RealtimeScreen() {
       <h1 className="mf-sr">Realtime{domain ? ` for ${domain}` : ""}</h1>
 
       {/* ── update state, and the button that pauses it ───────────────── */}
-      <div className="mfr-bar">
+      <div className="mf-bar mfr-live-bar">
         <div className="mfr-status">
           <span role="status">
             {penState === "live" ? (
@@ -289,7 +261,7 @@ export function RealtimeScreen() {
           </span>
         </div>
 
-        <div className="mfr-bar__end">
+        <div className="mf-bar__end">
           <Button
             size="sm"
             className="mfr-toggle"
@@ -305,8 +277,8 @@ export function RealtimeScreen() {
       {/* ── the last five minutes ─────────────────────────────────────── */}
       <Panel>
         <PanelHead
-          title="Last five minutes"
-          note="People and AI crawlers, per minute. Each series has its own scale, so a small series never looks flat. The counts below are the exact figures."
+          title="Right now"
+          note="Who was here in the last five minutes, and each minute of the last half hour."
         />
         <div className="mfr-body">
           {rt.isError ? (
@@ -317,28 +289,6 @@ export function RealtimeScreen() {
             />
           ) : (
             <>
-              <Drum
-                times={times}
-                channels={channels}
-                mode="stacked"
-                scale="per-channel"
-                height={228}
-                notchEvery={Math.max(1, Math.round(times.length / 6))}
-                annotations={annotations}
-                live={!paused}
-                // Refreshed in place every poll: redrawing from the left each time
-                // would be noise. The live marker still shows each new value.
-                write={false}
-                formatTime={(t) =>
-                  new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-                }
-                emptyLabel={
-                  waiting
-                    ? "Loading…"
-                    : "No visits in the last five minutes."
-                }
-              />
-
               <div className="mfr-live">
                 <div className="mfr-live__ch">
                   <span className="mfr-live__label">
@@ -356,9 +306,19 @@ export function RealtimeScreen() {
                     AI crawlers now
                   </span>
                   <Figure className="mfr-live__n" value={waiting ? "–" : num(data?.agents_now)} />
-                  <span className="mfr-live__note">named AI crawlers</span>
+                  <span className="mfr-live__note">by name, such as GPTBot</span>
                 </div>
               </div>
+              <TimeChart
+                times={times}
+                series={series}
+                layout="rows"
+                height={260}
+                timeZone={timezone}
+                // Refreshed in place every few seconds: a redraw each time would be noise.
+                animated={false}
+                emptyLabel={waiting ? "Loading…" : "Nobody in the last half hour."}
+              />
             </>
           )}
         </div>
@@ -415,7 +375,7 @@ export function RealtimeScreen() {
       <Panel>
         <PanelHead
           title="Live events"
-          note="Every event in the last five minutes, newest first. A stepped line marks an AI crawler; a smooth line marks a person."
+          note="Every event in the last five minutes, newest first. Blue marks a person and orange an AI crawler."
         />
         <div className="mfr-body">
           {rt.isError ? (

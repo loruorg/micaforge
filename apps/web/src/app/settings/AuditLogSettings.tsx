@@ -31,6 +31,7 @@ import { SITES_KEY } from "../providers";
 import { Field, Select, TextInput, Waiting, errText } from "./SettingsLayout";
 import { useCurrentOrg, type Member } from "./OrgSettings";
 import "../../styles/app/workspace.css";
+import { LOCALE } from "../../lib/time";
 
 /* ── what the server sends ───────────────────────────────────────────────── */
 
@@ -116,7 +117,7 @@ function when(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? iso
-    : d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    : d.toLocaleString(LOCALE, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 /** A stored value, written for a person. Objects stay JSON, in the data face. */

@@ -164,6 +164,8 @@ Zinc neutrals with one accent pair that carries meaning.
 ### Named Rules
 **The Two Audiences Rule.** Blue means a person and orange means AI, on every surface. Never use orange for a generic accent, a link, a checkbox or a call to action, and never use blue for an AI series.
 
+**The People And Crawlers Apart Rule.** The two are never added together. A crawler fetches a page a hundred times to a person's one, so a sum of both is the crawlers' number under a name that says people. A screen shows one audience, or both side by side.
+
 **The Not By Colour Alone Rule.** The people series is a smooth line and the AI series is a stepped or dashed line; tables carry a label or badge as well as a colour.
 
 ## Typography
@@ -176,7 +178,7 @@ Zinc neutrals with one accent pair that carries meaning.
 ### Hierarchy
 - **Display** (600, clamp 2.5rem to 4.25rem, 1.04): the homepage h1 only.
 - **Headline** (600, clamp 1.875rem to 2.75rem, 1.1): section headings on the site.
-- **Title** (600, 1.375rem, 1.25): feature titles and panel titles; metric figures 1.625 to 2.25rem 600.
+- **Title** (600, 1.375rem, 1.25): feature titles on the site. In the app a panel title is 1.0625rem and a metric figure 1.75rem, both 600.
 - **Body** (400, 15px UI / 17px marketing, 1.6): measure 54 to 62ch for marketing copy.
 - **Label** (500, 12px, sentence case; table headers 12px ink-3). No uppercase tracked labels.
 
@@ -215,10 +217,12 @@ Surfaces separate by tone and a soft, offset shadow, never by a drawn edge. Pane
 ## Components
 
 - **Buttons.** Filled, never outlined. Primary is near-black with white text; secondary is the raised grey; quiet is text only. Hover changes fill only; a press scales to 0.97.
-- **Segmented controls** (audience switch, date range, pivots). A raised-grey track; the chosen option sits on a white segment with an xs shadow that slides to the new choice. On a phone the date range becomes a 3 by 2 grid.
-- **Metric strip.** Figures spaced in one row with no rules; label above, figure, delta below with a drawn up/down mark and a sign. The selected metric sits on the raised tone. A changed figure counts to its new value.
+- **Segmented controls** (audience switch, tabs of a card, chart steps). A raised-grey track; the chosen option sits on a white segment with an xs shadow that slides to the new choice. 
+- **Date range** (PeriodPicker). One button with the name and the dates ("Last 30 days, Nov 24 to Dec 23"), an arrow on each side that steps to the neighbouring period, and a popover with the presets, two date fields and the comparison. Days are the site's own days.
+- **Metric strip.** The totals sit above the chart: label, figure, then the change and the earlier value ("25% from 25,672"). The selected one sits on the raised tone and is what the chart draws. Each has a hint that says how it is counted. A changed figure counts to its new value.
+- **Cards** (Breakdowns). One card for each question, with related lists behind a segmented control: name, count, share. Eight rows, 34px each. A row filters the dashboard.
 - **Tables.** No rules between rows. 12px ink-3 headers, tabular figures, the row's share as a soft bar behind it (blue, or orange in AI tables), the raised tone on hover. Rows slide to a new rank when the data changes.
-- **Charts.** Grid lines #f1f1f3 / #e4e4e7, 11px ink-3 axis labels, people blue smooth, AI orange stepped. A new range morphs the old line into the new one; a live chart slides one sample left. AI operators all draw in the one AI orange, each in its own labelled band.
+- **Charts** (TimeChart). The scale starts at zero and reaches the highest value; nothing is cut off. Round numbers on the axis, dates in the site's time zone, hairline grid #f1f1f3, 11px ink-3 labels. People are a smooth line that never leaves its points, crawlers a stepped one, both 2px with a light wash; the earlier period is a thin dashed grey line. The stretch to a day still running is dotted. One card under the cursor gives the date and every value. A click opens a day, a drag selects a stretch. Series on different scales are drawn in rows, each with its own axis, never on one plot. A new range morphs the old line into the new one.
 - **Inputs.** White, rule-strong outline, 40px, focus ring = blue border plus a 3px blue wash. The only outlined things in the product.
 - **Labels.** "AI" is the word in orange ink, no box. "Demo data" is ink-3 small text. Verdicts are coloured text with a drawn mark.
 - **States.** Every panel has loading (soft placeholder bars that breathe slowly, then the content fades in), empty (a sentence naming what would fill it) and error (the problem and the recovery) states.

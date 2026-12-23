@@ -28,7 +28,6 @@ import {
   type Channel,
   type Column,
 } from "../../components/react/ui";
-import { IconInfo } from "../../components/react/icons";
 import { ReadoutWaiting } from "../health/PerformanceScreen";
 import { useAppState } from "../state";
 import { useSite } from "../providers";
@@ -262,16 +261,6 @@ export function FrustrationScreen() {
     <div className="mf-fr">
       <h1 className="mf-sr">Frustration</h1>
       <SamplingNote />
-
-      {audience === "agent" ? (
-        <p className="mf-fr-note">
-          <IconInfo size={16} />
-          <span>
-            Frustration signals come from the tracker in a browser, so they are recorded for
-            people only. Switch the audience to people to read them.
-          </span>
-        </p>
-      ) : null}
 
       <Panel>
         <PanelHead

@@ -16,10 +16,8 @@ import { pct } from "../../lib/format";
 import { againstLeader } from "../display";
 import { useAppState } from "../state";
 import {
-  AudienceBar,
   Caveat,
   ExportKey,
-  FilterTrail,
   ReadoutWait,
   count,
   errorDetail,
@@ -210,7 +208,7 @@ export function DevicesScreen() {
         width: "52%",
         share: (r: AudienceRow) => n(r, "share") ?? undefined,
         render: (r: AudienceRow) => {
-          const text = r.label || (label ? label(r.key) : r.key) || "Unknown";
+          const text = (r.key && label ? label(r.key) : r.label) || "Unknown";
           return face === "ui" ? (
             <span className="mfa-name" title={text}>
               {text}
@@ -247,7 +245,7 @@ export function DevicesScreen() {
         <PanelHead
           title="Devices"
           note="Browser, system and screen, read from the request. Nothing is stored on the visitor's device."
-          actions={<AudienceBar extra={<ExportKey report="devices:browser" env={env} />} />}
+          actions={<ExportKey report="devices:browser" env={env} />}
         />
 
         {allFailed ? (
@@ -269,8 +267,6 @@ export function DevicesScreen() {
         ) : (
           <Readout channels={readout} />
         )}
-
-        <FilterTrail />
 
         {machines ? (
           <Caveat>

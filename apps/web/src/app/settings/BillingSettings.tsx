@@ -29,6 +29,7 @@ import { ago, num } from "../../lib/format";
 import { useCurrentOrg } from "./OrgSettings";
 import { Block, Caution, Gauge, Note, Select, Spec, SpecRow, Stated, Waiting, errText } from "./SettingsLayout";
 import "../../styles/app/workspace.css";
+import { LOCALE } from "../../lib/time";
 
 /* ── what the server sends ───────────────────────────────────────────────── */
 
@@ -97,17 +98,17 @@ const STATUS_WORDS: Record<string, string> = {
 
 function monthName(month: string): string {
   const d = new Date(`${month}-01T00:00:00`);
-  return Number.isNaN(d.getTime()) ? month : d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? month : d.toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
 }
 
 function day(iso: string | null): string {
   if (!iso) return "–";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(LOCALE, { year: "numeric", month: "long", day: "numeric" });
 }
 
 function money(cents: number, currency: string): string {
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(LOCALE, {
     style: "currency",
     currency: currency.toUpperCase(),
     minimumFractionDigits: cents % 100 === 0 ? 0 : 2,

@@ -14,29 +14,24 @@ import Base from "../layouts/Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import Prose from "../components/Prose.astro";
-import { Drum } from "../components/react/Drum.tsx";
+import { TimeChart } from "../components/react/TimeChart.tsx";
 import { IconAlert, IconInfo, IconOut } from "../components/react/icons.tsx";
 import { demoRecord } from "../lib/demo";
 
 const rec = demoRecord(60);
 
-/**
- * Only serialisable props cross into the island, so the readout formats numbers
- * with the Drum's own compact default rather than a function passed from here.
- */
-const channels = [
+const series = [
   {
-    id: "machines",
-    label: "Fetches by named AI agents",
+    id: "crawlers",
+    label: "Fetches by AI crawlers",
     color: "var(--mf-ai)",
-    pen: "stepped" as const,
+    shape: "step" as const,
     values: rec.machines,
   },
   {
     id: "answers",
-    label: "Readers arriving from an answer engine",
+    label: "Visits from AI answers",
     color: "var(--mf-people)",
-    pen: "written" as const,
     values: rec.answers,
   },
 ];
@@ -138,16 +133,15 @@ const verdicts = [
 
       <figure class="mf-fig">
         <div class="arg-record">
-          <Drum
+          <TimeChart
             client:idle
-            writeOnMount={false}
-            writeOnView={true}
             times={rec.times}
-            channels={channels}
-            annotations={rec.annotations}
-            mode="mirrored"
-            height={300}
-            demo={true}
+            timeZone="UTC"
+            series={series}
+            layout="rows"
+            height={320}
+            animated={false}
+            demo
           />
         </div>
         <figcaption class="mf-fig__cap">

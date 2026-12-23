@@ -26,12 +26,12 @@ import {
   Verdict,
 } from "../../components/react/ui";
 import type { Column } from "../../components/react/ui";
-import { Drum } from "../../components/react/Drum";
+import { TimeChart } from "../../components/react/TimeChart";
 import { IconOut } from "../../components/react/icons";
-import { compact, delta, num, shortPath } from "../../lib/format";
+import { delta, num, shortPath } from "../../lib/format";
 import { gapRatio } from "../display";
 import { demoRecord } from "../../lib/demo";
-import { Bench, Reading, Waiting, sorted, useMachineEnv, useSort } from "./AgentDetail";
+import { Reading, Waiting, sorted, useMachineEnv, useSort } from "./AgentDetail";
 import type { MachineEnv } from "./AgentDetail";
 
 const VERDICTS: {
@@ -65,9 +65,7 @@ const VERDICTS: {
 
 /* ── the chart ──────────────────────────────────────────────────────────── */
 
-function GapRecord({ summary }: { summary: ReturnType<typeof useGapSummary> }) {
-  const [gain, setGain] = useState<"shared" | "per-channel">("shared");
-
+function GapRecord({ summary, timezone }: { summary: ReturnType<typeof useGapSummary>; timezone?: string }) {
   const record = useMemo(() => {
     const trend = summary.data?.trend ?? [];
     return {
@@ -76,21 +74,6 @@ function GapRecord({ summary }: { summary: ReturnType<typeof useGapSummary> }) {
       returned: trend.map((t) => t[2]),
     };
   }, [summary.data]);
-
-  const annotations = useMemo(() => {
-    const { taken, returned } = record;
-    if (!taken.length) return [];
-    const out: { at: number; label: string; tone?: "neutral" | "warn" | "good" }[] = [];
-    /* No peak note here. The chart writes its own when the crawler series runs
-       off the top of the scale, and it is the only one that knows the true
-       value. These are the notes the chart cannot read for itself. */
-    const first = returned.findIndex((v) => v > 0);
-    if (first >= 0) out.push({ at: first, label: "First visit from AI", tone: "good" });
-    let best = -1;
-    for (let i = 0; i < returned.length; i++) if (returned[i] > 0 && (best < 0 || returned[i] > returned[best])) best = i;
-    if (best >= 0 && best !== first) out.push({ at: best, label: `Best: ${compact(returned[best])} visits`, tone: "good" });
-    return out;
-  }, [record]);
 
   /* The example chart shown when nothing has been measured yet. It is
      labelled twice (once by the notice, once inside the chart's own legend)
@@ -101,38 +84,8 @@ function GapRecord({ summary }: { summary: ReturnType<typeof useGapSummary> }) {
   return (
     <Panel>
       <PanelHead
-        title="Crawled vs. visitors sent back"
-        note={
-          /* The note has to follow the scale, because on one scale the distance
-             between the two series IS the quantity and on separate scales it is
-             not. A fixed sentence made the panel contradict the chart's own
-             note directly below it. */
-          gain === "shared"
-            ? "Above the line: every page fetch by an AI crawler. Below the line: every visit from an AI answer. Both share one scale, so the hatched area between them is what was taken and never came back."
-            : "Above the line: every page fetch by an AI crawler. Below the line: every visit from an AI answer. Each side has its own scale, so compare the shapes here and read the size of the gap from the totals below."
-        }
-        actions={
-          <div className="mf-pivot" role="group" aria-label="Scale">
-            <button
-              type="button"
-              className="mf-pivot__key"
-              aria-pressed={gain === "shared"}
-              onClick={() => setGain("shared")}
-              title="Both series on one scale, with the difference between them hatched. Shows the true difference in size."
-            >
-              Shared scale
-            </button>
-            <button
-              type="button"
-              className="mf-pivot__key"
-              aria-pressed={gain === "per-channel"}
-              onClick={() => setGain("per-channel")}
-              title="Each series scaled to its own maximum, with that maximum shown in the legend. Shows the shape of both."
-            >
-              Separate scales
-            </button>
-          </div>
-        }
+        title="Crawled and sent back"
+        note="Page fetches by AI crawlers, and visits from AI answers. Each row has its own scale, so read the size of the gap from the totals."
       />
       <div className="mf-wedge__plot">
         <Reading
@@ -148,62 +101,29 @@ function GapRecord({ summary }: { summary: ReturnType<typeof useGapSummary> }) {
               <DemoNotice>
                 Below is example data, not this site. Every figure in it is an example.
               </DemoNotice>
-              <Drum
+              <TimeChart
                 demo
                 times={demo.times}
-                mode="mirrored"
-                scale="per-channel"
-                height={260}
-                channels={[
-                  {
-                    id: "demo-taken",
-                    label: "AI crawler fetches, this sample",
-                    color: "var(--mf-ai)",
-                    pen: "stepped",
-                    values: demo.machines,
-                    format: (n) => num(n),
-                  },
-                  {
-                    id: "demo-returned",
-                    label: "Visits from AI answers, this sample",
-                    color: "var(--mf-people)",
-                    pen: "written",
-                    values: demo.answers,
-                    format: (n) => num(n),
-                  },
+                timeZone="UTC"
+                layout="rows"
+                height={280}
+                series={[
+                  { id: "taken", label: "Crawler fetches", color: "var(--mf-ai)", shape: "step", values: demo.machines },
+                  { id: "returned", label: "Visits from AI answers", color: "var(--mf-people)", values: demo.answers },
                 ]}
               />
             </div>
           }
         >
           {() => (
-            /* The scale is explained once, by the chart itself, directly
-               under the series it governs. A second copy of the same sentence
-               used to sit here and ran into the first one on a narrow screen. */
-            <Drum
+            <TimeChart
               times={record.times}
-              mode="mirrored"
-              scale={gain}
-              height={380}
-              live
-              annotations={annotations}
-              channels={[
-                {
-                  id: "taken",
-                  label: "AI crawler fetches, this sample",
-                  color: "var(--mf-ai)",
-                  pen: "stepped",
-                  values: record.taken,
-                  format: (n) => num(n),
-                },
-                {
-                  id: "returned",
-                  label: "Visits from AI answers, this sample",
-                  color: "var(--mf-people)",
-                  pen: "written",
-                  values: record.returned,
-                  format: (n) => num(n),
-                },
+              timeZone={timezone}
+              layout="rows"
+              height={340}
+              series={[
+                { id: "taken", label: "Crawler fetches", color: "var(--mf-ai)", shape: "step", values: record.taken },
+                { id: "returned", label: "Visits from AI answers", color: "var(--mf-people)", values: record.returned },
               ]}
             />
           )}
@@ -249,13 +169,6 @@ function GapTotals({ summary }: { summary: ReturnType<typeof useGapSummary> }) {
       >
         {(d) => (
           <>
-            {/* The chart legend above prints one sample per series. These are
-                the totals for the whole period, and they say so, because two
-                different measurements under one name is a bug. */}
-            <p className="mf-wedge__caption">
-              Totals for the whole period. The chart legend above shows a single sample: the one
-              under the cursor, or the latest one.
-            </p>
             <Readout
               channels={[
                 { key: "taken", label: "AI crawler fetches", value: num(d.agent_fetches), note: "pages taken" },
@@ -561,8 +474,7 @@ export function CitationGapScreen() {
 
   return (
     <div className="mf-wedge">
-      <Bench title="Citation gap" bench={bench} />
-      <GapRecord summary={summary} />
+      <GapRecord summary={summary} timezone={bench.timezone} />
       <GapTotals summary={summary} />
       <VerdictBank summary={summary} selected={selected} onSelect={setSelected} />
       <GapSheet bench={bench} selected={selected} onSelect={setSelected} />

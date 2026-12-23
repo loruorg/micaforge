@@ -17,7 +17,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "../../lib/api";
 import type { Envelope, Filter } from "../../lib/api";
 import { channelLabel, duration, num, shortPath } from "../../lib/format";
-import { titleCase } from "../display";
+import { titleCase, deviceName } from "../display";
 import { Button, Empty, ErrorState, Panel, PanelHead, Sheet } from "../../components/react/ui";
 import type { Column } from "../../components/react/ui";
 import { IconDownload, IconSearch } from "../../components/react/icons";
@@ -26,6 +26,8 @@ import { useSite } from "../providers";
 import { SessionQuestions } from "./SessionQuestions";
 import type { Paged, SessionRow } from "./types";
 import "../../styles/app/people.css";
+import { countryName } from "../../lib/places";
+import { LOCALE } from "../../lib/time";
 
 /* ── shared helpers ─────────────────────────────────────────────────────── */
 
@@ -54,9 +56,9 @@ function fmt(key: string, opts: Intl.DateTimeFormatOptions, tz?: string): Intl.D
   let f = fmtCache.get(id);
   if (!f) {
     try {
-      f = new Intl.DateTimeFormat(undefined, tz ? { ...opts, timeZone: tz } : opts);
+      f = new Intl.DateTimeFormat(LOCALE, tz ? { ...opts, timeZone: tz } : opts);
     } catch {
-      f = new Intl.DateTimeFormat(undefined, opts);
+      f = new Intl.DateTimeFormat(LOCALE, opts);
     }
     fmtCache.set(id, f);
   }
@@ -83,33 +85,8 @@ export const dayAt = (t: number | string | null | undefined, tz?: string): strin
   return Number.isFinite(ms) ? fmt("day", { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }, tz).format(ms) : "–";
 };
 
-let regionNames: Intl.DisplayNames | null | undefined;
-export function countryName(cc: string | undefined): string {
-  const code = (cc ?? "").trim().toUpperCase();
-  if (code.length !== 2) return "–";
-  if (regionNames === undefined) {
-    try {
-      regionNames = new Intl.DisplayNames(undefined, { type: "region" });
-    } catch {
-      regionNames = null;
-    }
-  }
-  try {
-    return regionNames?.of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
-
-const DEVICES: Record<string, string> = {
-  desktop: "Desktop",
-  mobile: "Phone",
-  tablet: "Tablet",
-  tv: "TV",
-  wearable: "Wearable",
-  console: "Console",
-};
-export const deviceLabel = (d: string | undefined): string => (d ? (DEVICES[d] ?? d) : "–");
+export { countryName };
+export const deviceLabel = (d: string | undefined): string => (d ? deviceName(d) : "–");
 
 /**
  * Links are built from the `:site` segment actually in the URL, not from the
@@ -368,8 +345,7 @@ export function SessionsScreen() {
                     ) : (
                       <>
                         Sessions appear here as soon as the tracker reports its first hit
-                        {domain ? ` from ${domain}` : ""}. Choose a longer period, or check that the audience switch
-                        is not hiding the traffic you want.
+                        {domain ? ` from ${domain}` : ""}. Choose a longer period, or clear a filter.
                       </>
                     )
                   }

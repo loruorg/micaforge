@@ -20,10 +20,8 @@ import { channelLabel, compact, num, pct } from "../../lib/format";
 import { againstLeader, sourceName } from "../display";
 import { useAppState } from "../state";
 import {
-  AudienceBar,
   Caveat,
   ExportKey,
-  FilterTrail,
   ReadoutWait,
   count,
   errorDetail,
@@ -166,7 +164,7 @@ export function SourcesScreen() {
         anyConv = true;
         if (c > maxConv) maxConv = c;
       }
-      const t = n(r, "avg_duration_s");
+      const t = n(r, "median_duration_s");
       if (t != null) {
         timeNum += t * base;
         timeDen += base;
@@ -180,7 +178,7 @@ export function SourcesScreen() {
     for (const r of measured) {
       const c = convRate(r);
       if (c != null && c > bestConv) { bestConv = c; leadConv = r.key; }
-      const t = n(r, "avg_duration_s");
+      const t = n(r, "median_duration_s");
       if (t != null && t > bestTime) { bestTime = t; leadTime = r.key; }
     }
     return {
@@ -262,9 +260,9 @@ export function SourcesScreen() {
     { key: "bounce", head: "Bounce", numeric: true, render: (r) => percentOf100(n(r, "bounce_rate")) },
     {
       key: "time",
-      head: "Avg visit",
+      head: "Session time",
       numeric: true,
-      render: (r) => secs(n(r, "avg_duration_s")),
+      render: (r) => secs(n(r, "median_duration_s")),
     },
   ];
 
@@ -286,9 +284,9 @@ export function SourcesScreen() {
     { key: "bounce", head: "Bounce", numeric: true, render: (r) => percentOf100(n(r, "bounce_rate")) },
     {
       key: "time",
-      head: "Avg visit",
+      head: "Session time",
       numeric: true,
-      render: (r) => secs(n(r, "avg_duration_s")),
+      render: (r) => secs(n(r, "median_duration_s")),
     },
     {
       key: "share",
@@ -315,7 +313,7 @@ export function SourcesScreen() {
         <PanelHead
           title="Sources"
           note="Where the traffic came from, bucketed into channels. Answer engines are one of those channels, listed beside search rather than buried in referrals."
-          actions={<AudienceBar extra={<ExportKey report="sources:channel" env={env} />} />}
+          actions={<ExportKey report="sources:channel" env={env} />}
         />
 
         {channelsQ.isError ? (
@@ -329,8 +327,6 @@ export function SourcesScreen() {
         ) : (
           <Readout channels={readout} />
         )}
-
-        <FilterTrail />
 
         {machines ? (
           <Caveat>
@@ -375,7 +371,7 @@ export function SourcesScreen() {
       <Panel>
         <PanelHead
           title="What each channel is worth"
-          note="Conversion rate and time on site per channel. The vertical mark on each bar is the site average, so a bar that passes it does better than average."
+          note="Conversion rate and session time per channel. The vertical mark on each bar is the site average, so a bar that passes it does better than average."
         />
 
         {channelsQ.isError ? (
@@ -414,7 +410,7 @@ export function SourcesScreen() {
                   ) : null}
                 </span>
                 <span className="mfa-legend">
-                  Time on site
+                  Session time
                   {worth.avgTime != null ? (
                     <>
                       <span className="mfa-legend__rule" aria-hidden="true" />
@@ -442,8 +438,8 @@ export function SourcesScreen() {
                     format={(v) => pct(v, 1)}
                   />
                   <Gauge
-                    caption="Time on site"
-                    value={n(r, "avg_duration_s")}
+                    caption="Session time"
+                    value={n(r, "median_duration_s")}
                     max={worth.maxTime}
                     mark={worth.avgTime}
                     lead={worth.leadTime === r.key}

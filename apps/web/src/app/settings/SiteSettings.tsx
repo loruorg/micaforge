@@ -26,6 +26,7 @@ import {
   TextInput,
   useSyncedForm,
 } from "./SettingsLayout";
+import { LOCALE } from "../../lib/time";
 
 /* ── the site record, shared with the tracking screen ────────────────────── */
 
@@ -255,7 +256,7 @@ export function SiteSettings() {
                 <p className="mf-set-note">
                   Collecting data since{" "}
                   <span className="mf-data">
-                    {new Date(site.created_at).toLocaleDateString(undefined, {
+                    {new Date(site.created_at).toLocaleDateString(LOCALE, {
                       year: "numeric",
                       month: "long",
                       day: "numeric",

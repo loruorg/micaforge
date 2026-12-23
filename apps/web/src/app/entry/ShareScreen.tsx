@@ -18,7 +18,9 @@ import type { SubmitEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Drum } from "../../components/react/Drum";
+import { PeriodPicker } from "../../components/react/PeriodPicker";
+import { TimeChart } from "../../components/react/TimeChart";
+import type { ChartSeries } from "../../components/react/TimeChart";
 import type { Column } from "../../components/react/ui";
 import {
   Button,
@@ -26,7 +28,6 @@ import {
   ErrorState,
   Panel,
   PanelHead,
-  RangePicker,
   Readout,
   Sheet,
 } from "../../components/react/ui";
@@ -37,6 +38,7 @@ import { channelLabel, compact, delta, duration, num, pct, purposeLabel, shortPa
 import { againstLeader, gapRatio, titleCase } from "../display";
 import { AuthFrame, FormError, PasswordField, Waiting, formError } from "./AuthFrame";
 import "../../styles/app/entry.css";
+import { LOCALE } from "../../lib/time";
 
 /* ── what a share link publishes ─────────────────────────────────────────── */
 
@@ -70,7 +72,7 @@ function longDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return null;
-  return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  return new Date(t).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
 }
 
 /* ── the screen ──────────────────────────────────────────────────────────── */
@@ -366,31 +368,24 @@ export function ShareScreen() {
 
   const times = humanSeries.data?.buckets.map((b) => b.t) ?? [];
   const agentByTime = new Map((agentSeries.data?.buckets ?? []).map((b) => [b.t, b.v]));
-  const hourly = range === "24h" || range === "today" || range === "yesterday";
-  const formatTime = (t: number) =>
-    new Date(t).toLocaleString(undefined, hourly ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" });
-
-  const drumChannels = [
+  const rows: ChartSeries[] = [
+    {
+      id: "people",
+      label: "Visitors",
+      color: "var(--mf-people)",
+      values: humanSeries.data?.buckets.map((b) => b.v) ?? [],
+    },
     ...(can(SCOPE_AGENTS)
       ? [
           {
-            id: "machines",
-            label: "Machines fetching",
+            id: "crawlers",
+            label: "AI crawler fetches",
             color: "var(--mf-ai)",
+            shape: "step" as const,
             values: times.map((t) => agentByTime.get(t) ?? null),
-            pen: "stepped" as const,
-            format: num,
           },
         ]
       : []),
-    {
-      id: "readers",
-      label: "Readers",
-      color: "var(--mf-people)",
-      values: humanSeries.data?.buckets.map((b) => b.v) ?? [],
-      pen: "written" as const,
-      format: num,
-    },
   ];
 
   const before = overview.data?.compare ?? null;
@@ -448,7 +443,7 @@ export function ShareScreen() {
           <span className="mf-stamp">{info.kind === "public" ? "Public record" : "Private link"}</span>
         </div>
         <div className="mf-share__tools">
-          <RangePicker value={range} onChange={setRange} />
+          <PeriodPicker value={range} onChange={setRange} zone={site.timezone} />
         </div>
       </header>
 
@@ -457,11 +452,6 @@ export function ShareScreen() {
           <Panel ruled feed>
             <PanelHead
               title="Traffic"
-              note={
-                can(SCOPE_AGENTS)
-                  ? "AI crawls above the line, people below it. The space between them is crawling that never sent a visitor back."
-                  : "People over the chosen period. This link does not include AI crawler traffic."
-              }
             />
 
             {overview.isError ? (
@@ -500,9 +490,9 @@ export function ShareScreen() {
                   },
                   {
                     key: "duration",
-                    label: "Time on site",
-                    value: overview.data?.avg_duration_s == null ? "–" : duration(overview.data.avg_duration_s),
-                    delta: overview.data ? delta(overview.data.avg_duration_s, before?.avg_duration_s) : null,
+                    label: "Session time",
+                    value: overview.data?.median_duration_s == null ? "–" : duration(overview.data.median_duration_s),
+                    delta: overview.data ? delta(overview.data.median_duration_s, before?.median_duration_s ?? null) : null,
                   },
                 ]}
               />
@@ -518,12 +508,12 @@ export function ShareScreen() {
                   onRetry={() => humanSeries.refetch()}
                 />
               ) : (
-                <Drum
+                <TimeChart
                   times={times}
-                  channels={drumChannels}
-                  mode={can(SCOPE_AGENTS) ? "mirrored" : "stacked"}
-                  height={296}
-                  formatTime={formatTime}
+                  series={rows}
+                  layout="rows"
+                  height={rows.length > 1 ? 340 : 280}
+                  timeZone={site.timezone}
                   emptyLabel="No traffic in this period."
                 />
               )}

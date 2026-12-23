@@ -231,12 +231,12 @@ export function AppShell({
           <div className="mf-live" aria-live="polite">
             <span className="mf-live__pair">
               <span className="mf-live__pen" data-pen="written" aria-hidden="true" />
-              <Figure value={String(liveHumans)} className="mf-live__n mf-data" />
+              <Figure value={String(liveHumans)} className="mf-live__n" />
               <span className="mf-live__unit">people online</span>
             </span>
             <span className="mf-live__pair">
               <span className="mf-live__pen" data-pen="stepped" aria-hidden="true" />
-              <Figure value={String(liveAgents)} className="mf-live__n mf-data" />
+              <Figure value={String(liveAgents)} className="mf-live__n" />
               <span className="mf-live__unit">AI crawlers</span>
             </span>
           </div>

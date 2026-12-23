@@ -88,7 +88,7 @@
 
 /* ── the list ────────────────────────────────────────────────────────────── */
 
-.mf-ann-list { margin-top: var(--mf-4); min-width: 0; }
+.mf-ann-list { margin-top: var(--mf-1); min-width: 0; }
 p.mf-ann-list { padding-top: var(--mf-3); }
 .mf-ann-list--waiting { padding-top: var(--mf-3); }
 

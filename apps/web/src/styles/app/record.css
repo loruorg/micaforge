@@ -1,178 +1,174 @@
 /* ============================================================================
    Overview: the dashboard and the realtime screen.
 
-   Everything here extends the shared components in global.css rather than
-   forking them: the panel, the metric strip, the table and the buttons are all
-   reused as-is. What this file adds is the layout those pieces sit in: the
-   audience and range bar above the chart, the grid the breakdown tables are
-   laid out on, and the live counters on the realtime screen.
-
-   Two house rules hold throughout:
-     - depth is a soft shadow token (--mf-shadow-*) or a value shift, never a
-       coloured glow;
-     - every colour, space, radius and duration is a var(--mf-*).
+   The shared pieces (panels, tables, controls, the chart) come from global.css.
+   This file lays them out: the control bar, the totals over the chart, and the
+   cards under them.
    ========================================================================= */
-
-/* ── the screen ──────────────────────────────────────────────────────────── */
 
 /* One column that may never grow past the screen: a wide table inside a panel
    scrolls inside its own wrapper instead of pushing the page sideways. */
 .mfr-screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--mf-6);
+  gap: var(--mf-5);
   min-width: 0;
+  max-width: 1320px;
+  margin-inline: auto;
 }
 
-/* Panel content below the panel head. */
-.mfr-body {
-  padding: 0 var(--mf-5) var(--mf-5);
-  min-width: 0;
-}
-.mfr-body--flush { padding-bottom: 0; }
-/* A metric strip that ends the panel: the panel's own edge closes it, so the
-   strip's bottom rule would draw a second line a few pixels above it. */
-.mfr-body--flush > .mf-readout:last-child { border-bottom: 0; }
-
-/* ── the control bar: audience and range ─────────────────────────────────
-   Filters and export live in the top bar, where every other screen reads
-   them. This bar carries what only the dashboard has: which audience is
-   charted, and the date range. */
-
-.mfr-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mf-3) var(--mf-4);
-  min-width: 0;
-}
-
-/* The audience switch is the control this product exists for, so it leads the
-   bar and is one size larger than the buttons beside it. */
-.mfr-bar__audience .mf-audience__key {
-  padding: 6px var(--mf-4);
-  font-size: var(--mf-t-sm);
-}
-
-.mfr-bar__end {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--mf-2);
-}
+.mfr-body { padding: 0 var(--mf-5) var(--mf-5); min-width: 0; }
 
 /* A button that is really a link still has to stop looking like body copy. */
 .mfr-key { text-decoration: none; }
 
-/* A toggle button. Pressed is a filled neutral state with a darker edge, so
-   it does not borrow the AI orange or the people blue for a setting. */
-.mfr-toggle .mf-btn__icon { color: var(--mf-ink-3); }
-.mfr-toggle[aria-pressed="true"] {
-  background: var(--mf-ground-3);
-  border-color: var(--mf-ink-3);
-  color: var(--mf-ink-strong);
-  box-shadow: var(--mf-inset);
-}
-.mfr-toggle[aria-pressed="true"]:hover { background: var(--mf-rule); }
-.mfr-toggle[aria-pressed="true"] .mf-btn__icon { color: var(--mf-ink-2); }
+/* A toggle button. Pressed is a filled neutral state, so it does not borrow the
+   AI orange or the people blue for a setting. */
 
-/* ── the traffic panel ───────────────────────────────────────────────────── */
+.mfr-toggle[aria-pressed="true"] { background: var(--mf-rule); color: var(--mf-ink-strong); }
 
-.mfr-record__readout { margin-top: var(--mf-5); }
+/* ── the totals, and the chart of the selected one ───────────────────────── */
 
-/* The period the chart covers, stated in figures. */
-.mfr-window {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--mf-1) var(--mf-3);
-}
-.mfr-window__note { color: var(--mf-ink-3); }
+.mfr-traffic { padding: var(--mf-3); }
 
-/* ── the AI traffic panel ────────────────────────────────────────────────── */
-
-.mfr-ratio {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--mf-2);
-}
-.mfr-ratio__unit {
-  font-family: var(--mf-font-ui);
-  font-size: var(--mf-t-sm);
-  color: var(--mf-ink-3);
-}
-
-/* ── the breakdown tables ────────────────────────────────────────────────────
-   Not a grid of identical cards: three widths, assigned by how much room the
-   content actually needs. Paths get the wide table, a browser name does not. */
-
-.mfr-bench {
+.mfr-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--mf-1);
+}
+.mfr-metrics[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 14rem)); }
+
+.mfr-metric { position: relative; min-width: 0; }
+.mfr-metric__pick {
+  display: grid;
+  gap: var(--mf-1);
+  width: 100%;
+  padding: var(--mf-3) var(--mf-4);
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--mf-r-sm);
+  cursor: pointer;
+  transition: background-color var(--mf-dur-1) ease;
+}
+.mfr-metric__pick:hover,
+.mfr-metric.is-active .mfr-metric__pick { background: var(--mf-ground-3); }
+.mfr-metric__label {
+  padding-right: var(--mf-5);
+  font-size: var(--mf-t-sm);
+  line-height: 20px;
+  color: var(--mf-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mfr-metric.is-active .mfr-metric__label { font-weight: 500; color: var(--mf-ink-strong); }
+.mfr-metric__value {
+  font-size: var(--mf-t-xl);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--mf-ink-strong);
+  white-space: nowrap;
+}
+.mfr-metric__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mf-2);
+  min-height: 18px;
+  font-size: var(--mf-t-xs);
+  line-height: 18px;
+}
+.mfr-metric__before { color: var(--mf-ink-3); }
+/* How a figure is counted, over the button that selects it. */
+.mfr-metric .mf-hint { position: absolute; top: 10px; right: 8px; }
+
+.mfr-traffic__chart { padding: var(--mf-5) var(--mf-2) var(--mf-2); }
+
+/* ── AI traffic ──────────────────────────────────────────────────────────── */
+
+.mfr-ai { padding: 0 var(--mf-2) var(--mf-3); }
+
+/* ── where, what, who with ───────────────────────────────────────────────── */
+
+.mfr-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mf-5);
   min-width: 0;
 }
-.mfr-bench > .mfr-lead { grid-column: span 4; }
-.mfr-bench > .mfr-unit { grid-column: span 2; }
-.mfr-bench > .mfr-full { grid-column: span 4; }
+.mfr-card { display: flex; flex-direction: column; min-width: 0; padding: var(--mf-4) var(--mf-3) var(--mf-3); }
+.mfr-card--wide { grid-column: 1 / -1; }
 
-@media (min-width: 1301px) {
-  .mfr-bench { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .mfr-bench > .mfr-lead { grid-column: span 4; }
-  .mfr-bench > .mfr-unit { grid-column: span 2; }
-  .mfr-bench > .mfr-full { grid-column: span 6; }
+.mfr-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-1);
+  min-height: 32px;
+  padding: 0 var(--mf-2) var(--mf-2);
 }
+.mfr-card__title { font-size: var(--mf-t-md); line-height: 1.3; color: var(--mf-ink-strong); }
+.mfr-card__tabs { margin-left: auto; }
+.mfr-card .mf-sheet { table-layout: fixed; }
+.mfr-card .mf-sheet th { padding: var(--mf-1) var(--mf-2) var(--mf-2); }
+.mfr-card .mf-sheet td { height: 34px; padding: 0 var(--mf-2); }
+.mfr-card .mf-sheet td.is-num { color: var(--mf-ink); }
+.mfr-card .mf-sheet th:last-child:not(:nth-child(2)),
+.mfr-card .mf-sheet td:last-child:not(:nth-child(2)) { color: var(--mf-ink-3); }
+.mfr-card .mf-sheet__cell { display: flex; min-width: 0; padding-left: var(--mf-1); }
+.mfr-card .is-num .mf-sheet__cell { justify-content: flex-end; }
+.mfr-card .mf-empty { flex: 1; justify-content: center; padding: var(--mf-8) var(--mf-6); }
 
-@media (max-width: 768px) {
-  .mfr-bench { grid-template-columns: minmax(0, 1fr); }
-  .mfr-bench > .mfr-lead,
-  .mfr-bench > .mfr-unit,
-  .mfr-bench > .mfr-full { grid-column: span 1; }
-}
-
-/* On a phone the two wide tables drop their least important column (time on
-   page, share of visitors), so the name and the main figures fit without a
-   sideways scroll. The full tables are one tap away under "See all". */
-@media (max-width: 560px) {
-  .mfr-bench > .mfr-lead .mf-sheet tr > :nth-child(4),
-  .mfr-bench > .mfr-full .mf-sheet tr > :nth-child(4) { display: none; }
-}
-
-/* The bar behind a table row takes the colour of the audience the tables
-   read: blue for people, orange for AI crawlers. Unlayered, so it wins over
-   the base rule in global.css whatever order the two load in. */
-.mfr-bench[data-trace="human"] .mf-sheet__ink { background: var(--mf-people-fill); }
-.mfr-bench[data-trace="agent"] .mf-sheet__ink { background: var(--mf-ai-fill); }
-
-/* The caption over the metric totals: which measurement these figures are,
-   since the chart legend above them prints a single sample under the same
-   metric names. */
-.mfr-record__totals {
-  margin: 0 0 var(--mf-3);
+.mfr-card__more {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: var(--mf-2);
   font-size: var(--mf-t-xs);
-  line-height: var(--mf-lead-body);
-  color: var(--mf-ink-3);
-  max-width: 76ch;
+  font-weight: 500;
+  color: var(--mf-ink-2);
+  text-decoration: none;
+  border-radius: var(--mf-r-sm);
 }
+.mfr-card__more:hover { color: var(--mf-ink-strong); text-decoration: underline; text-underline-offset: 3px; }
 
-/* A name is prose and belongs in the UI face; the figure beside it is data and
-   stays in the data face. Table cells default to data, so this opts back out. */
+/* The bar behind a row takes the colour of the audience the lists read. */
+.mfr-cards[data-trace="agent"] .mf-sheet__ink { background: var(--mf-ai-fill); }
+
+/* A name is prose and belongs in the UI face; a path or an event name is data. */
 .mfr-name { font-family: var(--mf-font-ui); }
-.mfr-sub {
-  font-family: var(--mf-font-ui);
-  font-size: var(--mf-t-xs);
-  color: var(--mf-ink-3);
+
+@media (max-width: 1240px) {
+  .mfr-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .mfr-cards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .mfr-metrics,
+  .mfr-metrics[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mfr-metric__pick { padding: var(--mf-2) var(--mf-3); }
+  .mfr-metric__value { font-size: var(--mf-t-lg); }
+  .mfr-traffic__chart { padding: var(--mf-4) var(--mf-1) var(--mf-1); }
+  /* Four columns do not fit beside a path. The full list has them all. */
+  .mfr-card .mf-sheet tr > :nth-child(4) { display: none; }
+  .mfr-card__tabs { margin-left: 0; width: 100%; }
+  .mfr-card__tabs .mf-seg__opt { flex: 1; justify-content: center; }
 }
 
 /* ── waiting for the first visit ─────────────────────────────────────────── */
 
 .mfr-install {
+  padding: 0 var(--mf-5) var(--mf-5);
   display: grid;
-  grid-template-columns: minmax(0, 30ch) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
   gap: var(--mf-8);
   align-items: start;
 }
-.mfr-install__say { display: grid; gap: var(--mf-4); }
+.mfr-install__say { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mf-4); min-width: 0; }
+.mfr-install .mf-copy__row { flex-direction: column; align-items: flex-start; }
+.mfr-install .mf-copy__value { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mfr-install__body {
   font-size: var(--mf-t-sm);
   color: var(--mf-ink-2);
@@ -188,17 +184,17 @@
 
 /* Two large counts on one divided strip. Same construction as the metric
    strip, larger because on this screen they are the main figures. */
+.mfr-live-bar { width: 100%; margin-bottom: 0; }
 .mfr-live {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: var(--mf-4);
+  grid-template-columns: repeat(2, minmax(0, 18rem));
+  margin-bottom: var(--mf-5);
 }
 .mfr-live__ch {
   display: grid;
   grid-template-rows: 20px auto 20px;
-  gap: var(--mf-3);
+  gap: var(--mf-2);
   align-content: start;
-  padding: var(--mf-5);
   min-width: 0;
 }
 .mfr-live__ch:first-child { border-left: 0; }
@@ -327,7 +323,6 @@
   .mfr-live__n { font-size: var(--mf-t-2xl); }
   .mfr-live__ch { padding: var(--mf-4); }
   .mfr-body { padding: 0 var(--mf-4) var(--mf-4); }
-  .mfr-bar__end { margin-left: 0; }
 }
 
 /* On a phone the event list keeps time, event and page; the source column is

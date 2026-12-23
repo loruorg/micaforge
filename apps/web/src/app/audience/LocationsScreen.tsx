@@ -16,10 +16,8 @@ import { compact, pct } from "../../lib/format";
 import { againstLeader } from "../display";
 import { useAppState } from "../state";
 import {
-  AudienceBar,
   Caveat,
   ExportKey,
-  FilterTrail,
   count,
   errorDetail,
   n,
@@ -27,6 +25,8 @@ import {
   useEnvelope,
 } from "./PagesScreen";
 import type { AudienceRow } from "./PagesScreen";
+import { Flag } from "../../components/react/Flag";
+import { countryName } from "../../lib/places";
 import { WorldMap, worldName } from "./WorldMap";
 import type { MapDatum } from "./WorldMap";
 import "../../styles/app/audience.css";
@@ -63,7 +63,7 @@ export function LocationsScreen() {
         .filter((r) => isPlaced(r.key))
         .map((r) => ({
           code: r.key.trim().toUpperCase(),
-          label: r.label ?? worldName(r.key.trim().toUpperCase()),
+          label: countryName(r.key),
           value: n(r, "visitors") ?? n(r, "pageviews") ?? 0,
           share: n(r, "share"),
         })),
@@ -100,11 +100,8 @@ export function LocationsScreen() {
   const benchFailed = level === "country" && countriesQ.isError;
   const rows = level === "country" ? countryRows : (drillQ.data?.rows ?? []);
 
-  const placeName = (r: AudienceRow): string => {
-    if (level !== "country") return r.label || r.key || "Unknown";
-    const code = r.key.trim().toUpperCase();
-    return r.label || (isPlaced(code) ? worldName(code) : "Unknown");
-  };
+  const placeName = (r: AudienceRow): string =>
+    level === "country" ? countryName(r.key) : r.key ? (r.label ?? r.key) : "Unknown";
 
   const columns: Column<AudienceRow>[] = [
     {
@@ -124,6 +121,7 @@ export function LocationsScreen() {
             onPointerEnter={level === "country" ? () => setHovered(code) : undefined}
             onPointerLeave={level === "country" ? () => setHovered(null) : undefined}
           >
+            {level === "country" ? <Flag code={r.key} /> : null}
             {placeName(r)}
           </span>
         );
@@ -190,10 +188,8 @@ export function LocationsScreen() {
         <PanelHead
           title="Locations"
           note="Where visitors are, worked out from the IP address at ingest. The address itself is never stored."
-          actions={<AudienceBar extra={<ExportKey report="locations:country" env={env} />} />}
+          actions={<ExportKey report="locations:country" env={env} />}
         />
-
-        <FilterTrail />
 
         {machines ? (
           <Caveat>

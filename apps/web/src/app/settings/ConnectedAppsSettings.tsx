@@ -23,6 +23,7 @@ import type { OAuthGrant } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { Foot, Note, QueryState, errText } from "./SettingsLayout";
 import "../../styles/app/connect.css";
+import { LOCALE } from "../../lib/time";
 
 /** The OAuth scopes, in the words the consent screen used. */
 const SCOPE_WORDS: Record<string, string> = {
@@ -69,7 +70,7 @@ export function ConnectedAppsSettings() {
       head: "Connected",
       width: "12%",
       render: (g) => (
-        <span className="mf-data" title={new Date(g.created_at).toLocaleString()}>
+        <span className="mf-data" title={new Date(g.created_at).toLocaleString(LOCALE)}>
           {ago(g.created_at)}
         </span>
       ),

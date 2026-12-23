@@ -31,7 +31,6 @@ import {
   ErrorState,
   Panel,
   PanelHead,
-  RangePicker,
   Readout,
   Sheet,
 } from "../../components/react/ui";
@@ -41,7 +40,8 @@ import type { Envelope } from "../../lib/api";
 import { compact, num, pct, shortPath } from "../../lib/format";
 import { againstLeader } from "../display";
 import { useSite } from "../providers";
-import { rangeWords, useAppState } from "../state";
+import { rangeName } from "../../lib/period";
+import { useAppState } from "../state";
 import { Bank, Say, TextInput, WaitLines, useDebounced } from "../growth/controls";
 import { ChartWaiting, LineChart } from "../growth/LineChart";
 import { countryName, problem } from "../growth/model";
@@ -399,14 +399,13 @@ function Freshness({ status, siteId }: { status: SearchStatus; siteId: number })
 export function SearchScreen() {
   const { siteId, isLoading: siteLoading } = useSite();
   const range = useAppState((s) => s.range);
-  const setRange = useAppState((s) => s.setRange);
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get("tab") === "settings" ? "settings" : "report";
   const connected = params.get("gsc") === "connected";
   const failed = params.get("gsc_error");
 
   const env = useMemo(() => (siteId != null ? envelopeOf(siteId, range) : null), [siteId, range]);
-  const rangeText = rangeWords(range);
+  const rangeText = rangeName(range);
 
   const status = useQuery({
     queryKey: ["search-console", "status", siteId],
@@ -529,7 +528,6 @@ export function SearchScreen() {
       {heading}
       <div className="mf-gr-bar">
         {tabs}
-        <RangePicker value={range} onChange={setRange} />
       </div>
       {notice}
       {c?.status === "revoked" ? (

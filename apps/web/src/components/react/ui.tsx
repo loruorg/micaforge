@@ -71,6 +71,8 @@ export interface Channel {
   delta?: number | null;
   /** For metrics where a fall is the good outcome (bounce rate, LCP). */
   inverse?: boolean;
+  /** For metrics where neither direction is good or bad. */
+  neutral?: boolean;
   note?: string;
   active?: boolean;
   onSelect?: () => void;
@@ -86,9 +88,6 @@ export function Readout({ channels, dense }: { channels: Channel[]; dense?: bool
     <div className={`mf-readout${dense ? " mf-readout--dense" : ""}`} role="list">
       {channels.map((c) => {
         const Tag = c.onSelect ? "button" : "div";
-        // A change that rounds to 0% is flat, not a loss: it gets no colour.
-        const flat = c.delta == null || Math.abs(c.delta * 100) < 0.05;
-        const good = flat ? null : c.inverse ? (c.delta as number) < 0 : (c.delta as number) > 0;
         return (
           <Tag
             key={c.key}
@@ -101,25 +100,40 @@ export function Readout({ channels, dense }: { channels: Channel[]; dense?: bool
             <span className="mf-readout__label">{c.label}</span>
             <Figure value={c.value} className="mf-readout__value mf-data" />
             <span className="mf-readout__foot">
-              {c.delta != null && Number.isFinite(c.delta) ? (
-                <span
-                  className="mf-readout__delta mf-data"
-                  data-tone={good == null ? "flat" : good ? "good" : "warn"}
-                >
-                  {/* Direction is carried by the caret AND the sign, so the
-                      meaning survives with no colour at all. */}
-                  <DeltaMark delta={c.delta} />
-                  {Math.abs(c.delta * 100) < 0.05
-                    ? "0%"
-                    : `${Math.abs(c.delta * 100).toFixed(Math.abs(c.delta) < 0.1 ? 1 : 0)}%`}
-                </span>
-              ) : null}
+              <Delta value={c.delta} inverse={c.inverse} neutral={c.neutral} />
               {c.note ? <span className="mf-readout__note">{c.note}</span> : null}
             </span>
           </Tag>
         );
       })}
     </div>
+  );
+}
+
+/**
+ * A change against the earlier period. The arrow says which way it went, so the
+ * colour only adds whether that is good.
+ */
+export function Delta({
+  value,
+  inverse,
+  neutral,
+}: {
+  value: number | null | undefined;
+  inverse?: boolean;
+  neutral?: boolean;
+}) {
+  if (value == null || !Number.isFinite(value)) return null;
+  const size = Math.abs(value * 100);
+  // A change that rounds to 0% is flat, not a loss.
+  const flat = size < 0.05;
+  const tone = flat || neutral ? "flat" : value > 0 !== !!inverse ? "good" : "warn";
+  return (
+    <span className="mf-readout__delta" data-tone={tone}>
+      <DeltaMark delta={flat ? 0 : value} />
+      <span className="mf-sr">{flat ? "no change" : value > 0 ? "up" : "down"}</span>
+      {flat ? "0%" : `${size.toFixed(size < 10 ? 1 : 0)}%`}
+    </span>
   );
 }
 
@@ -255,28 +269,29 @@ export function Segmented<T extends string>({
 }
 
 /**
- * The audience selector: people, AI crawlers, or both together. Each option
- * carries the line style its series is drawn with, so the choice does not rest
- * on colour alone.
+ * The audience selector: people or AI crawlers. Each option carries the line
+ * style its series is drawn with, so the choice does not rest on colour alone.
+ *
+ * There is no "both". A crawler fetches a page a hundred times to a person's
+ * one, so the sum is the crawlers' number under a name that says people.
  */
 export function AudienceSwitch({
   value,
   onChange,
 }: {
   value: "human" | "agent" | "all";
-  onChange: (v: "human" | "agent" | "all") => void;
+  onChange: (v: "human" | "agent") => void;
 }) {
-  const opts: { v: "human" | "agent" | "all"; label: string; pen: string }[] = [
+  const opts: { v: "human" | "agent"; label: string; pen: string }[] = [
     { v: "human", label: "People", pen: "written" },
     { v: "agent", label: "AI crawlers", pen: "stepped" },
-    { v: "all", label: "All", pen: "both" },
   ];
   return (
-    <Segmented
+    <Segmented<"human" | "agent">
       label="Audience"
       className="mf-audience"
       optionClassName="mf-audience__key"
-      value={value}
+      value={value === "agent" ? "agent" : "human"}
       onChange={onChange}
       options={opts.map((o) => ({
         value: o.v,
@@ -284,37 +299,6 @@ export function AudienceSwitch({
         lead: <span className="mf-audience__pen" data-pen={o.pen} aria-hidden="true" />,
       }))}
     />
-  );
-}
-
-const RANGES: { v: string; label: string }[] = [
-  { v: "24h", label: "24 hours" },
-  { v: "7d", label: "7 days" },
-  { v: "30d", label: "30 days" },
-  { v: "90d", label: "90 days" },
-  { v: "12mo", label: "12 months" },
-  { v: "all", label: "All" },
-];
-
-/** The date range control: one segmented row of preset periods. */
-export function RangePicker({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="mf-caliper">
-      <Segmented
-        label="Date range"
-        className="mf-caliper__jaws"
-        optionClassName="mf-caliper__stop"
-        value={value}
-        onChange={onChange}
-        options={RANGES.map((r) => ({ value: r.v, label: r.label }))}
-      />
-    </div>
   );
 }
 
@@ -342,6 +326,7 @@ export function Sheet<T>({
   empty,
   onRowClick,
   loading,
+  waiting = 6,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -349,6 +334,8 @@ export function Sheet<T>({
   empty?: ReactNode;
   onRowClick?: (row: T) => void;
   loading?: boolean;
+  /** Placeholder rows while loading: as many as the list will show. */
+  waiting?: number;
 }) {
   // A key that repeats (two identical events in one second) gets a counter, so
   // React keys stay unique and a row that stays keeps its key across updates.
@@ -361,7 +348,7 @@ export function Sheet<T>({
   });
   const body = useReorder<HTMLTableSectionElement>(keys.join("\u0000"));
 
-  if (loading) return <SheetSkeleton columns={columns.length} />;
+  if (loading) return <SheetSkeleton columns={columns.length} rows={waiting} />;
   if (!rows.length) return <>{empty ?? <Empty />}</>;
 
   return (
@@ -423,13 +410,13 @@ export function Sheet<T>({
   );
 }
 
-function SheetSkeleton({ columns }: { columns: number }) {
+function SheetSkeleton({ columns, rows }: { columns: number; rows: number }) {
   return (
     <div className="mf-sheet-wrap" aria-busy="true" aria-live="polite">
       <span className="mf-sr">Loading…</span>
       <table className="mf-sheet mf-sheet--waiting">
         <tbody>
-          {Array.from({ length: 6 }).map((_, r) => (
+          {Array.from({ length: rows }).map((_, r) => (
             <tr key={r}>
               {Array.from({ length: columns }).map((__, c) => (
                 <td key={c}>

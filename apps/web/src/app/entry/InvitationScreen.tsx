@@ -20,6 +20,7 @@ import { ApiError, api } from "../../lib/api";
 import { useAuth } from "../providers";
 import { AuthFrame, ENTRY_PATHS, FormError, Waiting, formError } from "./AuthFrame";
 import { CodeSignIn, type SignedIn } from "./CodeSignIn";
+import { LOCALE } from "../../lib/time";
 
 interface Invitation {
   email: string;
@@ -42,7 +43,7 @@ function whenExpires(iso: string | null): string | null {
   if (!iso) return null;
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return null;
-  return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  return new Date(t).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
 }
 
 export function InvitationScreen() {

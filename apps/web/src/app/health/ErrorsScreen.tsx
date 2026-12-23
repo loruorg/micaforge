@@ -30,7 +30,7 @@ import {
   type Channel,
   type Column,
 } from "../../components/react/ui";
-import { IconChevron, IconInfo } from "../../components/react/icons";
+import { IconChevron } from "../../components/react/icons";
 import { ReadoutWaiting } from "./PerformanceScreen";
 import { useAppState } from "../state";
 import { useSite } from "../providers";
@@ -351,16 +351,6 @@ export function ErrorsScreen() {
   return (
     <div className="mf-hs">
       <h1 className="mf-sr">Errors</h1>
-
-      {audience === "agent" ? (
-        <p className="mf-hs-note">
-          <IconInfo size={16} />
-          <span>
-            The tracker runs in browsers, so JavaScript errors are only recorded for people. What
-            AI crawlers were served, status codes included, is on the AI crawlers screen.
-          </span>
-        </p>
-      ) : null}
 
       <Panel>
         <PanelHead

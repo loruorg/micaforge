@@ -17,8 +17,8 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { Empty, Panel, PanelHead, Readout, Sheet } from "../../components/react/ui";
 import type { Column } from "../../components/react/ui";
-import { ago, delta, num, pct, shortPath } from "../../lib/format";
-import { Bench, Reading, Waiting, sorted, useMachineEnv, useSort } from "./AgentDetail";
+import { delta, num, pct, shortPath } from "../../lib/format";
+import { Reading, Waiting, sorted, useMachineEnv, useSort } from "./AgentDetail";
 import type { MachineEnv } from "./AgentDetail";
 
 interface DecayRow {
@@ -379,7 +379,6 @@ export function DecayScreen() {
 
   return (
     <div className="mf-wedge">
-      <Bench title="Content decay" bench={bench} />
       <DecayTotals q={decay} />
       <DecaySheet bench={bench} q={decay} />
     </div>

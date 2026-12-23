@@ -8,6 +8,7 @@
  * is labelled as such, beside a page.
  */
 import type { Envelope } from "../../lib/api";
+import { LOCALE } from "../../lib/time";
 
 /** Where a site's connection stands. */
 export interface SearchConnection {
@@ -114,7 +115,7 @@ export function dayTime(date: string): number {
 /** A `YYYY-MM-DD` day in words: "8 Oct 2026". */
 export function dayWords(date: string | null | undefined): string {
   if (!date) return "–";
-  return new Date(dayTime(date)).toLocaleDateString(undefined, {
+  return new Date(dayTime(date)).toLocaleDateString(LOCALE, {
     day: "numeric",
     month: "short",
     year: "numeric",

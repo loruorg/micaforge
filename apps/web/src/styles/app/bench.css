@@ -800,7 +800,7 @@
   padding: var(--mf-2) var(--mf-3) var(--mf-3);
   overflow: auto;
 }
-.mf-bn-card__body > .mf-drum {
+.mf-bn-card__body > .mf-chart {
   flex: 1;
   min-height: 0;
 }

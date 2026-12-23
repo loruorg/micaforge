@@ -37,6 +37,7 @@ import {
   normaliseExperiment,
 } from "./ExperimentResults";
 import type { Experiment, ExperimentStatus, ExperimentWire, Goal } from "./ExperimentResults";
+import { LOCALE } from "../../lib/time";
 
 const KEY_RE = /^[a-z0-9][a-z0-9._-]*$/;
 
@@ -85,7 +86,7 @@ const FIXED = { display: "contents", border: 0, margin: 0, padding: 0 } as const
 /** A plain sentence about where the experiment is, never a coloured chip. */
 function statusLine(e: Experiment): string {
   if (e.status === "running")
-    return e.started_at ? `Running since ${new Date(e.started_at).toLocaleDateString()}` : "Running";
+    return e.started_at ? `Running since ${new Date(e.started_at).toLocaleDateString(LOCALE)}` : "Running";
   if (e.status === "paused") return "Paused";
   if (e.status === "finished") return e.ended_at ? `Finished ${ago(e.ended_at)}` : "Finished";
   return "Not started";

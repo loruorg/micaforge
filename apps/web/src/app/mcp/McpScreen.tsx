@@ -37,7 +37,9 @@ import { Bank, Choice } from "../growth/controls";
 import { ChartWaiting, LineChart } from "../growth/LineChart";
 import { ReadoutWaiting } from "../health/PerformanceScreen";
 import { useSite } from "../providers";
-import { rangeWords, useAppState } from "../state";
+import { rangeName } from "../../lib/period";
+import { LOCALE } from "../../lib/time";
+import { useAppState } from "../state";
 import "../../styles/app/mcp.css";
 
 /* ── what the endpoints return ───────────────────────────────────────────── */
@@ -254,7 +256,7 @@ export function McpScreen() {
     [base, server, method],
   );
   const filtered = server !== "" || method !== "all";
-  const rangeText = rangeWords(range);
+  const rangeText = rangeName(range);
 
   // Unfiltered, so the server list does not shrink to the one server chosen.
   const all = useQuery({
@@ -452,7 +454,7 @@ export function McpScreen() {
       key: "when",
       head: "When",
       render: (r) => (
-        <span className="mf-data" title={new Date(r.timestamp).toLocaleString()}>
+        <span className="mf-data" title={new Date(r.timestamp).toLocaleString(LOCALE)}>
           {ago(r.timestamp)}
         </span>
       ),

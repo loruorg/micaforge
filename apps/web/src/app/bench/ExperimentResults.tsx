@@ -28,6 +28,7 @@ import { num, pct } from "../../lib/format";
 import { useAppState } from "../state";
 import { useSite } from "../providers";
 import { Reading, statsKey } from "./QueryScreen";
+import { LOCALE } from "../../lib/time";
 
 /* ═══ the experiment model ════════════════════════════════════════════════ */
 
@@ -370,8 +371,8 @@ export function ExperimentResults({
         start: experiment.started_at,
         end: experiment.ended_at ?? undefined,
         label: experiment.ended_at
-          ? `from ${new Date(experiment.started_at).toLocaleDateString()} to ${new Date(experiment.ended_at).toLocaleDateString()}`
-          : `since ${new Date(experiment.started_at).toLocaleDateString()}`,
+          ? `from ${new Date(experiment.started_at).toLocaleDateString(LOCALE)} to ${new Date(experiment.ended_at).toLocaleDateString(LOCALE)}`
+          : `since ${new Date(experiment.started_at).toLocaleDateString(LOCALE)}`,
         token: `${experiment.started_at}..${experiment.ended_at ?? "now"}`,
       };
     }

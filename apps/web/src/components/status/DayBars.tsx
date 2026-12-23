@@ -17,6 +17,7 @@
 import { useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import type { PublicDay } from "./words";
+import { LOCALE } from "../../lib/time";
 
 export type DayLevel = "up" | "some" | "most" | "none";
 
@@ -36,7 +37,7 @@ export function levelOf(d: PublicDay): DayLevel {
 }
 
 /** "YYYY-MM-DD" is a UTC day, so it is printed in UTC: the day the server counted. */
-const dayFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", timeZone: "UTC" });
 
 function dayWord(date: string): string {
   const t = Date.parse(`${date}T00:00:00Z`);

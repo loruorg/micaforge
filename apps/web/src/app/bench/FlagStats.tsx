@@ -20,7 +20,8 @@ import { useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { Empty, Panel, PanelHead, Sheet, type Column } from "../../components/react/ui";
-import { Drum, type DrumChannel } from "../../components/react/Drum";
+import { TimeChart, type ChartSeries } from "../../components/react/TimeChart";
+import { useSite } from "../providers";
 import { num, pct } from "../../lib/format";
 import { KeyBank, Reading } from "./QueryScreen";
 import "../../styles/app/flags.css";
@@ -94,6 +95,7 @@ export function FlagStats({
   order: string[];
   toneOf: (variant: string) => string;
 }) {
+  const { timezone } = useSite();
   const [metric, setMetric] = useState<Metric>("evaluations");
   const data = query.data;
 
@@ -105,13 +107,11 @@ export function FlagStats({
   const series = [...(data?.series ?? [])].sort((a, b) => rank(a.variant) - rank(b.variant));
   const totals = [...(data?.totals ?? [])].sort((a, b) => rank(a.variant) - rank(b.variant));
 
-  const channels: DrumChannel[] = series.map((s) => ({
+  const lines: ChartSeries[] = series.map((s) => ({
     id: s.variant || "none",
     label: variantLabel(s.variant),
     color: toneOf(s.variant),
-    pen: "written",
     values: s[metric],
-    format: num,
   }));
 
   const all: VariantTotals = {
@@ -183,20 +183,16 @@ export function FlagStats({
               ]}
             />
             <span className="mf-bn-field__hint">
-              One band per variant, all on one scale. Counted per {hourly ? "hour" : "day"}.
+              One row per variant, all on one scale. Counted per {hourly ? "hour" : "day"}.
             </span>
           </div>
-          <Drum
+          <TimeChart
             times={data?.buckets ?? []}
-            channels={channels}
-            mode="stacked"
-            scale="shared"
-            height={Math.max(200, 76 * channels.length + 56)}
-            formatTime={
-              hourly
-                ? (t) => new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-                : undefined
-            }
+            series={lines}
+            layout="rows"
+            sharedScale
+            height={Math.max(200, 96 * lines.length + 40)}
+            timeZone={timezone}
             emptyLabel="Nothing reported in this period."
           />
           <Sheet rows={rows} columns={columns} getKey={(t) => (t === all ? "__all" : t.variant || "__none")} />

@@ -61,6 +61,7 @@ import {
   type StateName,
 } from "./SettingsLayout";
 import "../../styles/app/connect.css";
+import { LOCALE } from "../../lib/time";
 
 const APP_VARS = [
   "MICAFORGE_GITHUB_APP_ID",
@@ -645,7 +646,7 @@ function Activity({ siteId, linked }: { siteId: number; linked: boolean }) {
       numeric: true,
       width: "12%",
       render: (e) => (
-        <span className="mf-data" title={new Date(e.occurred_at).toLocaleString()}>
+        <span className="mf-data" title={new Date(e.occurred_at).toLocaleString(LOCALE)}>
           {ago(e.occurred_at)}
         </span>
       ),
@@ -725,7 +726,7 @@ function Deliveries({ siteId }: { siteId: number }) {
       numeric: true,
       width: "12%",
       render: (d) => (
-        <span className="mf-data" title={new Date(d.received_at).toLocaleString()}>
+        <span className="mf-data" title={new Date(d.received_at).toLocaleString(LOCALE)}>
           {ago(d.received_at)}
         </span>
       ),

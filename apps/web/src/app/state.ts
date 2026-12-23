@@ -26,7 +26,7 @@ import type { Audience, Compare, Envelope, Filter } from "../lib/api";
 
 /* ── what gets written down ──────────────────────────────────────────────── */
 
-const STORE_PREFIX = "mf-station:";
+const STORE_PREFIX = "mf-view:";
 
 interface Remembered {
   range: string;
@@ -34,9 +34,10 @@ interface Remembered {
   compare: Compare;
 }
 
-const DEFAULTS: Remembered = { range: "30d", audience: "human", compare: "none" };
+const DEFAULTS: Remembered = { range: "30d", audience: "human", compare: "previous" };
 
-const AUDIENCES: Audience[] = ["human", "agent", "all"];
+/* People or crawlers, never their sum: see AudienceSwitch. */
+const AUDIENCES: Audience[] = ["human", "agent"];
 const COMPARES: Compare[] = ["none", "previous", "year"];
 
 /** A range is either one of the contract's names or a measured `start..end`. */
@@ -135,6 +136,40 @@ export function siteKeyFromPath(pathname: string): string | null {
 const siteKeyFromLocation = (): string | null =>
   typeof window === "undefined" ? null : siteKeyFromPath(window.location.pathname);
 
+/* ── which filters an audience can answer ────────────────────────────────── */
+
+/** What a crawler fetch records. It has no source, device or session. */
+const CRAWLER_DIMENSIONS = new Set([
+  "hostname",
+  "pathname",
+  "querystring",
+  "country",
+  "asn_org",
+  "agent_id",
+  "operator",
+  "purpose",
+  "verified",
+  "robots_allowed",
+  "status",
+  "content_type",
+  "format",
+]);
+/** What only a crawler fetch records. */
+const CRAWLER_ONLY = new Set([
+  "agent_id",
+  "operator",
+  "purpose",
+  "verified",
+  "robots_allowed",
+  "status",
+  "content_type",
+  "format",
+]);
+
+/** The filters that mean something for an audience. The API refuses the others. */
+export const applicable = (filters: Filter[], audience: Audience): Filter[] =>
+  filters.filter((f) => (audience === "human" ? !CRAWLER_ONLY.has(f.dimension) : CRAWLER_DIMENSIONS.has(f.dimension)));
+
 /* ── the store ───────────────────────────────────────────────────────────── */
 
 export interface AppState extends Remembered {
@@ -204,7 +239,7 @@ export const useAppState = create<AppState>((set, get) => ({
     set((s) => {
       if (audience === s.audience) return s;
       writeRemembered(s.siteKey, { range: s.range, audience, compare: s.compare });
-      return { ...s, audience };
+      return { ...s, audience, filters: applicable(s.filters, audience) };
     }),
 
   setCompare: (compare) =>
@@ -214,8 +249,11 @@ export const useAppState = create<AppState>((set, get) => ({
       return { ...s, compare };
     }),
 
-  addFilter: (filter) =>
+  addFilter: (asked) =>
     set((s) => {
+      // A row with no value ("Direct", "Unknown") means the field is not set.
+      const filter: Filter =
+        asked.op === "is" && asked.value === "" ? { ...asked, op: "is_not_set" } : asked;
       // Clicking the same row twice files one clip, not two.
       const already = s.filters.some(
         (f) =>
@@ -261,38 +299,3 @@ export const useAppState = create<AppState>((set, get) => ({
     };
   },
 }));
-
-/* ── reading the settings out loud ───────────────────────────────────────── */
-
-const RANGE_WORDS: Record<string, string> = {
-  today: "Today",
-  yesterday: "Yesterday",
-  "24h": "Last 24 hours",
-  "7d": "Last 7 days",
-  "30d": "Last 30 days",
-  "90d": "Last 90 days",
-  "12mo": "Last 12 months",
-  mtd: "Month to date",
-  ytd: "Year to date",
-  all: "All time",
-};
-
-const dayWords = (iso: string): string => {
-  const t = Date.parse(iso);
-  return Number.isFinite(t)
-    ? new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
-    : iso;
-};
-
-/** The date range, in words. */
-export function rangeWords(range: string): string {
-  const measured = splitMeasured(range);
-  if (measured) return `${dayWords(measured.start)} to ${dayWords(measured.end)}`;
-  return RANGE_WORDS[range] ?? range;
-}
-
-export const COMPARE_WORDS: Record<Compare, string> = {
-  none: "No comparison",
-  previous: "Previous period",
-  year: "Same period last year",
-};

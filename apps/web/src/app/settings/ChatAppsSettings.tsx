@@ -38,6 +38,7 @@ import { ago } from "../../lib/format";
 import { useSite } from "../providers";
 import { Block, Caution, Foot, Note, QueryState, Status, errText } from "./SettingsLayout";
 import "../../styles/app/connect.css";
+import { LOCALE } from "../../lib/time";
 
 const PLATFORM_NAME: Record<ChatPlatform, string> = {
   slack: "Slack",
@@ -161,7 +162,7 @@ function useMinutesLeft(iso: string | null): number | null {
 function LinkCode({ issued, status }: { issued: ChatLinkCode; status: ChatStatus }) {
   const left = useMinutesLeft(issued.expires_at);
   const expired = left === 0;
-  const at = new Date(issued.expires_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const at = new Date(issued.expires_at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
   const usable = PLATFORMS.filter((p) => status[p].configured);
 
   return (
@@ -252,7 +253,7 @@ export function ChatAppsSettings() {
       head: "Linked",
       width: "14%",
       render: (l) => (
-        <span className="mf-data" title={new Date(l.created_at).toLocaleString()}>
+        <span className="mf-data" title={new Date(l.created_at).toLocaleString(LOCALE)}>
           {ago(l.created_at)}
         </span>
       ),

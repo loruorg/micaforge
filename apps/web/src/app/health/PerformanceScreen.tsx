@@ -27,7 +27,6 @@ import {
   type Channel,
   type Column,
 } from "../../components/react/ui";
-import { IconInfo } from "../../components/react/icons";
 import {
   RATING_WORD,
   VITALS,
@@ -227,16 +226,6 @@ export function PerformanceScreen() {
   return (
     <div className="mf-hs">
       <h1 className="mf-sr">Performance</h1>
-
-      {audience === "agent" ? (
-        <p className="mf-hs-note">
-          <IconInfo size={16} />
-          <span>
-            AI crawlers do not run the tracker, so no vitals are recorded for them. Set the
-            audience to People to see vitals. What crawlers fetched is on the AI crawlers screen.
-          </span>
-        </p>
-      ) : null}
 
       {/* ── the five metrics, on one strip ────────────────────────────────── */}
       <Panel>

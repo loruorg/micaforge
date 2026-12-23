@@ -33,7 +33,6 @@ import {
   ErrorState,
   Panel,
   PanelHead,
-  RangePicker,
   Readout,
   Sheet,
 } from "../../components/react/ui";
@@ -43,7 +42,8 @@ import type { Envelope } from "../../lib/api";
 import { ago, channelLabel, num, pct, shortPath } from "../../lib/format";
 import { againstLeader, titleCase } from "../display";
 import { useSite } from "../providers";
-import { rangeWords, useAppState } from "../state";
+import { rangeName } from "../../lib/period";
+import { useAppState } from "../state";
 import { Bank, WaitLines } from "./controls";
 import { ChartWaiting, LineChart } from "./LineChart";
 import { AttributionNote, ConnectProvider, Connections } from "./RevenueSetup";
@@ -403,12 +403,11 @@ function Payments({ env, currency }: { env: Envelope; currency: string }) {
 export function RevenueScreen() {
   const { siteId, isLoading: siteLoading } = useSite();
   const range = useAppState((s) => s.range);
-  const setRange = useAppState((s) => s.setRange);
   const [chosen, setChosen] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
 
   const env = useMemo(() => (siteId != null ? envelopeOf(siteId, range) : null), [siteId, range]);
-  const rangeText = rangeWords(range);
+  const rangeText = rangeName(range);
 
   const overview = useQuery({
     queryKey: ["revenue", "overview", env],
@@ -507,7 +506,6 @@ export function RevenueScreen() {
       {heading}
 
       <div className="mf-gr-bar">
-        <RangePicker value={range} onChange={setRange} />
         {currencies.length > 1 && currency ? (
           <Bank<string>
             label="Currency"

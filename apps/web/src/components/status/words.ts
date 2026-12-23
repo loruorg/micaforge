@@ -12,6 +12,7 @@
  * the public status page is a small standalone island, and anything it pulls
  * in is weight that every visitor to a customer's status page downloads.
  */
+import { LOCALE } from "../../lib/time";
 
 /* ── the API's vocabulary (A2 API spec §2) ───────────────────────────────── */
 
@@ -134,14 +135,14 @@ export function uptimeText(x: number | null | undefined): string {
   return `${floored.toFixed(2)}%`;
 }
 
-const dateTime = new Intl.DateTimeFormat(undefined, {
+const dateTime = new Intl.DateTimeFormat(LOCALE, {
   month: "short",
   day: "numeric",
   hour: "2-digit",
   minute: "2-digit",
 });
 
-const dateTimeZoned = new Intl.DateTimeFormat(undefined, {
+const dateTimeZoned = new Intl.DateTimeFormat(LOCALE, {
   year: "numeric",
   month: "short",
   day: "numeric",

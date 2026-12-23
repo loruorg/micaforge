@@ -94,15 +94,17 @@ function toQuery(env: Envelope): string {
       if (f.length) q.set("filters", JSON.stringify(f));
       continue;
     }
+    // A range with two ends is one string in the app and two on the wire.
+    const cut = k === "range" ? String(v).indexOf("..") : -1;
+    if (cut > 0) {
+      q.set("start", String(v).slice(0, cut));
+      q.set("end", String(v).slice(cut + 2));
+      continue;
+    }
     q.set(k, String(v));
   }
-  if (!q.has("tz")) {
-    try {
-      q.set("tz", Intl.DateTimeFormat().resolvedOptions().timeZone);
-    } catch {
-      /* an environment with no Intl falls back to the site's own timezone */
-    }
-  }
+  // No `tz` means the site's own zone, on every screen. Sending the browser's
+  // would cut the same day in two places on two machines.
   return q.toString();
 }
 
@@ -183,13 +185,16 @@ export interface Overview {
   pageviews: number;
   bounce_rate: number | null;
   avg_duration_s: number | null;
+  /** The middle session, in seconds. Null outside the human trace. */
+  median_duration_s: number | null;
   views_per_session: number | null;
   compare?: Omit<Overview, "compare"> | null;
 }
 
 export interface Bucket {
   t: number;
-  v: number;
+  /** Null where a rate had nothing to measure in this bucket. */
+  v: number | null;
 }
 
 export interface Series {

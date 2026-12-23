@@ -32,30 +32,6 @@
      which is the only place in this product allowed to scroll horizontally. */
   .mfa-screen > * { min-width: 0; }
 
-  /* ── the control bar, carried in a PanelHead's actions slot ───────────── */
-  .mfa-bar {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--mf-3) var(--mf-4);
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  /* The masthead's action slot is content-sized by default, which on a narrow
-     screen would let the interval keys shove the panel past the viewport and
-     take the whole page sideways with it. Where this bar is the action, the
-     slot is allowed to shrink and the bar wraps its keys onto another line. */
-  .mf-panel__head:has(.mfa-bar) { flex-wrap: wrap; }
-  .mf-panel__head:has(.mfa-bar) .mf-panel__actions { flex: 1 1 auto; min-width: 0; }
-  /* The bar wraps, so a control that cannot shrink takes a line of its own
-     rather than pushing the panel sideways. The range picker is the one that
-     cannot shrink; how it folds when even a whole line is too narrow is settled for
-     every screen at once in styles/app/caliper.css, so this file no longer
-     wraps its stops and no interval is ever hidden behind a hidden scrollbar. */
-  .mfa-bar .mf-caliper { max-width: 100%; }
-  .mfa-bar .mf-audience { flex-wrap: wrap; }
-
   /* The share bar behind a table row takes the colour of the audience on
      screen: people blue, AI orange. Set here explicitly so the screen never
      depends on the shared default. */
@@ -64,48 +40,6 @@
 
   /* ── the filter trail ───────────────────────────────────────────────────
      Each chip is a live control that removes the filter it names. */
-  .mfa-trail {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--mf-2) var(--mf-3);
-    padding: var(--mf-3) var(--mf-5);
-  }
-
-  .mfa-clip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--mf-2);
-    padding: 3px var(--mf-2) 3px var(--mf-3);
-    background: var(--mf-ground-3);
-    border-radius: var(--mf-r-sm);
-    font-size: var(--mf-t-xs);
-    min-width: 0;
-  }
-  .mfa-clip__dim { color: var(--mf-ink-3); white-space: nowrap; }
-  .mfa-clip__op { color: var(--mf-ink-3); }
-  .mfa-clip__val {
-    font-family: var(--mf-font-data);
-    color: var(--mf-ink);
-    max-width: 24ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .mfa-clip__drop {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    margin-left: var(--mf-1);
-    color: var(--mf-ink-3);
-    background: none;
-    border: 0;
-    cursor: pointer;
-    transition: color var(--mf-dur-1) linear;
-  }
-  .mfa-clip__drop:hover { color: var(--mf-danger); }
-
   /* ── tabs ───────────────────────────────────────────────────────────────
      The active tab is marked by a 2px underline in the strongest ink. The bar
      is present at rest and does not grow, wipe or travel. */
@@ -146,12 +80,10 @@
   /* Two bordered strips meeting would draw the hairline twice; the lower one
      yields. */
   .mf-readout + .mfa-tabs,
-  .mf-readout + .mfa-trail,
   .mf-readout + .mfa-caveat,
   .mf-readout + .mfa-bench,
   .mf-readout + .mfa-geo,
   .mf-readout + .mfa-compare,
-  .mfa-tabs + .mfa-trail,
   .mfa-tabs + .mfa-caveat,
   .mfa-tabs + .mfa-bench,
   .mfa-tabs + .mfa-geo { border-top: 0; }
@@ -534,9 +466,8 @@
        its children to their own content across the axis, which would let the
        control bar hold the panel wider than the screen. It takes the full
        width instead, and the keys wrap inside it. */
-    .mf-panel__head:has(.mfa-bar) .mf-panel__actions { align-self: stretch; width: 100%; }
     .mfa-tabs { gap: var(--mf-4); padding: 0 var(--mf-4); }
-    .mfa-trail, .mfa-caveat, .mfa-foot, .mfa-crumbs { padding-left: var(--mf-4); padding-right: var(--mf-4); }
+    .mfa-caveat, .mfa-foot, .mfa-crumbs { padding-left: var(--mf-4); padding-right: var(--mf-4); }
     .mfa-compare__row { padding-left: var(--mf-4); padding-right: var(--mf-4); }
     .mfa-geo__plate { padding-left: var(--mf-4); padding-right: var(--mf-4); }
   }

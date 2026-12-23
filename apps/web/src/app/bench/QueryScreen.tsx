@@ -33,18 +33,17 @@ import type {
   Series,
 } from "../../lib/api";
 import {
-  AudienceSwitch,
   Button,
   Empty,
   ErrorState,
   Panel,
   PanelHead,
-  RangePicker,
   Readout,
   Sheet,
 } from "../../components/react/ui";
 import type { Channel, Column } from "../../components/react/ui";
-import { Drum } from "../../components/react/Drum";
+import { TimeChart } from "../../components/react/TimeChart";
+import type { Unit } from "../../components/react/TimeChart";
 import { IconChevron, IconClose, IconDownload, IconPlus } from "../../components/react/icons";
 import { duration, num, pct } from "../../lib/format";
 import { useAppState } from "../state";
@@ -58,12 +57,15 @@ export type MetricKey =
   | "pageviews"
   | "bounce_rate"
   | "avg_duration_s"
+  | "median_duration_s"
   | "views_per_session";
 
 export interface MetricDef {
   v: MetricKey;
   label: string;
   fmt: (n: number) => string;
+  /** How a chart writes its axis. Counts by default. */
+  unit?: Unit;
   /** A fall is the good outcome (bounce rate). */
   inverse?: boolean;
 }
@@ -72,9 +74,10 @@ export const METRICS: MetricDef[] = [
   { v: "visitors", label: "Visitors", fmt: num },
   { v: "sessions", label: "Sessions", fmt: num },
   { v: "pageviews", label: "Pageviews", fmt: num },
-  { v: "bounce_rate", label: "Bounce rate", fmt: (n) => pct(n / 100), inverse: true },
-  { v: "avg_duration_s", label: "Average session", fmt: duration },
-  { v: "views_per_session", label: "Views per session", fmt: (n) => n.toFixed(2) },
+  { v: "bounce_rate", label: "Bounce rate", fmt: (n) => pct(n / 100), unit: "percent", inverse: true },
+  { v: "median_duration_s", label: "Session time", fmt: duration, unit: "seconds" },
+  { v: "avg_duration_s", label: "Average session time", fmt: duration, unit: "seconds" },
+  { v: "views_per_session", label: "Views per session", fmt: (n) => n.toFixed(2), unit: "ratio" },
 ];
 
 /** `/api/stats/breakdown` rows do not carry views-per-session. */
@@ -84,7 +87,7 @@ export const metricDef = (k: MetricKey): MetricDef =>
   METRICS.find((m) => m.v === k) ?? METRICS[0];
 
 /** What `metric=` takes. The response field is `avg_duration_s`, the parameter `avg_duration`. */
-export const wireMetric = (k: MetricKey): string => (k === "avg_duration_s" ? "avg_duration" : k);
+export const wireMetric = (k: MetricKey): string => k.replace(/_s$/, "");
 
 /** One metric off a totals object or a row. Null where the server sent none (agents have no bounce rate). */
 export function metricOf(o: Partial<Record<MetricKey, number | null>> | null | undefined, k: MetricKey): number | null {
@@ -752,7 +755,7 @@ interface RanRequest {
 }
 
 export function QueryScreen() {
-  const { range, setRange, audience, setAudience, filters: screenFilters, clearFilters, addFilter } =
+  const { range, audience, filters: screenFilters, clearFilters, addFilter } =
     useAppState();
   const { siteId, isLoading: siteLoading } = useSite();
 
@@ -855,12 +858,6 @@ export function QueryScreen() {
         <PanelHead
           title="Query"
           note="Build a query with the same parameters every screen uses. Queries only read data; nothing here changes the site."
-          actions={
-            <>
-              <RangePicker value={range} onChange={setRange} />
-              <AudienceSwitch value={audience} onChange={setAudience} />
-            </>
-          }
         />
 
         <div className="mf-bn-console__grid">
@@ -1232,6 +1229,7 @@ function sortRows(rows: BreakdownRow[], by: MetricKey, dir: "desc" | "asc"): Bre
 }
 
 function ResultView({ ran, data, builder }: { ran: RanRequest; data: unknown; builder: BuilderState }) {
+  const { timezone } = useSite();
   if (ran.shape === "totals") {
     const o = data as Overview;
     const prev = o.compare ?? null;
@@ -1255,28 +1253,29 @@ function ResultView({ ran, data, builder }: { ran: RanRequest; data: unknown; bu
     const aud = ran.env.audience as Audience | undefined;
     const times = s.buckets.map((x) => x.t);
     return (
-      <Drum
+      <TimeChart
         times={times}
         height={280}
-        channels={[
+        timeZone={timezone}
+        unit={def.unit ?? "count"}
+        series={[
           {
             id: "read",
             label: def.label,
             color: aud === "agent" ? "var(--mf-ai)" : "var(--mf-people)",
-            pen: aud === "agent" ? "stepped" : "written",
+            shape: aud === "agent" ? "step" : "line",
             values: s.buckets.map((x) => x.v),
-            format: def.fmt,
           },
           ...(s.compare && s.compare.length
             ? [
                 {
                   id: "before",
-                  label: ran.env.compare === "year" ? "Last year" : "Previous period",
+                  label: ran.env.compare === "year" ? "A year earlier" : "The period before",
                   color: "var(--mf-ink-3)",
-                  pen: (aud === "agent" ? "stepped" : "written") as "stepped" | "written",
-                  ghost: true,
-                  values: s.compare.map((x) => x.v),
-                  format: def.fmt,
+                  shape: aud === "agent" ? ("step" as const) : ("line" as const),
+                  compare: true,
+                  values: s.buckets.map((_, i) => s.compare?.[i]?.v ?? null),
+                  times: s.compare.map((x) => x.t),
                 },
               ]
             : []),

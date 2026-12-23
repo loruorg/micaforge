@@ -5,8 +5,9 @@
  * 1,049 shows as 1,049 in a table and 1.0k only where the column is too narrow
  * to hold it, and a percentage never gains precision it does not have.
  */
+import { LOCALE } from "./time";
 
-const nf = new Intl.NumberFormat();
+const nf = new Intl.NumberFormat(LOCALE);
 
 /** Full precision, grouped. The default for a table cell. */
 export const num = (n: number | null | undefined): string =>
