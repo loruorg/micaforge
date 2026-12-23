@@ -15,6 +15,9 @@ const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
 const COMPARE = [
   { href: "/vs/google-analytics", label: "vs Google Analytics" },
   { href: "/vs/plausible", label: "vs Plausible" },
+  { href: "/vs/umami/", label: "vs Umami" },
+  { href: "/vs/posthog/", label: "vs PostHog" },
+  { href: "/compare/", label: "All comparisons" },
 ];
 
 const NAV = [
@@ -29,7 +32,8 @@ const REPO = "https://github.com/loruorg/micaforge";
 
 /** `/docs` stays lit while any page under it is being read. */
 const within = (href: string) => !href.includes("#") && (path === href || path.startsWith(`${href}/`));
-const inCompare = COMPARE.some((c) => path === c.href);
+const bare = (href: string) => href.replace(/\/$/, "");
+const inCompare = COMPARE.some((c) => path === bare(c.href));
 ---
 
 <header class="mf-head">
@@ -61,8 +65,8 @@ const inCompare = COMPARE.some((c) => path === c.href);
             COMPARE.map((c) => (
               <a
                 href={c.href}
-                class:list={[path === c.href && "is-here"]}
-                aria-current={path === c.href ? "page" : undefined}
+                class:list={[path === bare(c.href) && "is-here"]}
+                aria-current={path === bare(c.href) ? "page" : undefined}
               >
                 {c.label}
               </a>
@@ -93,8 +97,8 @@ const inCompare = COMPARE.some((c) => path === c.href);
             {NAV.map((n) => <a href={n.href} class:list={[within(n.href) && "is-here"]}>{n.label}</a>)}
             {
               COMPARE.map((c) => (
-                <a href={c.href} class:list={[path === c.href && "is-here"]}>
-                  Micaforge {c.label}
+                <a href={c.href} class:list={[path === bare(c.href) && "is-here"]}>
+                  {c.label.startsWith("vs ") ? `Micaforge ${c.label}` : c.label}
                 </a>
               ))
             }

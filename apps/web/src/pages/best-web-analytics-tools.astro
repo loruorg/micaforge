@@ -1,0 +1,9 @@
+---
+import { getEntry } from "astro:content";
+import Compare from "../layouts/Compare.astro";
+
+const entry = await getEntry("compare", "best-web-analytics-tools");
+if (!entry) throw new Error("the page content is missing");
+---
+
+<Compare entry={entry} />

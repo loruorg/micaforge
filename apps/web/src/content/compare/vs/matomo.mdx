@@ -1,0 +1,51 @@
+---
+title: "Micaforge vs Matomo"
+h1: "Micaforge vs Matomo"
+description: "Matomo is the most complete Google Analytics replacement and reports AI chatbots. Micaforge is cookieless by default with no paid plugins."
+answer: "Choose Matomo if you need the depth of the old Google Analytics, a plugin for almost everything, or a vendor with enterprise plans. Choose Micaforge if you want no cookies by default, every feature without paid plugins, and AI training crawlers next to AI visits."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [matomo]
+faq:
+  - q: "Is Matomo free?"
+    a: "The self-hosted core is free. Funnels, heatmaps with session recording, A/B testing and other premium plugins cost extra on your own server. Matomo Cloud starts at {matomo.price}, without tax."
+  - q: "Does Matomo track AI bots?"
+    a: "Yes. Matomo counts visits from AI assistants, and its AI Chatbots reports count the requests that known chatbots make for your pages. The second report needs server-side tracking."
+  - q: "Does Matomo use cookies?"
+    a: "Yes, unless you disable them. Matomo's guide for use without a consent banner starts with that step and adds several more, IP masking among them."
+  - q: "Can Micaforge import Matomo data?"
+    a: "Not today. Micaforge imports from Google Analytics, Plausible, Umami, PostHog and Simple Analytics."
+  - q: "Which one is lighter to host?"
+    a: "They need different things. Matomo runs on PHP and MySQL, so it fits ordinary web hosting. Micaforge needs Docker and about 4 GB of memory."
+---
+
+## Where Matomo is better
+
+Matomo's repository dates from 2011, and it covers what Google Analytics users ask
+for: custom reports, segments, a tag manager, ecommerce, media and form analytics, and
+connectors for most content systems. Micaforge covers a smaller set.
+
+Matomo also sells enterprise plans, for the cloud and for your own servers. Micaforge has a
+published price list, an email address for larger volumes, and no uptime promise.
+
+Matomo runs on PHP and MySQL. If your organisation already keeps servers of that kind, the
+people who run them know what to do.
+
+## Where Micaforge is better
+
+Micaforge's tracker sets no cookie and stores no IP address, with nothing to configure. With
+Matomo, the same result is a checklist, and someone has to keep it true after each change.
+
+There is no plugin shop. Funnels, session replay, retention, flags and experiments are in
+the free self-hosted build.
+
+Both tools report AI requests, so read this part closely. Matomo's report counts requests from
+known AI chatbots and relates them to visits. Micaforge counts that group and also the crawlers that collect training data or build a search index,
+each under its own purpose. It verifies the ones whose operators publish IP ranges. Matomo's
+documentation says it identifies a chatbot by its user agent.
+
+## How to decide
+
+List the reports you opened in the last three months. If the list includes custom reports,
+media analytics or a tag manager, stay with Matomo. If it is pages, sources, goals and AI
+traffic, a smaller tool is enough.

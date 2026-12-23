@@ -1,0 +1,115 @@
+---
+/** One comparison page: the answer, the table, the argument, the questions, the sources. */
+import { type CollectionEntry, render } from "astro:content";
+import Base from "./Base.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Prose from "../components/Prose.astro";
+import FactTable from "../components/FactTable.astro";
+import { COMPETITORS, fill } from "../lib/facts";
+import { isoDay, longDay } from "../lib/docs";
+import { articleNode, breadcrumbNode, faqNode, graph } from "../lib/schema";
+import { compareHref } from "../lib/compare";
+
+interface Props {
+  entry: CollectionEntry<"compare">;
+}
+
+const { entry } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+const path = compareHref(entry.id);
+const faq = data.faq.map((f) => ({ q: f.q, a: fill(f.a) }));
+const jsonLd = graph(
+  articleNode({
+    path,
+    headline: data.h1,
+    description: data.description,
+    published: isoDay(data.published),
+    updated: isoDay(data.updated),
+  }),
+  faqNode(path, faq),
+  breadcrumbNode(path, [
+    { name: "Compare", href: "/compare/" },
+    { name: data.h1, href: path },
+  ]),
+);
+const sources = data.tools.flatMap((id) => COMPETITORS[id].sources.map((url) => ({ url, checked: COMPETITORS[id].checked })));
+---
+
+<Base title={`${data.title} · Micaforge`} description={data.description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+
+  <main id="main">
+    <article class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <h1 class="mf-doc__title">{data.h1}</h1>
+        <p class="mf-doc__lede">{fill(data.answer)}</p>
+        <div class="mf-doc__meta">
+          <span>Updated <time datetime={isoDay(data.updated)}>{longDay(data.updated)}</time></span>
+          <span>Written by Micaforge, one of the tools compared</span>
+        </div>
+      </header>
+
+      <section class="cmp-block" aria-label="Comparison">
+        <FactTable tools={data.tools} />
+      </section>
+
+      {
+        data.picks.length > 0 && (
+          <Prose class="cmp-block">
+            {data.picks.map((p) => (
+              <>
+                <h2>
+                  {p.tool === "micaforge" ? "Micaforge" : COMPETITORS[p.tool].name}: {p.when}
+                </h2>
+                <p>{fill(p.text)}</p>
+              </>
+            ))}
+          </Prose>
+        )
+      }
+
+      <Prose class="cmp-block">
+        <Content />
+        <h2>Questions</h2>
+        {
+          faq.map((f) => (
+            <>
+              <h3>{f.q}</h3>
+              <p>{f.a}</p>
+            </>
+          ))
+        }
+        <h2>How this was checked</h2>
+        <p>
+          Competitor facts come from each vendor's own site, docs or source code. Nothing here is a benchmark. If a fact
+          is out of date, <a href="https://github.com/loruorg/micaforge/issues">open an issue</a>.
+        </p>
+        <ul>
+          {
+            sources.map((s) => (
+              <li>
+                <a href={s.url} rel="noopener">{s.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "")}</a>, checked {s.checked}
+              </li>
+            ))
+          }
+        </ul>
+      </Prose>
+
+      <div class="mf-next">
+        <a class="mf-cta" href="/app/">Start free</a>
+        <a class="mf-link" href="/pricing/">Pricing</a>
+        <a class="mf-link" href="/compare/">All comparisons</a>
+      </div>
+    </article>
+  </main>
+
+  <SiteFooter />
+</Base>
+
+<style>
+  .cmp-block { margin-top: var(--mf-12); }
+  .mf-next { margin-top: var(--mf-12); }
+</style>

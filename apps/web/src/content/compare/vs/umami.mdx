@@ -1,0 +1,55 @@
+---
+title: "Micaforge vs Umami"
+h1: "Micaforge vs Umami"
+description: "Umami is MIT-licensed and light to host. Micaforge also counts AI crawlers per page. Prices, limits and licences side by side."
+answer: "Choose Umami if you want a light, MIT-licensed tool to host yourself, or the larger free hosted plan. Choose Micaforge if you need to know which AI crawlers read your pages. Umami drops requests from known bots, so it has no record of them."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [umami]
+faq:
+  - q: "Is Umami cheaper than Micaforge?"
+    a: "At high volume, yes. Umami's first paid plan is {umami.price}. Micaforge's first paid plan is {micaforge.price}, and its plan with 1,000,000 events, Growth, costs more than Umami's. Self-hosting costs nothing for both, apart from the server."
+  - q: "Does Umami show visits from ChatGPT?"
+    a: "Yes. Umami files visits whose referrer is a known AI assistant under its LLM channel. Micaforge has the same kind of channel. The difference between the two tools is on the crawler side."
+  - q: "Why does Umami not show GPTBot?"
+    a: "Umami checks the user agent of each request and drops the ones that belong to known bots. Most AI crawlers also never run the tracking script, so no request arrives. A self-hoster can switch the bot check off, but the crawlers then mix with people."
+  - q: "Can I move my Umami history to Micaforge?"
+    a: "Yes. Micaforge imports an Umami event export. The migration guide lists how each Umami field maps."
+  - q: "Which one is easier to host?"
+    a: "Umami. It is one Node.js app and a database. Micaforge runs five containers, ClickHouse among them, and its docs recommend a machine with 4 GB of memory."
+  - q: "Do both work without a cookie banner?"
+    a: "Neither tracker sets a cookie. Whether you need a notice also depends on the other tools on your site and on the law that applies to you."
+---
+
+## Where Umami is better
+
+Umami's repository dates from July 2020. Six years of self-hosters have found its rough
+edges. Micaforge 1.0.0 came out in December 2026.
+
+The MIT licence puts almost no conditions on you. You can change Umami, run it for
+customers and keep the changes private. Micaforge's server is AGPL-3.0: if you change it and
+let others use it over a network, you must offer them your source.
+
+Umami also needs less. A team that already runs PostgreSQL can add one container and be
+done. Micaforge brings ClickHouse because it stores crawler hits beside visits, and crawler
+hits can outnumber visits many times.
+
+## Where Micaforge is better
+
+Micaforge reads crawler hits from your server log or from edge middleware, a path that does
+not depend on JavaScript. Each hit keeps the crawler's name, its operator, its purpose and
+the page it fetched. When the operator publishes its IP ranges, Micaforge checks the claim
+and marks fake crawlers.
+
+With both counts in one place, each page gets a [Citation Gap](/docs/agents/the-citation-gap/):
+how often AI fetched it against how many people arrived from an AI answer.
+
+Micaforge's hosted plans all have the same features. Umami keeps hosted session replay and
+heatmaps for its Business plan. If replay matters and you do not want to run a server, compare
+those two prices first.
+
+## Moving over
+
+Export your events from Umami, then follow the [Umami import guide](/docs/migrating/from-umami/).
+You can run both scripts on the site for two weeks. The visitor counts will be close but not
+equal, because each tool ends a session and hashes a visitor in its own way.

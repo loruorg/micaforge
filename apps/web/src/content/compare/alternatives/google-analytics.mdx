@@ -1,0 +1,48 @@
+---
+title: "Google Analytics alternatives in 2026"
+h1: "Google Analytics alternatives"
+description: "Alternatives to Google Analytics 4 by need: a simple dashboard, full reports, product analytics or AI crawler data. Cookies and prices compared."
+answer: "Take Plausible for a simple hosted dashboard, Matomo if you need the depth of Google Analytics, PostHog for product analytics, and Micaforge if you also want to know what AI crawlers read. Stay with Google Analytics if Google Ads pays for your traffic."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [google-analytics, plausible, matomo, posthog]
+picks:
+  - tool: plausible
+    when: "you want one page of numbers"
+    text: "Plausible shows visitors, sources, pages and goals on one screen, without cookies. It costs {plausible.price}. You give up user-level exploration, which most small teams never opened."
+  - tool: matomo
+    when: "you need the old reports"
+    text: "Matomo is the nearest thing to Universal Analytics: segments, goals, ecommerce, custom reports. You can host it yourself, so no third party gets the data. Cookies are on until you disable them."
+  - tool: posthog
+    when: "you measure an app"
+    text: "PostHog connects page views to what signed-in users do next. Its free tier is {posthog.free}. By default it stores an identifier in a cookie and localStorage, so check that against your consent rules."
+  - tool: micaforge
+    when: "AI answers are part of your traffic"
+    text: "Google Analytics removes known bots and does not show how many it removed. Micaforge counts the crawlers in a separate report, checks them against published IP ranges, and puts them next to the visits that AI answers send."
+faq:
+  - q: "Is there a free alternative to Google Analytics?"
+    a: "PostHog, Umami and Micaforge have free hosted plans with limits. Matomo, Umami and Micaforge can be self-hosted for free. None is free without a limit and without a server, as Google Analytics is."
+  - q: "Do I still need a cookie banner?"
+    a: "Not for a tool that sets no cookies and stores no personal data, in most readings of EU rules. Ads pixels, chat widgets and embedded video can still need one. Ask a lawyer for your case."
+  - q: "Can I keep my Google Analytics history?"
+    a: "Plausible, Matomo and Micaforge can import it. Google keeps user-level data for 2 or 14 months, so export before the window closes."
+  - q: "Will the numbers match?"
+    a: "No. Google Analytics misses people who refuse the banner or block its script, and it can model some of them. A cookieless tool counts more visits and sees the same person on two days as two visitors."
+  - q: "What about Google Search Console?"
+    a: "Search Console is separate and stays free. Plausible, Fathom, Matomo and Micaforge can show its search terms next to your visits."
+  - q: "What do I lose?"
+    a: "Google Ads audiences and conversion import. If you buy ads, keep Google's conversion tag for the campaigns and use another tool for the site."
+---
+
+## A calm way to move
+
+Run the new tool beside Google Analytics for a month. Pick three numbers that you report to
+someone: visitors, sign-ups from search, and top landing pages, for example. Note how far
+apart the tools are on each. The gap is what your readers will ask about, and it is easier to
+explain with a month of both.
+
+Then remove the Google tag and the part of the banner that existed for it. Teams that skip
+this step keep the banner and lose the reason for the move.
+
+The [import guide](/docs/migrating/from-google-analytics/) explains how to bring your
+history, and [Micaforge vs Google Analytics](/vs/google-analytics/) lists what you give up.

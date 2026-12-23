@@ -1,0 +1,51 @@
+---
+title: "Micaforge vs Simple Analytics"
+h1: "Micaforge vs Simple Analytics"
+description: "Simple Analytics collects less than any tool here and stores data in the Netherlands. Micaforge has more reports and AI crawler counts."
+answer: "Choose Simple Analytics if collecting as little as possible is the main goal, or if your data must stay in the EU with an EU company. Choose Micaforge for daily unique visitors, funnels, self-hosting and AI crawler reports."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [simple-analytics]
+faq:
+  - q: "Does Simple Analytics count unique visitors?"
+    a: "It counts a visit as unique from the referrer, and it uses no IP address or identifier. Micaforge uses a salted hash that changes each day, so it can also link the pages of one visit."
+  - q: "Which one has the better free plan?"
+    a: "They limit different things. Simple Analytics Free: {simple-analytics.free}. Micaforge Free: {micaforge.free}, with no badge and no limit on history."
+  - q: "Why are the numbers different when I run both?"
+    a: "Simple Analytics ignores visitors with Do Not Track by default, and it takes the country from the browser's time zone. Micaforge takes the country from the IP address and then drops the address. Block lists also treat each script differently."
+  - q: "Does Simple Analytics report AI traffic?"
+    a: "Its docs list referrers, and a visit from ChatGPT can appear there. They describe no separate AI report. Bots are detected and excluded."
+  - q: "Can I import Simple Analytics data?"
+    a: "Yes. Micaforge has an importer and a guide for Simple Analytics exports."
+  - q: "What does a second user cost?"
+    a: "Simple Analytics includes one user and charges for each extra one. Micaforge Starter includes three members."
+---
+
+## Where Simple Analytics is better
+
+Simple Analytics does not collect IP addresses at all. Micaforge reads the address when a
+request arrives, uses it for the country and the daily hash, and then drops it. The result on
+disk is similar, but "never collected" is an easier sentence to put in front of a privacy
+officer.
+
+The company and its primary servers are in the Netherlands. Micaforge's hosted data is on a
+server in Germany, but a company in the United States operates the service, and requests pass
+through Cloudflare. If your policy names the operator's country, that difference decides it.
+
+## Where Micaforge is better
+
+Counting uniques from the referrer has a cost: the tool cannot follow one visit from page to
+page. Micaforge can, for one day at a time, and that is what makes funnels, journeys and
+entry pages possible.
+
+The second difference is the machines. Simple Analytics puts work into removing robots,
+including an optional block of data-centre IP ranges. Micaforge removes them from the
+visitor count too, but keeps them in their own table. You can see that ClaudeBot fetched your
+pricing page on Tuesday, and that nobody came from Claude that week.
+
+## Moving over
+
+The [Simple Analytics import guide](/docs/migrating/from-simple-analytics/) covers the export
+file and the fields. Expect Micaforge to report more page views after the switch. Before you
+compare the two, check how each tool treats Do Not Track and which block lists your visitors
+use.

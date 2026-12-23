@@ -35,6 +35,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The sitemap takes each page's lastmod from its git history.
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -53,6 +55,13 @@ jobs:
           PUBLIC_SITE_URL: https://micaforge.com
         run: pnpm --filter @micaforge/web build
 
+      # IndexNow never blocks a deploy: the next change submits again.
+      - name: Keep the live sitemap
+        id: sitemap
+        working-directory: apps/web
+        continue-on-error: true
+        run: node scripts/indexnow.mjs save "$RUNNER_TEMP/sitemap.xml"
+
       # Run from apps/web so the upload includes functions/. The token has
       # Pages Write only. wrangler is pinned: this step holds that token.
       - name: Deploy
@@ -64,3 +73,9 @@ jobs:
           pnpm dlx wrangler@4.171.0 pages deploy dist
           --project-name micaforge --branch main
           --commit-hash "$GITHUB_SHA" --commit-dirty=false
+
+      - name: Submit changed pages to IndexNow
+        if: steps.sitemap.outcome == 'success'
+        working-directory: apps/web
+        continue-on-error: true
+        run: sleep 20 && node scripts/indexnow.mjs submit "$RUNNER_TEMP/sitemap.xml"

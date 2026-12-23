@@ -11,7 +11,8 @@ import type { GetStaticPaths } from "astro";
 import Docs from "../../layouts/Docs.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
 import OnThisPage from "../../components/OnThisPage.astro";
-import { published } from "../../lib/docs";
+import { DOC_GROUPS, docHref, isoDay, published } from "../../lib/docs";
+import { articleNode, breadcrumbNode, graph } from "../../lib/schema";
 
 export const getStaticPaths = (async () => {
   const entries = published(await getCollection("docs"));
@@ -20,6 +21,16 @@ export const getStaticPaths = (async () => {
 
 const { entry } = Astro.props;
 const { Content, headings } = await render(entry);
+const path = `${docHref(entry.id).replace(/\/$/, "")}/`;
+const group = DOC_GROUPS.find((g) => g.key === entry.data.group);
+const day = entry.data.updated && isoDay(entry.data.updated);
+const crumbs = breadcrumbNode(path, [
+  { name: "Documentation", href: "/docs/" },
+  { name: group ? `${group.label}: ${entry.data.title}` : entry.data.title, href: path },
+]);
+const jsonLd = day
+  ? graph(articleNode({ path, headline: entry.data.title, description: entry.data.description, published: day, updated: day }), crumbs)
+  : graph(crumbs);
 ---
 
 <Docs
@@ -31,6 +42,7 @@ const { Content, headings } = await render(entry);
   standfirst={entry.data.description}
   updated={entry.data.updated}
 >
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <OnThisPage slot="rail" headings={headings} />
   <Content components={{ pre: CodeBlock }} />
 </Docs>

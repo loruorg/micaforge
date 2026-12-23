@@ -181,6 +181,24 @@ Full schemas, the API surface and the route map are in
 [`docs/CONTRACT.md`](docs/CONTRACT.md). What the product is for and who it is for are in
 [`PRODUCT.md`](PRODUCT.md). Both are authoritative and kept current with the code.
 
+## Star History
+
+<a href="https://gitdebt.com/loruorg/micaforge?ref=readme">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.gitdebt.com/api/repos/loruorg/micaforge/chart.svg?theme=dark&animate=1" />
+    <img alt="Cumulative GitHub stars for loruorg/micaforge over time" src="https://api.gitdebt.com/api/repos/loruorg/micaforge/chart.svg?theme=light&animate=1" />
+  </picture>
+</a>
+
+## Contributors
+
+<a href="https://gitdebt.com/loruorg/micaforge?ref=readme">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.gitdebt.com/api/repos/loruorg/micaforge/stats/contributors.svg?theme=dark&animate=1" />
+    <img alt="Everyone who has landed commits in loruorg/micaforge, ranked by commit count" src="https://api.gitdebt.com/api/repos/loruorg/micaforge/stats/contributors.svg?theme=light&animate=1" />
+  </picture>
+</a>
+
 ## Licence
 
 - The server, the dashboard and everything you run are AGPL-3.0-only. If you run a modified

@@ -1,0 +1,50 @@
+---
+title: "Umami alternatives in 2026"
+h1: "Umami alternatives"
+description: "Alternatives to Umami for teams that want support, an EU vendor, product analytics or AI crawler counts. Hosted prices and self-hosting compared."
+answer: "Plausible is the closest alternative with an EU host behind it. PostHog has more product analytics and a larger free tier. Micaforge is the self-hosted option that records AI crawlers, which Umami drops."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [umami, plausible, posthog, simple-analytics]
+picks:
+  - tool: plausible
+    when: "you want someone else to run it, in the EU"
+    text: "Plausible Cloud is made and hosted in the EU and costs {plausible.price}. If you self-host today for the privacy story only, a small monthly fee removes the server from your list."
+  - tool: posthog
+    when: "you started to ask product questions"
+    text: "Cohorts, experiments and feature flags are PostHog's home ground. The free tier is {posthog.free}, ten times Umami's hosted free plan. It is a much bigger tool to learn."
+  - tool: simple-analytics
+    when: "you want even less data"
+    text: "Simple Analytics collects no IP address and builds no visitor hash. The free plan has {simple-analytics.free}."
+  - tool: micaforge
+    when: "you want bots recorded, not dropped"
+    text: "Umami drops a request when the user agent belongs to a known bot. Micaforge stores it in a table of its own with the crawler's name and purpose. The cost is a heavier stack: five containers, ClickHouse among them."
+faq:
+  - q: "Why do people leave Umami?"
+    a: "Three reasons fit the facts on this page: nobody wants to maintain the server, the team needs hosted session replay below the Business price, or someone asks about AI crawlers."
+  - q: "Is Umami Cloud expensive?"
+    a: "Not for events. {umami.price} is low for that volume. The step to Business is large, and Business is the plan with hosted replay and heatmaps."
+  - q: "Can Umami show AI traffic?"
+    a: "It shows visits from AI assistants under the LLM channel. It does not show crawler requests."
+  - q: "Which alternatives can I self-host?"
+    a: "Plausible Community Edition, PostHog and Micaforge. Simple Analytics is hosted only."
+  - q: "Can I import Umami data elsewhere?"
+    a: "Micaforge imports an Umami event export. For the other tools, look in their import docs before you decide."
+---
+
+## Is the problem Umami or the server?
+
+Many self-hosted installs fail in the same quiet way: an update is skipped, then five more,
+and one day the database is full. A different tool on the same neglected server ends up in
+the same state. If that is your case, compare hosted plans only, Umami's own included.
+
+If the server is fine and a report is missing, name the report first. Recent versions added replay
+and heatmaps, so an old version may be what you are unhappy with.
+
+## A note on licences
+
+Umami is MIT. Plausible and Micaforge are AGPL-3.0. For a team that only runs the tool for
+its own sites, this changes nothing. For a company that resells a changed version as a
+service, it does, because the AGPL requires you to offer users the changed source.
+
+See [Micaforge vs Umami](/vs/umami/) for the full comparison.

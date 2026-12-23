@@ -1,8 +1,8 @@
 /**
  * Content collections.
  *
- * Three collections, three jobs: the manual (`docs`), the task guides (`guides`) and
- * the argument (`blog`). All three are file-backed and static. There is no CMS, no API call at build time, and nothing here
+ * Four collections: the manual (`docs`), the task guides (`guides`), the argument (`blog`)
+ * and the comparisons (`compare`). All are file-backed and static. There is no CMS, no API call at build time, and nothing here
  * reaches the network.
  *
  * The schemas are deliberately strict. A page that forgets its `group` would silently
@@ -13,6 +13,7 @@ import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 // zod directly rather than the re-export from `astro:content`, which is deprecated.
 import { z } from "zod";
+import { COMPETITOR_IDS } from "./lib/facts";
 
 /** The sections of the manual, in reading order. Also the directory names. */
 export const DOC_GROUP_KEYS = [
@@ -97,4 +98,27 @@ const guides = defineCollection({
     }),
 });
 
-export const collections = { docs, blog, guides };
+/**
+ * Comparison pages. The entry id is the page's path: `vs/umami`, `alternatives/plausible`.
+ * Prices and limits are never typed here: `{umami.price}` reads `src/data/facts.json`.
+ */
+const compare = defineCollection({
+  loader: glob({ base: "./src/content/compare", pattern: "**/*.mdx" }),
+  schema: z.object({
+    title: z.string().max(60 - TITLE_SUFFIX.length),
+    h1: z.string().max(80),
+    description: z.string().max(154),
+    /** The short answer, under the H1. */
+    answer: z.string(),
+    published: z.coerce.date(),
+    updated: z.coerce.date(),
+    /** The table's columns after Micaforge. */
+    tools: z.array(z.enum(COMPETITOR_IDS)).min(1),
+    picks: z
+      .array(z.object({ tool: z.enum([...COMPETITOR_IDS, "micaforge"]), when: z.string(), text: z.string() }))
+      .default([]),
+    faq: z.array(z.object({ q: z.string(), a: z.string() })).min(5).max(8),
+  }),
+});
+
+export const collections = { docs, blog, guides, compare };

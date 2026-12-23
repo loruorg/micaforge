@@ -1,0 +1,13 @@
+---
+import { getCollection } from "astro:content";
+import type { GetStaticPaths } from "astro";
+import Compare from "../../layouts/Compare.astro";
+
+export const getStaticPaths = (async () =>
+  (await getCollection("compare", (e) => e.id.startsWith("alternatives/"))).map((entry) => ({
+    params: { slug: entry.id.slice("alternatives/".length) },
+    props: { entry },
+  }))) satisfies GetStaticPaths;
+---
+
+<Compare entry={Astro.props.entry} />

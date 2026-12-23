@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import { graph, siteGraph } from "../lib/schema";
 
 interface Props {
   title: string;
@@ -12,6 +13,8 @@ interface Props {
 }
 
 const { title, description, bare = false, ogImage = "/og/default.png", preloadMono = false } = Astro.props;
+/** The dashboard, share and status pages are not indexed and carry no schema. */
+const indexed = !/^\/(app|share|status)(\/|$)/.test(Astro.url.pathname);
 const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://micaforge.com");
 ---
 
@@ -23,6 +26,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://micaforge.c
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical.href} />
+    <meta property="og:site_name" content="Micaforge" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -33,7 +37,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://micaforge.c
     <meta property="og:image:alt" content="Micaforge: web analytics that shows your AI traffic" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="generator" content={Astro.generator} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {indexed && <script type="application/ld+json" is:inline set:html={JSON.stringify(graph(...siteGraph))} />}
 
     <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
     {preloadMono && <link rel="preload" href="/fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin />}

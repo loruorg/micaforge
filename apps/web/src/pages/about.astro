@@ -1,0 +1,150 @@
+---
+/** What Micaforge is, who runs it, and the facts a reader or a machine looks up. */
+import Base from "../layouts/Base.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Prose from "../components/Prose.astro";
+import { PRODUCT } from "../lib/facts";
+import { PLANS } from "../lib/plans";
+import { ORG_ID, breadcrumbNode, faqNode, graph, softwareNode } from "../lib/schema";
+
+const nf = new Intl.NumberFormat("en-US");
+const longDay = (day: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(day));
+const paid = PLANS.filter((p) => p.monthly > 0);
+const free = PLANS.find((p) => p.monthly === 0)!;
+
+const FACTS: [string, string][] = [
+  ["Product", PRODUCT.name],
+  ["Category", PRODUCT.category],
+  ["Company", PRODUCT.company],
+  ["Started", longDay(PRODUCT.started)],
+  ["First release", `Version ${PRODUCT.release.version}, ${longDay(PRODUCT.release.date)}`],
+  ["Licence", PRODUCT.licence],
+  ["Free plan", `${nf.format(free.events)} events a month, ${free.sites} sites, ${free.members} members`],
+  ["Paid plans", paid.map((p) => `${p.name} $${p.monthly}`).join(", ") + " a month"],
+  ["Self-hosting", "Free, with every feature"],
+  ["Hosted data", PRODUCT.hosting],
+  ["Cookies", "None on measured sites"],
+  ["Imports", PRODUCT.imports.join(", ")],
+  ["Integrations", PRODUCT.integrations.join(", ")],
+];
+
+const FAQ = [
+  {
+    q: "What is Micaforge?",
+    a: "Micaforge is web analytics software. A script counts the people on a site without cookies. Server logs or edge middleware count the AI crawlers, which do not run scripts. Both show in one dashboard.",
+  },
+  {
+    q: "Who runs Micaforge?",
+    a: "Internet Technology Services LLC operates micaforge.com and the hosted service. The source code is public on GitHub.",
+  },
+  {
+    q: "Who is Micaforge for?",
+    a: "Small software teams that get readers through docs, a blog and landing pages, and want to know what AI search changes for them.",
+  },
+  {
+    q: "How does Micaforge make money?",
+    a: "From the paid hosted plans. Micaforge shows no ads and does not sell data. The self-hosted version is free and has the same features.",
+  },
+  {
+    q: "What is the Citation Gap?",
+    a: "The Citation Gap compares two counts for one page: how often AI agents fetched the page, and how many people arrived at it from an AI answer.",
+  },
+  {
+    q: "How do I contact Micaforge?",
+    a: `Write to ${PRODUCT.email}, or open an issue on GitHub.`,
+  },
+];
+
+const jsonLd = graph(
+  {
+    "@type": "AboutPage",
+    "@id": "https://micaforge.com/about/#page",
+    url: "https://micaforge.com/about/",
+    name: "About Micaforge",
+    mainEntity: { "@id": ORG_ID },
+    dateModified: PRODUCT.updated,
+  },
+  softwareNode,
+  faqNode("/about/", FAQ),
+  breadcrumbNode("/about/", [{ name: "About", href: "/about/" }]),
+);
+---
+
+<Base
+  title="About Micaforge"
+  description="Micaforge is open-source, cookieless web analytics from Internet Technology Services LLC. Key facts, plans, licence and contact."
+>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+
+  <main id="main">
+    <article class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <h1 class="mf-doc__title">About Micaforge</h1>
+        <p class="mf-doc__lede">{PRODUCT.oneLine}</p>
+      </header>
+
+      <Prose class="about-block">
+        <h2>Why it exists</h2>
+        <p>
+          More of a site's readers now arrive through an AI answer, or are software that reads the page to write one. Most
+          analytics tools remove that software as bots, so the site owner cannot see which pages it reads. Micaforge
+          keeps the two counts apart and shows both.
+        </p>
+        <p>
+          The project has no published benchmark and names no customers. The <a href="https://github.com/loruorg/micaforge">code</a> and
+          the <a href="/docs/privacy/what-we-store/">list of stored columns</a> are public, so you can check what this
+          site says.
+        </p>
+      </Prose>
+
+      <section class="about-block" aria-labelledby="facts-h">
+        <h2 id="facts-h" class="about-h">Key facts</h2>
+        <div class="mf-sheet-wrap">
+          <table class="mf-cmp about-table">
+            <tbody>
+              {
+                FACTS.map(([k, v]) => (
+                  <tr>
+                    <th scope="row">{k}</th>
+                    <td>{v}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Prose class="about-block">
+        <h2>Questions</h2>
+        {
+          FAQ.map((f) => (
+            <>
+              <h3>{f.q}</h3>
+              <p>{f.a}</p>
+            </>
+          ))
+        }
+      </Prose>
+
+      <div class="mf-next">
+        <a class="mf-cta" href="/app/">Start free</a>
+        <a class="mf-link" href="/pricing/">Pricing</a>
+        <a class="mf-link" href="/compare/">Comparisons</a>
+        <a class="mf-link" href="/docs/">Documentation</a>
+      </div>
+    </article>
+  </main>
+
+  <SiteFooter />
+</Base>
+
+<style>
+  .about-block { margin-top: var(--mf-12); }
+  .about-h { margin: 0 0 var(--mf-5); font-size: var(--mf-t-xl); color: var(--mf-ink); }
+  .about-table { min-width: 0; max-width: 760px; }
+  .mf-next { margin-top: var(--mf-12); }
+</style>

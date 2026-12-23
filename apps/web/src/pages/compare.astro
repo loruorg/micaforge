@@ -1,0 +1,66 @@
+---
+/** Every comparison page, in one list. */
+import { getCollection } from "astro:content";
+import Base from "../layouts/Base.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Prose from "../components/Prose.astro";
+import FactTable from "../components/FactTable.astro";
+import { COMPETITOR_IDS } from "../lib/facts";
+import { compareHref } from "../lib/compare";
+import { breadcrumbNode, graph } from "../lib/schema";
+
+const entries = (await getCollection("compare")).sort((a, b) => a.data.h1.localeCompare(b.data.h1));
+const link = (e: (typeof entries)[number]) => ({ href: compareHref(e.id), label: e.data.h1 });
+const GROUPS = [
+  {
+    title: "Micaforge and one other tool",
+    links: [
+      { href: "/vs/google-analytics/", label: "Micaforge vs Google Analytics" },
+      { href: "/vs/plausible/", label: "Micaforge vs Plausible" },
+      ...entries.filter((e) => e.id.startsWith("vs/")).map(link),
+    ],
+  },
+  { title: "Alternatives", links: entries.filter((e) => e.id.startsWith("alternatives/")).map(link) },
+  { title: "The whole category", links: entries.filter((e) => !e.id.includes("/")).map(link) },
+];
+const jsonLd = graph(breadcrumbNode("/compare/", [{ name: "Compare", href: "/compare/" }]));
+---
+
+<Base
+  title="Compare web analytics tools · Micaforge"
+  description="Micaforge, Google Analytics, Plausible, Umami, Fathom, Simple Analytics, PostHog and Matomo in one table: price, licence, cookies and AI traffic."
+>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+  <main id="main">
+    <div class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <h1 class="mf-doc__title">Compare web analytics tools</h1>
+        <p class="mf-doc__lede">
+          Eight tools in one table, then a page for each pair. Each competitor page says where the other tool is better.
+        </p>
+      </header>
+      <section class="cmp-block" aria-label="Comparison"><FactTable tools={COMPETITOR_IDS} /></section>
+      <Prose class="cmp-block">
+        {
+          GROUPS.map((g) => (
+            <>
+              <h2>{g.title}</h2>
+              <ul>
+                {g.links.map((l) => (
+                  <li><a href={l.href}>{l.label}</a></li>
+                ))}
+              </ul>
+            </>
+          ))
+        }
+      </Prose>
+    </div>
+  </main>
+  <SiteFooter />
+</Base>
+
+<style>
+  .cmp-block { margin-top: var(--mf-12); }
+</style>

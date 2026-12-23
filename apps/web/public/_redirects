@@ -7,6 +7,8 @@
 # A public status page is one static document that reads its slug off the
 # address and fetches the page from the API.
 /status/* /status/ 200
+# The address most tools try first.
+/sitemap.xml /sitemap-index.xml 301
 # The changelog page is gone.
 /changelog   /   301
 /changelog/  /   301

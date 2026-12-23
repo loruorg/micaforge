@@ -1,0 +1,33 @@
+---
+/** The comparison table. Rows and values come from the facts file. */
+import { type CompetitorId, COMPETITORS, MICAFORGE, ROWS, monthOf } from "../lib/facts";
+
+interface Props {
+  tools: CompetitorId[];
+}
+
+const tools = [MICAFORGE, ...Astro.props.tools.map((id) => COMPETITORS[id])];
+const oldest = tools.map((t) => t.checked).sort()[0]!;
+---
+
+<div class="mf-sheet-wrap" tabindex="0" role="region" aria-label="Comparison table">
+  <table class="mf-cmp" style={`min-width:${190 + tools.length * 190}px`}>
+    <caption>Prices and features as of {monthOf(oldest)}. "Not listed" means the vendor's site does not name it.</caption>
+    <thead>
+      <tr>
+        <th scope="col">Question</th>
+        {tools.map((t) => <th scope="col"><span class="mf-cmp__who">{t.name}</span></th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        ROWS.map((r) => (
+          <tr>
+            <th scope="row">{r.label}</th>
+            {tools.map((t) => <td>{t.rows[r.key]}</td>)}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>

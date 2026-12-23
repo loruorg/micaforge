@@ -16,6 +16,7 @@ const COLUMNS: { title: string; links: { href: string; label: string; out?: bool
       { href: "/why-agent-analytics", label: "AI traffic analytics" },
       { href: "/pricing", label: "Pricing" },
       { href: "/self-host", label: "Self-host" },
+      { href: "/about/", label: "About" },
     ],
   },
   {
@@ -23,6 +24,9 @@ const COLUMNS: { title: string; links: { href: string; label: string; out?: bool
     links: [
       { href: "/vs/google-analytics", label: "vs Google Analytics" },
       { href: "/vs/plausible", label: "vs Plausible" },
+      { href: "/vs/umami/", label: "vs Umami" },
+      { href: "/vs/posthog/", label: "vs PostHog" },
+      { href: "/compare/", label: "All comparisons" },
     ],
   },
   {
@@ -65,7 +69,7 @@ const COLUMNS: { title: string; links: { href: string; label: string; out?: bool
                 <a
                   href={l.href}
                   rel={l.out ? "noopener" : undefined}
-                  aria-current={path === l.href ? "page" : undefined}
+                  aria-current={path === l.href.replace(/\/$/, "") ? "page" : undefined}
                 >
                   {l.label}
                   {l.out && <IconOut size={13} />}

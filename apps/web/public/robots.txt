@@ -1,36 +1,32 @@
-# Micaforge's own robots.txt.
-#
-# We measure which agents honour this file, so it would be strange to be vague in
-# it. Everything here is deliberate, and the dashboard that reports on it is the
-# product.
+# Search engines, AI search, AI assistants and AI training crawlers may read every
+# public page. Micaforge measures which of them follow this file.
 
 User-agent: *
 Allow: /
 Disallow: /app/
 Disallow: /share/
 
-# Named AI agents. We allow the ones whose fetches we can verify against published
-# address ranges and who send readers back; we disallow the ones that take without
-# returning. The point of the product is being able to tell the difference.
-User-agent: GPTBot
-Allow: /
-
-User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Claude-User
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
+User-agent: Googlebot
 User-agent: Google-Extended
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: DuckDuckBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: meta-externalagent
+User-agent: meta-externalfetcher
+User-agent: FacebookBot
+User-agent: CCBot
 Allow: /
+Disallow: /app/
+Disallow: /share/
 
 Sitemap: https://micaforge.com/sitemap-index.xml
+Sitemap: https://blog.micaforge.com/sitemap.xml

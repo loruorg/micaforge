@@ -12,6 +12,7 @@ import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { IconCheck } from "../components/react/icons.tsx";
 import { CONTACT, PLANS, type Plan } from "../lib/plans";
+import { breadcrumbNode, faqNode, graph, softwareNode } from "../lib/schema";
 import "../styles/home.css";
 import "../styles/pricing.css";
 
@@ -66,20 +67,11 @@ const FAQ = [
   },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Product",
-  name: "Micaforge",
-  url: "https://micaforge.com/pricing",
-  description,
-  offers: PLANS.map((p) => ({
-    "@type": "Offer",
-    name: p.name,
-    price: String(p.monthly),
-    priceCurrency: "USD",
-    url: "https://micaforge.com/pricing",
-  })),
-};
+const jsonLd = graph(
+  softwareNode,
+  faqNode("/pricing/", FAQ),
+  breadcrumbNode("/pricing/", [{ name: "Pricing", href: "/pricing/" }]),
+);
 ---
 
 <Base title={title} description={description} bare>

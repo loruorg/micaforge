@@ -5,6 +5,7 @@ import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import tailwind from "@tailwindcss/vite";
 import spaDevRouting from "./spa-dev.mjs";
+import { lastmod } from "./sitemap-dates.mjs";
 
 const site = process.env.PUBLIC_SITE_URL ?? "https://micaforge.com";
 
@@ -18,7 +19,16 @@ export default defineConfig({
     // ink, framed by the code block, which is how a station's log is written anyway.
     syntaxHighlight: false,
   },
-  integrations: [react(), mdx(), sitemap(), spaDevRouting()],
+  integrations: [
+    react(),
+    mdx(),
+    sitemap({
+      // The dashboard, share and status documents are not pages to index.
+      filter: (page) => !/^\/(app|share|status)(\/|$)/.test(new URL(page).pathname),
+      serialize: (item) => ({ ...item, lastmod: lastmod(item.url) }),
+    }),
+    spaDevRouting(),
+  ],
   vite: { plugins: [tailwind()] },
   build: { inlineStylesheets: "auto" },
   devToolbar: { enabled: false },

@@ -8,6 +8,7 @@
 import type { CollectionEntry } from "astro:content";
 import { TITLE_SUFFIX } from "../content.config";
 import { isoDay } from "./docs";
+import { ORG_ID } from "./schema";
 
 export type GuideEntry = CollectionEntry<"guides">;
 
@@ -54,12 +55,7 @@ export function relatedOf(entries: GuideEntry[], guide: GuideEntry): GuideEntry[
   });
 }
 
-const PUBLISHER = {
-  "@type": "Organization",
-  name: "Micaforge",
-  url: "https://micaforge.com/",
-  logo: "https://micaforge.com/mark.svg",
-};
+const PUBLISHER = { "@type": "Organization", "@id": ORG_ID, name: "Micaforge", url: "https://micaforge.com/" };
 
 /** Home, Docs, Guides, then whatever `tail` adds. */
 function breadcrumbs(site: URL, tail: { name: string; href: string }[]) {

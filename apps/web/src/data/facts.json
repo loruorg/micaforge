@@ -1,0 +1,176 @@
+{
+  "product": {
+    "name": "Micaforge",
+    "oneLine": "Micaforge is open-source, cookieless web analytics that counts people, AI crawlers and visits from AI answers for small software teams.",
+    "category": "Web analytics",
+    "company": "Internet Technology Services LLC",
+    "email": "support@micaforge.com",
+    "repository": "https://github.com/loruorg/micaforge",
+    "started": "2026-10-08",
+    "release": { "version": "1.0.0", "date": "2026-12-18" },
+    "licence": "AGPL-3.0 for the server and dashboard, MIT for the tracker and SDK",
+    "hosting": "Germany (netcup), behind Cloudflare",
+    "updated": "2026-12-23",
+    "integrations": ["Google Search Console", "Stripe", "Paddle", "Slack", "Discord", "Telegram", "GitHub", "Vercel log drains"],
+    "imports": ["Google Analytics", "Plausible", "Umami", "PostHog", "Simple Analytics"],
+    "rows": {
+      "licence": "AGPL-3.0, tracker MIT",
+      "selfHost": "Yes, the same build with every feature",
+      "free": "10,000 events a month, 2 sites",
+      "price": "$19 a month for 100,000 events and 10 sites",
+      "cookies": "None",
+      "aiVisits": "Yes, its own channel",
+      "aiCrawlers": "Yes, from the server log or edge middleware, checked against published IP ranges",
+      "replay": "Yes, on every plan",
+      "funnels": "Yes, on every plan",
+      "retention": "Until you delete the site"
+    }
+  },
+  "rows": [
+    { "key": "licence", "label": "Licence" },
+    { "key": "selfHost", "label": "Self-hosting" },
+    { "key": "free", "label": "Free hosted plan" },
+    { "key": "price", "label": "First paid hosted plan" },
+    { "key": "cookies", "label": "Cookies" },
+    { "key": "aiVisits", "label": "Visits from AI answers" },
+    { "key": "aiCrawlers", "label": "AI crawlers" },
+    { "key": "replay", "label": "Session replay" },
+    { "key": "funnels", "label": "Funnels" },
+    { "key": "retention", "label": "Data retention" }
+  ],
+  "competitors": {
+    "plausible": {
+      "name": "Plausible",
+      "url": "https://plausible.io/",
+      "bestFor": "A one-page dashboard that a whole team can read, hosted in the EU",
+      "checked": "2026-12-23",
+      "rows": {
+        "licence": "AGPL-3.0",
+        "selfHost": "Community Edition, without funnels, user journeys, ecommerce revenue goals, SSO and the Sites API",
+        "free": "None, 30-day trial",
+        "price": "$9 a month for 10,000 page views and 1 site",
+        "cookies": "None",
+        "aiVisits": "Yes, the AI Assistants channel",
+        "aiCrawlers": "Not reported",
+        "replay": "Not listed",
+        "funnels": "On the Business plan",
+        "retention": "No limit"
+      },
+      "sources": ["https://plausible.io/", "https://plausible.io/docs/bot-traffic-filtering", "https://plausible.io/docs/self-hosting", "https://plausible.io/changelog"]
+    },
+    "google-analytics": {
+      "name": "Google Analytics",
+      "url": "https://marketingplatform.google.com/about/analytics/",
+      "bestFor": "Teams that buy Google Ads and need its audiences and attribution",
+      "checked": "2026-12-23",
+      "rows": {
+        "licence": "Proprietary",
+        "selfHost": "No",
+        "free": "Free for standard properties",
+        "price": "Analytics 360, by quote",
+        "cookies": "First-party cookies, 2 years by default",
+        "aiVisits": "Yes, the AI Assistant channel, without AI Overviews and AI Mode",
+        "aiCrawlers": "Known bots are excluded, and the number removed is not shown",
+        "replay": "Not listed",
+        "funnels": "Yes, in Explorations",
+        "retention": "User-level data for 2 or 14 months"
+      },
+      "sources": ["https://support.google.com/analytics/answer/9888366", "https://support.google.com/analytics/answer/7667196", "https://support.google.com/analytics/answer/9756891", "https://support.google.com/analytics/answer/11397207", "https://support.google.com/analytics/answer/9327974"]
+    },
+    "umami": {
+      "name": "Umami",
+      "url": "https://umami.is/",
+      "bestFor": "A small self-hosted install under a permissive licence",
+      "checked": "2026-12-23",
+      "rows": {
+        "licence": "MIT",
+        "selfHost": "Yes, free",
+        "free": "100,000 events a month, 1 site, 6 months of data",
+        "price": "$20 a month for 1,000,000 events and 20 sites",
+        "cookies": "None",
+        "aiVisits": "Yes, the LLM channel",
+        "aiCrawlers": "Requests from known bots are dropped",
+        "replay": "Yes when self-hosted. On the Business plan when hosted, $200 a month",
+        "funnels": "Yes",
+        "retention": "6 months on Hobby, 2 years on Pro, 5 years on Business"
+      },
+      "sources": ["https://umami.is/pricing", "https://docs.umami.is/docs/faq", "https://docs.umami.is/docs/funnel", "https://github.com/umami-software/umami"]
+    },
+    "fathom": {
+      "name": "Fathom",
+      "url": "https://usefathom.com/",
+      "bestFor": "Agencies and owners of many small sites who want hosted software and email support",
+      "checked": "2026-12-23",
+      "rows": {
+        "licence": "Proprietary",
+        "selfHost": "Not offered",
+        "free": "None, 7-day trial with a card",
+        "price": "$15 a month for 100,000 page views and 50 sites",
+        "cookies": "None",
+        "aiVisits": "Yes, the AI tab",
+        "aiCrawlers": "Blocked before the dashboard, with a count of blocked requests",
+        "replay": "Not listed",
+        "funnels": "Not listed",
+        "retention": "No limit"
+      },
+      "sources": ["https://usefathom.com/pricing", "https://usefathom.com/docs/features/sources", "https://usefathom.com/docs/features/bot-detection"]
+    },
+    "simple-analytics": {
+      "name": "Simple Analytics",
+      "url": "https://www.simpleanalytics.com/",
+      "bestFor": "A plain dashboard with data stored in the Netherlands and no IP addresses collected",
+      "checked": "2026-12-23",
+      "rows": {
+        "licence": "Proprietary, tracking scripts MIT",
+        "selfHost": "Not offered",
+        "free": "5 sites, 1 month of history, badge required",
+        "price": "€20 a month for 100,000 page views and 1 user",
+        "cookies": "None",
+        "aiVisits": "As referrers. No separate report is documented",
+        "aiCrawlers": "Bots are detected and excluded",
+        "replay": "Not listed",
+        "funnels": "Not listed",
+        "retention": "1 month on Free, longer on paid plans"
+      },
+      "sources": ["https://www.simpleanalytics.com/pricing", "https://docs.simpleanalytics.com/what-we-collect", "https://github.com/simpleanalytics/scripts"]
+    },
+    "posthog": {
+      "name": "PostHog",
+      "url": "https://posthog.com/",
+      "bestFor": "Product teams that want product analytics, flags, replay and experiments at high volume",
+      "checked": "2026-12-23",
+      "rows": {
+        "licence": "MIT for the self-hosted deployment",
+        "selfHost": "Yes, without support. Paid-plan features are Cloud-only",
+        "free": "1,000,000 events a month, 1 project",
+        "price": "Usage-based: $0.00005 an event after the first 1,000,000",
+        "cookies": "A first-party cookie and localStorage by default. A cookieless setup is documented",
+        "aiVisits": "Yes, the AI channel",
+        "aiCrawlers": "Bots tab in alpha, from server or CDN logs, matched by user agent",
+        "replay": "Yes, 5,000 recordings a month free",
+        "funnels": "Yes",
+        "retention": "1 year on Free, 2 years on pay-as-you-go"
+      },
+      "sources": ["https://posthog.com/pricing", "https://posthog.com/docs/web-analytics/managing-bot-traffic", "https://posthog.com/docs/self-host", "https://posthog.com/docs/libraries/js/persistence", "https://posthog.com/docs/data/channel-type"]
+    },
+    "matomo": {
+      "name": "Matomo",
+      "url": "https://matomo.org/",
+      "bestFor": "Organisations that must host the data themselves and need the reports Google Analytics had",
+      "checked": "2026-12-23",
+      "rows": {
+        "licence": "GPL-3.0, paid plugins are separate",
+        "selfHost": "Yes, free. Funnels, replay and other premium plugins are paid",
+        "free": "None, 21-day trial",
+        "price": "$26 a month for 50,000 hits",
+        "cookies": "Yes, unless you disable them",
+        "aiVisits": "Yes, the AI Assistants report",
+        "aiCrawlers": "Requests from known AI chatbots, from server-side tracking, matched by user agent",
+        "replay": "In Cloud. A paid plugin when self-hosted",
+        "funnels": "In Cloud. A paid plugin when self-hosted",
+        "retention": "Raw data for 24 months on Cloud Business, reports without a limit"
+      },
+      "sources": ["https://matomo.org/pricing/", "https://matomo.org/matomo-cloud/", "https://matomo.org/faq/reports/ai-chatbots-overview-report/", "https://matomo.org/guide/reports/ai-assistants/", "https://matomo.org/faq/new-to-piwik/how-do-i-use-matomo-analytics-without-consent-or-cookie-banner/"]
+    }
+  }
+}

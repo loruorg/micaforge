@@ -1,0 +1,70 @@
+---
+title: "Best web analytics tools in 2026"
+h1: "Best web analytics tools in 2026"
+description: "Eight web analytics tools and the one job each does best, from Google Ads reporting to AI crawler counts. One table, sources and dates."
+answer: "There is no single best tool. Plausible is the best simple dashboard, Matomo the deepest self-hosted one, PostHog the best for products, and Google Analytics the best for Google Ads. We make Micaforge, and it is the one to pick for AI crawler data in a cookieless tool."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [google-analytics, plausible, umami, fathom, simple-analytics, posthog, matomo]
+picks:
+  - tool: plausible
+    when: "best simple dashboard"
+    text: "One page, no cookies, EU hosting and open code. It starts at {plausible.price}."
+  - tool: matomo
+    when: "best full replacement for Google Analytics"
+    text: "The widest set of reports you can run on your own server. Budget for plugins, and turn the cookies off if you do not want a banner."
+  - tool: posthog
+    when: "best for product teams"
+    text: "Events, flags, replay and experiments in one place, with a free tier of {posthog.free}."
+  - tool: umami
+    when: "best free self-hosted tool"
+    text: "MIT licence, a small footprint, and funnels and replay included."
+  - tool: fathom
+    when: "best for many sites"
+    text: "At least 50 sites and unlimited members on each plan, from {fathom.price}."
+  - tool: simple-analytics
+    when: "best for minimal data"
+    text: "No IP address and no visitor identifier. The price of that is fewer reports."
+  - tool: google-analytics
+    when: "best with Google Ads"
+    text: "Audiences and conversions flow into Google Ads, and the standard version costs nothing. It uses cookies, and it keeps user-level data for at most 14 months."
+  - tool: micaforge
+    when: "best for AI crawler data"
+    text: "Crawlers by name, purpose and page, checked against published IP ranges, beside the visits AI answers send. It is new: version 1.0.0 is from December 2026, and there is no uptime promise."
+faq:
+  - q: "Which web analytics tools are free?"
+    a: "Google Analytics is free for standard properties. Umami, PostHog, Simple Analytics and Micaforge have free hosted plans with limits. Umami, Matomo, Plausible Community Edition, PostHog and Micaforge are free to self-host."
+  - q: "Which tools work without cookies?"
+    a: "Plausible, Umami, Fathom, Simple Analytics and Micaforge set none. Matomo and PostHog can be set up that way. Google Analytics uses first-party cookies."
+  - q: "Which tools show visits from ChatGPT?"
+    a: "Google Analytics, Plausible, Umami, Fathom, PostHog, Matomo and Micaforge group them. In Simple Analytics they appear as referrers."
+  - q: "Which tools show AI crawlers such as GPTBot?"
+    a: "Micaforge reports them. PostHog does in a Bots tab that is in alpha. Matomo reports requests from AI chatbots. All three need server-side data, because crawlers do not run the script."
+  - q: "What should a small SaaS team choose?"
+    a: "Start with the public site and choose a cookieless tool for it. Add product analytics later, inside the app, when you have enough users to learn from."
+---
+
+## How we chose
+
+We picked the tools that people compare most often when they leave Google Analytics, and read
+each vendor's price page and docs in December 2026. We did not run a speed test or a traffic
+test, so you will find no scores here. Each tool gets the one job where its published facts
+give it the strongest case.
+
+We make one of the eight. To keep that honest, the table uses the same ten questions for
+each tool, and each source is linked below with the date we read it.
+
+## Four questions that narrow the list
+
+Do you buy Google Ads? If you do, keep Google Analytics or its conversion tag, whatever else
+you add.
+
+Can you run a server, and will you still update it in a year? If not, cross out the
+self-hosted options and compare hosted prices at your real traffic.
+
+Do people sign in? Product analytics needs to know the person. Web analytics does not, and a
+tool that never knows is easier to explain in a privacy policy.
+
+Do your pages feed AI answers? Docs, guides and price pages get read by crawlers long before
+a person arrives. If you want to see that, only the tools with server-side bot data can show
+it.

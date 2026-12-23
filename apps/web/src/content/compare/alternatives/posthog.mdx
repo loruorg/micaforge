@@ -1,0 +1,51 @@
+---
+title: "PostHog alternatives for web analytics"
+h1: "PostHog alternatives for web analytics"
+description: "PostHog alternatives for teams that mainly need web analytics: smaller scripts, no cookies by default, and self-hosting with every feature."
+answer: "If you use PostHog mostly for page views, a web analytics tool does the job with less setup. Plausible is the simplest. Umami is the lightest to self-host. Matomo has the most reports. Micaforge keeps funnels, flags and replay in one cookieless tool."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [posthog, plausible, umami, matomo]
+picks:
+  - tool: plausible
+    when: "only marketing opens it"
+    text: "A writer or a founder can read Plausible without a lesson. Funnels are on the Business plan. You lose replay, flags and SQL, and with them most of the reasons to need an engineer."
+  - tool: umami
+    when: "you want a small server"
+    text: "PostHog lists 4 vCPU and 16 GB of memory as the minimum for its self-hosted version, and does not support it. Umami runs on a fraction of that and has funnels, journeys and replay."
+  - tool: matomo
+    when: "you need formal web reports"
+    text: "Matomo has scheduled reports, segments, goals and ecommerce in a layout that web analysts know. Funnels and session recording are paid plugins on your own server."
+  - tool: micaforge
+    when: "you want the set without the cookie"
+    text: "Micaforge has funnels, retention, replay, flags, experiments and errors, and its tracker sets no cookie. All of it is in the self-hosted build. PostHog's versions of these tools are deeper and have been in use for years."
+faq:
+  - q: "Is there a cheaper alternative to PostHog?"
+    a: "At small volume nothing is cheaper, because the free tier is {posthog.free}. Costs grow with events, recordings and flag requests, so an app with heavy use should model all three."
+  - q: "Can I replace PostHog feature flags?"
+    a: "Micaforge has flags and experiments, with rollouts and variants. Plausible and Umami do not list them. If flags guard your releases, move them last and one at a time."
+  - q: "Do I have to choose one tool?"
+    a: "No. Keep PostHog in the product and put a cookieless script on the public pages. You then ask for consent inside the app, where people have an account."
+  - q: "Which alternatives show AI crawlers?"
+    a: "Matomo reports requests from AI chatbots, and Micaforge reports AI crawlers. PostHog has its own Bots tab in alpha. Plausible and Umami do not report them."
+  - q: "Can I move my events?"
+    a: "Micaforge imports PostHog events from a file or from its API."
+---
+
+## Look at what you use
+
+Open PostHog and list the insights that someone viewed in the last thirty days. Two patterns
+are common. In the first, the list holds page views, referrers and one sign-up funnel. A web
+analytics tool replaces that in an afternoon.
+
+In the second, the list holds cohorts of paying accounts, flags in the code and replays
+linked from support tickets. No tool on this page replaces all of that well, and a move will
+cost more than it saves.
+
+## Watch the autocapture
+
+PostHog can record clicks without a line of code, and teams often rely on such events without
+knowing it. Web analytics tools expect you to name the events you care about. Before you
+switch, write the list of events, name each one, and add them to the new tool first.
+
+For a direct comparison, see [Micaforge vs PostHog](/vs/posthog/).

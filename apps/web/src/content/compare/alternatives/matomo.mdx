@@ -1,0 +1,53 @@
+---
+title: "Matomo alternatives in 2026"
+h1: "Matomo alternatives"
+description: "Alternatives to Matomo for teams tired of plugins, upgrades or a long menu. Self-hosted and hosted options, with prices and AI reports."
+answer: "Plausible replaces Matomo when you use a tenth of it. Umami is the free self-hosted choice with funnels included. PostHog fits a product team. Micaforge includes the features Matomo sells as plugins, and it is the other tool here with detailed AI request reports."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [matomo, plausible, umami, posthog]
+picks:
+  - tool: plausible
+    when: "the menu is the problem"
+    text: "Plausible puts the common reports on one page and sets no cookie, so there is no privacy checklist to maintain. It costs {plausible.price}."
+  - tool: umami
+    when: "plugin prices are the problem"
+    text: "On your own server, Matomo's funnels and session recording are paid plugins. Umami includes both features in the free MIT build. It has no tag manager and fewer reports."
+  - tool: posthog
+    when: "the product team took over"
+    text: "PostHog joins web and product data and adds flags and experiments. Self-hosting is not supported by the vendor, so treat it as a hosted tool."
+  - tool: micaforge
+    when: "you want AI reports without the add-ons"
+    text: "Matomo and Micaforge both count AI requests from server-side data. Micaforge splits crawlers by purpose, such as training or search, and checks them against published IP ranges. Funnels, replay and experiments are in the free build."
+faq:
+  - q: "Is there a free alternative to Matomo with funnels?"
+    a: "Umami and Micaforge include funnels in their free self-hosted builds. PostHog includes them in its free tier."
+  - q: "Which alternative replaces the Matomo tag manager?"
+    a: "None of these four has one. Keep Matomo's tag manager, or put the few tags you need in the page template."
+  - q: "Can I import Matomo data?"
+    a: "Micaforge has no Matomo importer. Matomo lets you export reports, and on your own server you hold the database, so keep it as an archive."
+  - q: "Is Matomo Cloud cheaper than the alternatives?"
+    a: "Compare like with like. Matomo Cloud is {matomo.price}, and a hit there includes page views, events and downloads. Plausible and Micaforge count page views and custom events."
+  - q: "Which one works on shared PHP hosting?"
+    a: "Matomo. The others need Node.js, Elixir or Docker. If shared hosting is all you have, stay, or use a hosted plan."
+---
+
+## Three costs that a price list hides
+
+The first is upgrades. A self-hosted Matomo with several plugins needs each one to support the
+new version before you can move. Count the evenings that took last year.
+
+The second is archiving. On large sites Matomo needs a scheduled job to build its reports. If
+yours often runs late, a tool on a columnar database, such as Plausible, PostHog or Micaforge,
+answers the same query from the raw events.
+
+The third is privacy settings. Matomo can run without cookies, but someone has to set it up
+and check it. Tools with no cookie at all remove that task.
+
+## When to stay
+
+Stay if you depend on the tag manager, on custom reports that people open each week, or on
+a plugin with no equal elsewhere. Stay too if Matomo is in an approved list that took a year
+to get through. The features here will not repay that work.
+
+[Micaforge vs Matomo](/vs/matomo/) compares the two in full.

@@ -1,0 +1,46 @@
+---
+title: "Plausible alternatives in 2026"
+h1: "Plausible alternatives"
+description: "Four alternatives to Plausible, by reason for leaving: price, funnels on your own server, more sites, or AI crawler reports. Prices checked."
+answer: "Umami is the closest free swap if you self-host. Fathom costs less per page view when you own many sites. Matomo has the most reports. Micaforge fits if you want AI crawlers counted and every feature in the self-hosted build."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [plausible, umami, fathom, matomo]
+picks:
+  - tool: umami
+    when: "you want to self-host for free"
+    text: "Umami has funnels, journeys, revenue and session replay in the self-hosted build, under the MIT licence. Plausible's self-hosted version is the {plausible.selfHost}. The dashboard is as easy to read."
+  - tool: fathom
+    when: "you have many small sites"
+    text: "Fathom starts at {fathom.price}. Plausible starts at {plausible.price}, and its price grows with sites as well as page views. Fathom is closed source and cannot be self-hosted."
+  - tool: matomo
+    when: "you outgrew one page of reports"
+    text: "Matomo has custom reports, segments, form and media analytics and a tag manager. Expect a day of setup and a longer menu. Turn its cookies off if you left Google Analytics because of them."
+  - tool: micaforge
+    when: "you want to see the AI crawlers"
+    text: "Plausible's own docs send you to server logs or your CDN for GPTBot and ClaudeBot. Micaforge reads those logs and shows each crawler, the pages it fetched and the people who came back from AI answers. It is the youngest tool on this page: version 1.0.0 is from December 2026."
+faq:
+  - q: "Is there a free alternative to Plausible?"
+    a: "Umami, Matomo and Micaforge are free to self-host. For hosted plans, Umami gives {umami.free}. Micaforge gives {micaforge.free}."
+  - q: "What is missing from Plausible Community Edition?"
+    a: "Plausible lists funnels, user journeys, ecommerce revenue goals, SSO and the Sites API as Cloud features. It publishes the Community Edition twice a year."
+  - q: "Can I take my Plausible data with me?"
+    a: "Plausible exports your stats as CSV files. Micaforge imports those files."
+  - q: "Which alternative is also hosted in the EU?"
+    a: "Matomo Cloud stores data in Frankfurt, Germany. Micaforge's hosted server is in Germany too, with Cloudflare in front of it and a US company as the operator."
+  - q: "Should I leave Plausible at all?"
+    a: "If your team reads one page of numbers each week and nobody asks for more, no. Plausible does that well, and it reports visits from AI assistants."
+---
+
+## Before you switch
+
+Write down why you want to leave. Price, a missing report and a feature that is not in the
+Community Edition each point to a different tool, and only one of them is fixed by a plan
+change. Plausible's Business plan has funnels, for example. If funnels are the only gap, an
+upgrade costs less time than a move.
+
+Then check the bill at your own traffic. Plausible counts page views and custom events. So do
+Umami and Micaforge, but the steps between plans are in different places. A site with 90,000
+page views a month pays for 100,000 at one vendor and for a million at another.
+
+[Micaforge vs Plausible](/vs/plausible/) compares those two row by row.

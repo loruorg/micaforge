@@ -1,0 +1,51 @@
+---
+title: "Micaforge vs PostHog"
+h1: "Micaforge vs PostHog"
+description: "PostHog is a product platform with a large free tier. Micaforge is cookieless web analytics with AI crawler reports. What each does better."
+answer: "Choose PostHog if signed-in product usage is what you measure and you want analytics, flags, replay and experiments from one mature vendor. Choose Micaforge if you mainly measure a public site, want no cookies by default, or want to self-host every feature."
+published: 2026-12-24
+updated: 2026-12-24
+tools: [posthog]
+faq:
+  - q: "Is PostHog free?"
+    a: "PostHog's free tier covers {posthog.free}. Above that you pay by usage. For most small sites it costs nothing."
+  - q: "Does PostHog track AI crawlers?"
+    a: "It has a Bots tab in Web Analytics that shows crawlers, categories and paths. PostHog's docs call it an alpha that is rolling out. You must forward server or CDN logs, as with Micaforge. Its docs describe matching by user agent."
+  - q: "Can I self-host PostHog?"
+    a: "Yes, with Docker Compose. PostHog says that self-hosted installs are officially unsupported and that paid-plan features are Cloud-only. It lists 4 vCPU and 16 GB of memory as the minimum."
+  - q: "Does PostHog need a cookie banner?"
+    a: "By default its script stores an identifier in a cookie and in localStorage. PostHog documents a cookieless setup. Micaforge's tracker sets no cookie in any setup."
+  - q: "Can I import PostHog events?"
+    a: "Yes, from an export file or through PostHog's API."
+  - q: "Can I use both?"
+    a: "Yes. A common split is PostHog inside the app, where users sign in, and a cookieless tool on the public site and docs."
+---
+
+## Where PostHog is better
+
+PostHog is much larger. It adds a data warehouse, surveys, SQL over all your data and
+libraries for many languages. If your question is "which feature do paying accounts stop
+using in week three?", PostHog is built for it.
+
+The free tier is also hard to beat. A million events a month is one hundred times
+Micaforge's free plan.
+
+## Where Micaforge is better
+
+Micaforge starts from the public site. A marketer can open it and read sources, pages and AI
+answers without building an insight first.
+
+The crawler reports go further in two places. Micaforge checks a crawler's address against
+the ranges its operator publishes, so a scraper that only calls itself GPTBot is marked as
+spoofed. It also puts crawler fetches and AI visits side by side for each URL. PostHog's page
+on bot traffic describes neither.
+
+Self-hosting is the last difference. PostHog keeps paid features in its Cloud. Micaforge's
+self-hosted build has every feature and is tuned for a 4 GB machine.
+
+## How to decide
+
+Look at where your events come from. If most of them happen after sign-in, take PostHog. If
+most are page views on docs, a blog and landing pages, a web analytics tool will show you the
+answer with less setup. The [PostHog import guide](/docs/migrating/from-posthog/) lists the
+fields that carry over.
