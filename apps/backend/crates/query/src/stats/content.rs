@@ -47,6 +47,8 @@ pub struct BreakdownRow {
     pub bounce_rate: Option<f64>,
     /// Mean engagement per session in seconds. Absent for agents.
     pub avg_duration_s: Option<f64>,
+    /// Median engagement per session in seconds. Absent for agents.
+    pub median_duration_s: Option<f64>,
     /// This row's share of the ranked metric across every row, 0 to 1.
     ///
     /// The denominator is every group the query produced, not just this page of
@@ -62,6 +64,7 @@ struct BreakdownRawRow {
     pageviews: u64,
     bounce_rate: f64,
     avg_duration_s: f64,
+    median_duration_s: f64,
     share: f64,
 }
 
@@ -116,6 +119,7 @@ fn rank_column(metrics: &[Metric]) -> &'static str {
         Some(Metric::Pageviews) | Some(Metric::Events) => "pageviews",
         Some(Metric::BounceRate) => "bounce_rate",
         Some(Metric::AvgDuration) => "avg_duration_s",
+        Some(Metric::MedianDuration) => "median_duration_s",
         _ => "visitors",
     }
 }
@@ -149,7 +153,8 @@ pub async fn breakdown(
         Audience::Human => {
             let (sub, params) = sessions_subquery(env, Some(dimension), None)?;
             let sql = format!(
-                "SELECT key, visitors, sessions, pageviews_total AS pageviews, bounce_rate, avg_duration_s,
+                "SELECT key, visitors, sessions, pageviews_total AS pageviews, bounce_rate,
+       avg_duration_s, median_duration_s,
        toFloat64(ifNull(visitors / nullIf(sum(visitors) OVER (), 0), 0)) AS share
 FROM (
   SELECT
@@ -160,7 +165,8 @@ FROM (
     -- shadow the source column for the two expressions below.
     toUInt64(sum(pageviews)) AS pageviews_total,
     {bounce} AS bounce_rate,
-    {duration} AS avg_duration_s
+    {duration} AS avg_duration_s,
+    {median} AS median_duration_s
   FROM ({sub})
   GROUP BY key
 )
@@ -168,6 +174,7 @@ ORDER BY {rank} DESC, key ASC
 LIMIT {limit} OFFSET {offset}",
                 bounce = f64_of(Metric::BounceRate.select_expr()),
                 duration = f64_of(Metric::AvgDuration.select_expr()),
+                median = f64_of(Metric::MedianDuration.select_expr()),
                 limit = env.limit.clamp(1, 10_000),
                 offset = env.offset(),
             );
@@ -182,6 +189,7 @@ LIMIT {limit} OFFSET {offset}",
                     pageviews: r.pageviews,
                     bounce_rate: Some(round2(r.bounce_rate)),
                     avg_duration_s: Some(round2(r.avg_duration_s)),
+                    median_duration_s: Some(round2(r.median_duration_s)),
                     share: round2(r.share * 100.0) / 100.0,
                 })
                 .collect())
@@ -269,6 +277,7 @@ fn counted_row(dimension: &Dimension, r: CountedRawRow) -> BreakdownRow {
         pageviews: r.pageviews,
         bounce_rate: None,
         avg_duration_s: None,
+        median_duration_s: None,
         share: round2(r.share * 100.0) / 100.0,
     }
 }
@@ -297,6 +306,9 @@ pub struct PageRow {
     /// Mean engagement time on this page, in seconds. See the note on
     /// attribution in [`pages`].
     pub avg_time_s: f64,
+    /// Median time a visit gave this page, in seconds, over the visits that
+    /// reported one.
+    pub median_time_s: f64,
     /// Mean furthest scroll depth reached, as a percentage, over the hits that
     /// reported one.
     pub avg_scroll_pct: f64,
@@ -312,6 +324,7 @@ struct PageRawRow {
     exits: u64,
     bounce_rate: f64,
     avg_time_s: f64,
+    median_time_s: f64,
     avg_scroll_pct: f64,
 }
 
@@ -348,7 +361,7 @@ pub async fn pages(ch: &Ch, env: &QueryEnvelope) -> Result<Vec<PageRow>> {
       timestamp,
       kind,
       scroll_pct,
-      duration_ms,
+      {engaged} AS engaged_ms,
       if(kind = 'pageview',
          lagInFrame(pathname) OVER (PARTITION BY session_id ORDER BY timestamp ASC
                                     ROWS BETWEEN 1 PRECEDING AND CURRENT ROW),
@@ -359,6 +372,7 @@ pub async fn pages(ch: &Ch, env: &QueryEnvelope) -> Result<Vec<PageRow>> {
       max(toUInt8({opens})) OVER (PARTITION BY session_id) AS s_counts
     FROM events
     WHERE {scope}",
+        engaged = micaforge_core::ENGAGED_MS,
         opens = micaforge_core::OPENS_SESSION,
     );
 
@@ -372,7 +386,7 @@ pub async fn pages(ch: &Ch, env: &QueryEnvelope) -> Result<Vec<PageRow>> {
 
     let sql = format!(
         "SELECT core.path, core.title, core.pageviews, core.visitors, core.entries, core.exits,
-       core.bounce_rate, {time_s} AS avg_time_s, core.avg_scroll_pct
+       core.bounce_rate, {time_s} AS avg_time_s, {median_s} AS median_time_s, core.avg_scroll_pct
 FROM (
   SELECT
     pathname AS path,
@@ -389,11 +403,16 @@ FROM (
   GROUP BY pathname
 ) AS core
 LEFT JOIN (
-  SELECT time_path AS tpath, toUInt64(sum(duration_ms)) AS time_ms
+  SELECT tpath, toUInt64(sum(visit_ms)) AS time_ms,
+         quantileExactIf(0.5)(visit_ms, visit_ms > 0) AS median_ms
   FROM (
+    SELECT session_id, time_path AS tpath, toUInt64(sum(engaged_ms)) AS visit_ms
+    FROM (
 {hits}
+    )
+    WHERE time_path != ''
+    GROUP BY session_id, tpath
   )
-  WHERE time_path != ''
   GROUP BY tpath
 ) AS timed ON timed.tpath = core.path
 ORDER BY core.pageviews DESC, core.path ASC
@@ -402,6 +421,7 @@ LIMIT {limit} OFFSET {offset}",
         time_s = f64_of(
             "round(toFloat64(timed.time_ms) / 1000 / nullIf(toFloat64(core.pageviews), 0), 1)"
         ),
+        median_s = f64_of("round(ifNotFinite(toFloat64(timed.median_ms), 0) / 1000, 1)"),
         limit = env.limit.clamp(1, 10_000),
         offset = env.offset(),
     );
@@ -418,6 +438,7 @@ LIMIT {limit} OFFSET {offset}",
             exits: r.exits,
             bounce_rate: round2(r.bounce_rate),
             avg_time_s: round2(r.avg_time_s),
+            median_time_s: round2(r.median_time_s),
             avg_scroll_pct: round2(r.avg_scroll_pct),
         })
         .collect())
@@ -443,6 +464,8 @@ pub struct ChannelRow {
     pub bounce_rate: f64,
     /// Mean engagement per session, in seconds.
     pub avg_duration_s: f64,
+    /// Median engagement per session, in seconds.
+    pub median_duration_s: f64,
     /// Share of all visitors, 0 to 1.
     pub share: f64,
 }
@@ -530,6 +553,7 @@ pub async fn sources(ch: &Ch, env: &QueryEnvelope) -> Result<SourcesTree> {
 
     let channels_sql = format!(
         "SELECT key AS channel, visitors, sessions, pageviews_total AS pageviews, bounce_rate, avg_duration_s,
+       median_duration_s,
        toFloat64(ifNull(visitors / nullIf(sum(visitors) OVER (), 0), 0)) AS share
 FROM (
   SELECT toString(channel) AS key,
@@ -538,7 +562,8 @@ FROM (
          -- see the note in stats/overview.rs.
          toUInt64(sum(pageviews)) AS pageviews_total,
          {bounce} AS bounce_rate,
-         {duration} AS avg_duration_s
+         {duration} AS avg_duration_s,
+         {median} AS median_duration_s
   FROM ({sub})
   GROUP BY key
 )
@@ -546,6 +571,7 @@ ORDER BY visitors DESC, channel ASC
 LIMIT {COMPOSITE_TOP_N}",
         bounce = f64_of(Metric::BounceRate.select_expr()),
         duration = f64_of(Metric::AvgDuration.select_expr()),
+        median = f64_of(Metric::MedianDuration.select_expr()),
     );
 
     #[derive(Debug, Row, Deserialize)]
@@ -556,6 +582,7 @@ LIMIT {COMPOSITE_TOP_N}",
         pageviews: u64,
         bounce_rate: f64,
         avg_duration_s: f64,
+        median_duration_s: f64,
         share: f64,
     }
 
@@ -569,6 +596,7 @@ LIMIT {COMPOSITE_TOP_N}",
             pageviews: r.pageviews,
             bounce_rate: round2(r.bounce_rate),
             avg_duration_s: round2(r.avg_duration_s),
+            median_duration_s: round2(r.median_duration_s),
             share: round2(r.share * 100.0) / 100.0,
         })
         .collect();

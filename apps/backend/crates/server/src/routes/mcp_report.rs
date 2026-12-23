@@ -22,6 +22,7 @@ pub fn tools() -> Vec<Value> {
         "events",
         "bounce_rate",
         "avg_duration",
+        "median_duration",
         "views_per_session",
         "revenue",
         "answer_arrivals",
@@ -39,7 +40,7 @@ metric or dimension, `limit` and `offset` paging, a totals row, the comparison w
 row's `previous` values) and the `audience` toggle. A session counts under every combination \
 of values it touched. Rows come back as arrays in the order of `dimensions` and `metrics`. \
 Metrics per audience: human: visitors, sessions, pageviews, events, bounce_rate, avg_duration, \
-views_per_session, revenue, answer_arrivals, conversions and conversion_rate (these two need \
+median_duration, views_per_session, revenue, answer_arrivals, conversions and conversion_rate (these two need \
 `goal`); agent: agent_fetches, agent_bytes, unique_agents, visitors (agents), sessions \
 (fetching hosts), pageviews (fetches); all: visitors, sessions, pageviews, agent_fetches, \
 agent_bytes, unique_agents. Call `get_site_schema` for the event names, `props.<key>` keys \

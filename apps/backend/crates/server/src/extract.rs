@@ -61,7 +61,7 @@ use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::Response;
 use axum_extra::extract::cookie::CookieJar;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
 use serde::Deserialize;
 use subtle::ConstantTimeEq;
@@ -825,7 +825,7 @@ impl FromRequestParts<AppState> for SiteOrShare {
     }
 }
 
-/// The metrics a shared panel may be drawn in: the overview's own six.
+/// The metrics a shared panel may be drawn in: the overview's own.
 ///
 /// Revenue, conversions and the agent metrics each belong to another panel, or
 /// to none a share link can open.
@@ -835,6 +835,7 @@ const SHARE_METRICS: &[&str] = &[
     "pageviews",
     "bounce_rate",
     "avg_duration",
+    "median_duration",
     "views_per_session",
 ];
 
@@ -1000,12 +1001,21 @@ impl FromRequestParts<AppState> for Envelope {
             None => Tz::from_str(&site.timezone).unwrap_or(chrono_tz::UTC),
         };
 
-        let range = time::resolve_range(
+        let mut range = time::resolve_range(
             trimmed(raw.range.as_deref()).as_deref(),
             trimmed(raw.start.as_deref()).as_deref(),
             trimmed(raw.end.as_deref()).as_deref(),
             tz,
         )?;
+        // `all` starts where the site's record does.
+        let whole_record = range.start == DateTime::<Utc>::UNIX_EPOCH;
+        if whole_record {
+            if let Some(first) =
+                micaforge_query::stats::first_hit(&state.ch, site.site_id_u16()).await?
+            {
+                range = time::since_first_hit(&range, first);
+            }
+        }
 
         let granularity = match trimmed(raw.granularity.as_deref()) {
             // A fine granularity over a long range is coarsened until the series
@@ -1015,6 +1025,8 @@ impl FromRequestParts<AppState> for Envelope {
         };
 
         let compare = match trimmed(raw.compare.as_deref()) {
+            // Nothing came before the whole record.
+            _ if whole_record => Compare::None,
             Some(name) => Compare::parse(&name)?,
             None => Compare::None,
         };

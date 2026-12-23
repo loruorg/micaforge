@@ -618,7 +618,7 @@ ORDER BY timestamp DESC LIMIT 1"
     let facets = error_facets(ch, env, &narrow).await?;
 
     let bucket = crate::sql::bucket_millis(env.granularity, env.range.tz, "timestamp");
-    let series = fetch_all::<SeriesRawRow>(
+    let rows = fetch_all::<SeriesRawRow>(
         ch,
         "error_series",
         &format!(
@@ -627,10 +627,8 @@ GROUP BY t ORDER BY t ASC"
         ),
         &params,
     )
-    .await?
-    .into_iter()
-    .map(|r| super::Bucket { t: r.t, v: r.v })
-    .collect();
+    .await?;
+    let series = super::overview::on_axis(env, rows.into_iter().map(|r| (r.t, r.v)), Some(0.0));
 
     let sessions = fetch_all::<SessionRawRow>(
         ch,

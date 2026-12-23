@@ -323,6 +323,13 @@ audience    human|agent|all           (default human — the toggle that makes t
 limit,page  pagination for list endpoints
 ```
 
+`range=all` starts on the day of the site's first event or crawler fetch, and takes no
+comparison. `compare=previous` is the same stretch of the calendar one period earlier, up to
+the same time of day: `today` until 10:00 against yesterday until 10:00, `7d` against the
+seven days before with the same weekdays in place, `mtd` against the same days of the month
+before, `ytd` and `12mo` against the year before. A window that does not start at midnight in
+`tz` (`24h`, two timestamps) is compared with the equal length right before it.
+
 ### 3.2 Filter shape
 
 ```ts
@@ -357,7 +364,8 @@ Every other condition matches single events. Goal and funnel step conditions alw
 match single events. An AI agent fetch has no visit, so its own row decides.
 
 A breakdown, report or session list reads these dimensions the same way: a visit counts
-under its first event's value. A hit whose `channel` is `internal` (a referrer on one of
+under its first event's value. A visit whose first event reads `internal` counts, and is
+filtered, as `direct`: the site did not send itself a visitor, so the source is unknown. A hit whose `channel` is `internal` (a referrer on one of
 the site's own hosts, its `www.` and sub-domains and `settings.domains` included, or a
 checkout or sign-in host handing the visitor back) names no source: `source`,
 `referrer_host` and `referrer` read empty for it. Ingest stores it with an empty
@@ -365,6 +373,20 @@ checkout or sign-in host handing the visitor back) names no source: `source`,
 
 Rates are percentages, 0 to 100 (`bounce_rate`, `conversion_rate`, `verified_pct`,
 `exit_rate`, `rate`, `delta_pct`). A `share` or `drop_off` is a fraction, 0 to 1.
+
+A hit with no referrer and a `utm_source` that names a known answer engine, search engine,
+social network or webmail, by host (`chatgpt.com`) or by name (`perplexity`), takes that
+place's channel and source. Any other `utm_source` with no referrer is a `referral`.
+
+Engaged time counts at most 30 minutes for each hit that reports it, so a tab left open does
+not read as a day on the page. `median_duration` is the middle session over the sessions
+that reported a time; `avg_duration` is the mean over all of them.
+
+A time series has a bucket for every step of its window, the empty ones too: a count reads
+`0` there and a rate reads `null`. `visitors`, `sessions` and `pageviews` follow `audience`,
+with the meanings `/api/stats/overview` gives them; the session-quality metrics
+(`bounce_rate`, `avg_duration`, `median_duration`, `views_per_session`) have no buckets
+outside `human`; every other metric names its own trace. `compare` is aligned by position.
 
 A time series may end in a bucket that has not ended yet. Clients draw it marked
 "So far" and read no peak, rise or fall from it.
@@ -427,7 +449,8 @@ address gets `429` before verification.
 
 **Analytics read** (all take the envelope)
 ```
-GET /api/stats/overview          totals + deltas: visitors, sessions, pageviews, bounce, avg_duration, views_per_session
+GET /api/stats/overview          totals + deltas: visitors, sessions, pageviews, bounce, avg_duration,
+                                 median_duration, views_per_session
 GET /api/stats/timeseries        bucketed series for any metric, plus the compare series
 GET /api/stats/breakdown         ?dimension=…  ranked rows with metrics + share
 GET /api/stats/report            ?dimensions=a,b (0–4) &metrics=x,y (1–10) &having=[{metric,op,value}]
@@ -632,7 +655,7 @@ What a share credential may read. `GET` only; any request with `filters`, `segme
 | endpoint | needs scope |
 |---|---|
 | `GET /api/stats/overview` (audience `human`) | `overview` |
-| `GET /api/stats/timeseries` (audience `human`; metric one of visitors, sessions, pageviews, bounce_rate, avg_duration, views_per_session) | `overview` |
+| `GET /api/stats/timeseries` (audience `human`; metric one of visitors, sessions, pageviews, bounce_rate, avg_duration, median_duration, views_per_session) | `overview` |
 | `GET /api/stats/breakdown?dimension=pathname` (audience `human`, same metrics) | `pages` |
 | `GET /api/stats/breakdown?dimension=channel` (audience `human`, same metrics) | `sources` |
 | `GET /api/agents/overview`, `GET /api/agents/timeseries` | `agents` |

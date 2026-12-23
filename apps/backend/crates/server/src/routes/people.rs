@@ -687,10 +687,11 @@ async fn session_context(
         return Ok(Vec::new());
     }
 
-    let sql = "SELECT session_id, \
+    let sql = format!(
+        "SELECT session_id, \
                       toUInt64(countIf(kind = 'pageview')) AS pv, \
                       toUInt64(count()) AS ev, \
-                      toUInt64(sum(duration_ms)) AS engaged, \
+                      toUInt64(sum({engaged})) AS engaged, \
                       argMax(identified_id, timestamp) AS ident, \
                       any(toString(device_type)) AS dev, \
                       any(toString(browser)) AS brw, \
@@ -701,13 +702,15 @@ async fn session_context(
                  AND timestamp >= toDateTime64(?, 3, 'UTC') \
                  AND timestamp < toDateTime64(?, 3, 'UTC') \
                  AND has(?, session_id) \
-               GROUP BY session_id";
+               GROUP BY session_id",
+        engaged = micaforge_core::ENGAGED_MS,
+    );
 
     // The id list is bound as a ClickHouse array by the driver, after the three
     // scalar parameters `bind_all` writes, which is the order the placeholders
     // appear in.
     let query = bind_all(
-        st.ch.client().query(sql),
+        st.ch.client().query(&sql),
         &[
             Param::U16(site),
             Param::Str(fmt_ts(from)),

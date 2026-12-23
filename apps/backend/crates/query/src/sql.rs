@@ -28,7 +28,7 @@
 //! | `visitors` | distinct daily visitor hashes | distinct named agents | both, agents counted as one "visitor" per agent |
 //! | `sessions` | distinct session ids | distinct fetching hosts (`ip_hash` per agent) | both |
 //! | `pageviews` | `pageview` events | fetches | both, one fetch counted as one view |
-//! | `bounce_rate`, `avg_duration`, `views_per_session` | measured | **not reported** — a crawler has no session to bounce out of | measured over the human half only |
+//! | `bounce_rate`, `avg_duration`, `median_duration`, `views_per_session` | measured | **not reported** — a crawler has no session to bounce out of | **not reported** — it would be one population's rate beside two populations' count |
 //! | `agent_fetches`, `agent_bytes`, `unique_agents` | **not reported** | measured | measured over the agent half only |
 //!
 //! A report that cannot answer a metric for the selected audience returns
@@ -547,6 +547,14 @@ fn describes_visit(d: &Dimension) -> bool {
     )
 }
 
+/// A dimension's expression where the row stands for the visit it opened.
+fn visit_expr(d: &Dimension) -> (String, Vec<String>) {
+    match d {
+        Dimension::Channel => (micaforge_core::VISIT_CHANNEL.to_string(), Vec::new()),
+        _ => d.column_expr(),
+    }
+}
+
 /// One condition. With `visits`, a condition on a [`describes_visit`] dimension
 /// keeps every event of each visit whose first event in the window matches.
 /// Without it (goals, funnel steps) every condition matches single events.
@@ -557,13 +565,14 @@ fn compile_leaf(
     params: &mut Vec<Param>,
 ) -> Result<String> {
     let first = params.len();
-    let row = compile_row_leaf(f, source, params)?;
-    let Some(v) = visits.filter(|_| describes_visit(&f.dimension)) else {
-        return Ok(row);
+    let visits = visits.filter(|_| {
+        describes_visit(&f.dimension)
+            && matches!(source, Source::One(Table::Events) | Source::Union)
+    });
+    let Some(v) = visits else {
+        return compile_row_leaf(f, f.dimension.column_expr(), source, params);
     };
-    if !matches!(source, Source::One(Table::Events) | Source::Union) {
-        return Ok(row);
-    }
+    let row = compile_row_leaf(f, visit_expr(&f.dimension), source, params)?;
 
     // `argMin` takes the condition's value on each visit's earliest event, in
     // one grouped pass with no sort. Only `session_id` is selected, so no alias
@@ -596,8 +605,14 @@ fn compile_leaf(
     Ok(in_visits)
 }
 
-/// One condition on one row.
-fn compile_row_leaf(f: &Filter, source: Source, params: &mut Vec<Param>) -> Result<String> {
+/// One condition on one row, over the dimension's expression and its bind
+/// parameters.
+fn compile_row_leaf(
+    f: &Filter,
+    (expr, key_params): (String, Vec<String>),
+    source: Source,
+    params: &mut Vec<Param>,
+) -> Result<String> {
     f.validate()?;
 
     if !dimension_available(&f.dimension, source) {
@@ -611,7 +626,6 @@ fn compile_row_leaf(f: &Filter, source: Source, params: &mut Vec<Param>) -> Resu
         ));
     }
 
-    let (expr, key_params) = f.dimension.column_expr();
     for k in key_params {
         params.push(Param::Str(k));
     }
@@ -1116,7 +1130,7 @@ struct RollupKey {
 
 impl RollupKey {
     fn of(d: &Dimension, alias: String) -> Self {
-        let (expr, params) = d.column_expr();
+        let (expr, params) = visit_expr(d);
         RollupKey {
             alias,
             expr,
@@ -1167,6 +1181,11 @@ fn rollup(
     // one level down for the reason given above; `key_at` is the event time
     // under a name no session-level alias shadows.
     inner_extras.push("timestamp AS key_at".to_string());
+    inner_extras.push(format!(
+        "{} AS visit_channel",
+        micaforge_core::VISIT_CHANNEL
+    ));
+    inner_extras.push(format!("{} AS engaged_ms", micaforge_core::ENGAGED_MS));
     for (alias, column) in [
         ("first_source", Dimension::Source),
         ("first_referrer_host", Dimension::ReferrerHost),
@@ -1216,7 +1235,7 @@ fn rollup(
   argMin(pathname, timestamp) AS entry_path,
   argMax(pathname, timestamp) AS exit_path,
   any(hostname) AS hostname,
-  argMin(toString(channel), key_at) AS channel,
+  argMin(visit_channel, key_at) AS channel,
   argMin(first_source, key_at) AS source,
   argMin(first_referrer_host, key_at) AS referrer_host,
   argMin(utm_source, key_at) AS utm_source,
@@ -1230,7 +1249,7 @@ fn rollup(
   any(toString(os)) AS os,
   any(toString(language)) AS language,
   max(is_datacenter) AS is_datacenter,
-  sum(duration_ms) AS duration_ms,
+  sum(engaged_ms) AS duration_ms,
   max(scroll_pct) AS scroll_pct,
   toFloat64(max(ifNull(revenue, 0))) AS revenue,
   sum(revenue_amount) AS revenue_sum,
@@ -1551,10 +1570,12 @@ mod tests {
         ]));
         let (sql, params) = scope_predicate(&env, Table::Events).unwrap();
         assert!(sql.contains("session_id IN ("), "{sql}");
-        assert!(
-            sql.contains("argMin(toUInt8(toString(channel) = ?), timestamp)"),
-            "{sql}"
+        // A visit that opens on the site's own link reads as direct.
+        let first = format!(
+            "argMin(toUInt8(toString({}) = ?), timestamp)",
+            micaforge_core::VISIT_CHANNEL
         );
+        assert!(sql.contains(&first), "{sql}");
         assert!(!sql.contains("argMin(toUInt8(toString(pathname)"), "{sql}");
         // Placeholders bind in text order: site and window, the visit window,
         // the channel, then the page.
@@ -1785,7 +1806,7 @@ mod tests {
         assert!(sql.contains("GROUP BY site_id, session_id"), "{sql}");
         assert!(!sql.contains("session_id, bkey"), "{sql}");
         assert!(
-            sql.contains("argMin(toString(channel), key_at) AS channel"),
+            sql.contains("argMin(visit_channel, key_at) AS channel"),
             "{sql}"
         );
 

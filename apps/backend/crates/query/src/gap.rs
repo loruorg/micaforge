@@ -37,6 +37,7 @@ use crate::exec::{fetch_all, fetch_optional, round2};
 use crate::sql::{
     bucket_millis, compile_filter_group, fmt_ts, scope_predicate, scope_predicate_over, Param,
 };
+use crate::stats::overview::axis;
 
 // ---------------------------------------------------------------------------
 // The thresholds
@@ -390,13 +391,18 @@ GROUP BY t
 ORDER BY t ASC"
     );
 
-    Ok(
+    let mut by_time: std::collections::BTreeMap<i64, (u64, u64)> =
         fetch_all::<TrendRawRow>(ch, "citation_gap_trend", &sql, &params)
             .await?
             .into_iter()
-            .map(|r| (r.t, r.fetches, r.arrivals))
-            .collect(),
-    )
+            .map(|r| (r.t, (r.fetches, r.arrivals)))
+            .collect();
+    if let Some(first) = by_time.keys().next().copied() {
+        for t in axis(env, Some(first)) {
+            by_time.entry(t).or_default();
+        }
+    }
+    Ok(by_time.into_iter().map(|(t, (f, a))| (t, f, a)).collect())
 }
 
 #[derive(Debug, clickhouse::Row, Deserialize)]

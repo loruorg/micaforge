@@ -99,7 +99,7 @@ async fn a_session_of_page_reports_counts_nowhere() {
         let series = stats::timeseries(&ch, &env, metric, None)
             .await
             .expect("a series reads");
-        let sum: f64 = series.buckets.iter().map(|b| b.v).sum();
+        let sum: f64 = series.buckets.iter().filter_map(|b| b.v).sum();
         assert!(sum <= 2.0, "{metric}: {series:?}");
     }
 

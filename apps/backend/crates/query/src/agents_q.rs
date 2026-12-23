@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::exec::{fetch_all, fetch_optional, ms_to_dt, ms_to_opt_dt, pct_delta_u64, round2};
 use crate::sql::{bucket_millis, envelope_over, f64_of, millis, scope_predicate, Param};
+use crate::stats::overview::{aligned, axis, on_axis};
 use crate::stats::{Bucket, Series};
 
 /// Operators and purposes listed on the overview.
@@ -374,7 +375,10 @@ struct BucketRawRow {
 pub async fn timeseries(ch: &Ch, env: &QueryEnvelope, agent: Option<&str>) -> Result<Series> {
     let buckets = agent_buckets(ch, env, agent).await?;
     let compare = match previous_period(&env.range, env.compare) {
-        Some(prev) => Some(agent_buckets(ch, &envelope_over(env, &prev), agent).await?),
+        Some(prev) => Some(aligned(
+            agent_buckets(ch, &envelope_over(env, &prev), agent).await?,
+            buckets.len(),
+        )),
         None => None,
     };
 
@@ -454,6 +458,9 @@ ORDER BY t ASC"
     let rows = fetch_all::<SplitRawRow>(ch, "agents_timeseries_split", &sql, &params).await?;
 
     let mut buckets: Vec<i64> = rows.iter().map(|r| r.t).collect();
+    if let Some(first) = buckets.first().copied() {
+        buckets.extend(axis(env, Some(first)));
+    }
     buckets.sort_unstable();
     buckets.dedup();
     let index: std::collections::HashMap<i64, usize> =
@@ -544,16 +551,12 @@ GROUP BY t
 ORDER BY t ASC"
     );
 
-    Ok(
-        fetch_all::<BucketRawRow>(ch, "agents_timeseries", &sql, &params)
-            .await?
-            .into_iter()
-            .map(|r| Bucket {
-                t: r.t,
-                v: round2(r.v),
-            })
-            .collect(),
-    )
+    let rows = fetch_all::<BucketRawRow>(ch, "agents_timeseries", &sql, &params).await?;
+    Ok(on_axis(
+        env,
+        rows.into_iter().map(|r| (r.t, r.v)),
+        Some(0.0),
+    ))
 }
 
 // ---------------------------------------------------------------------------

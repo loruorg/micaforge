@@ -25,7 +25,7 @@ impl Tool for Timeseries {
         "One metric bucketed over time (by hour, day, week or month), with the previous \
          period beside it when compare=previous. Use it to find when a change started or \
          ended. metric is one of visitors, sessions, pageviews, bounce_rate, avg_duration, \
-         views_per_session, events, conversions, conversion_rate, revenue, agent_fetches, \
+         median_duration, views_per_session, events, conversions, conversion_rate, revenue, agent_fetches, \
          answer_arrivals, gap_ratio; conversions and conversion_rate need `goal`."
     }
 

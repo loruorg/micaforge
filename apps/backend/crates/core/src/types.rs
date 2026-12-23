@@ -89,6 +89,19 @@ pub const OPENS_SESSION: &str = opens_session_sql!();
 /// counts.
 pub const SESSION_COUNTS: &str = concat!("max(toUInt8(", opens_session_sql!(), ")) = 1");
 
+/// The channel a visit is filed under, read off its first hit.
+///
+/// A first hit can carry the site itself as its referrer: a script sent the
+/// visitor on to a language page, or the visitor's address changed in the
+/// middle of a visit. The site did not send itself a visitor, so where the
+/// visit came from is unknown, which is what `direct` means everywhere else.
+pub const VISIT_CHANNEL: &str = "if(channel = 'internal', 'direct', toString(channel))";
+
+/// The time one hit reports, held to the 30 minutes after which a visit ends.
+/// The tracker counts while a page is on screen, so a tab left open on a second
+/// monitor reports a day of reading.
+pub const ENGAGED_MS: &str = "least(duration_ms, 1800000)";
+
 /// What kind of hit an event row records.
 ///
 /// Matches the `kind` column in `events`. `Pageview` is the default because the
@@ -895,8 +908,11 @@ pub enum Metric {
     Pageviews,
     /// Share of sessions with a single pageview, as a percentage.
     BounceRate,
-    /// Mean session length in seconds.
+    /// Mean engaged time per session, in seconds.
     AvgDuration,
+    /// Median engaged time per session, in seconds. A few very long visits
+    /// carry the mean; half of the visits are shorter than this one.
+    MedianDuration,
     /// Mean pageviews per session.
     ViewsPerSession,
     /// All events, of any kind.
@@ -928,6 +944,7 @@ impl Metric {
             Metric::Pageviews => "pageviews",
             Metric::BounceRate => "bounce_rate",
             Metric::AvgDuration => "avg_duration",
+            Metric::MedianDuration => "median_duration",
             Metric::ViewsPerSession => "views_per_session",
             Metric::Events => "events",
             Metric::Conversions => "conversions",
@@ -949,6 +966,7 @@ impl Metric {
             "pageviews" => Ok(Metric::Pageviews),
             "bounce_rate" => Ok(Metric::BounceRate),
             "avg_duration" => Ok(Metric::AvgDuration),
+            "median_duration" => Ok(Metric::MedianDuration),
             "views_per_session" => Ok(Metric::ViewsPerSession),
             "events" => Ok(Metric::Events),
             "conversions" => Ok(Metric::Conversions),
@@ -993,6 +1011,11 @@ impl Metric {
             // reads as a real measurement.
             Metric::BounceRate => "round(100 * countIf(pageviews <= 1) / nullIf(count(), 0), 2)",
             Metric::AvgDuration => "round(avg(duration_ms) / 1000, 1)",
+            // Over the visits that reported a time. A browser that was killed
+            // sends none, and a zero there would be a guess.
+            Metric::MedianDuration => {
+                "round(ifNotFinite(quantileExactIf(0.5)(duration_ms, duration_ms > 0), 0) / 1000, 1)"
+            }
             Metric::ViewsPerSession => "round(avg(pageviews), 2)",
             Metric::Conversions => "countIf(is_conversion)",
             Metric::ConversionRate => {
@@ -1016,7 +1039,10 @@ impl Metric {
     /// The table [`Metric::select_expr`] is written against.
     pub fn table(&self) -> Table {
         match self {
-            Metric::BounceRate | Metric::AvgDuration | Metric::ViewsPerSession => Table::Sessions,
+            Metric::BounceRate
+            | Metric::AvgDuration
+            | Metric::MedianDuration
+            | Metric::ViewsPerSession => Table::Sessions,
             Metric::AgentFetches | Metric::AgentBytes | Metric::UniqueAgents => Table::AgentEvents,
             // The gap is a join keyed on the content register, so that a page
             // with agent traffic and no human traffic still appears.
@@ -1034,7 +1060,7 @@ impl Metric {
     pub fn unit(&self) -> MetricUnit {
         match self {
             Metric::BounceRate | Metric::ConversionRate => MetricUnit::Percent,
-            Metric::AvgDuration => MetricUnit::Seconds,
+            Metric::AvgDuration | Metric::MedianDuration => MetricUnit::Seconds,
             Metric::AgentBytes => MetricUnit::Bytes,
             Metric::Revenue => MetricUnit::Currency,
             Metric::ViewsPerSession | Metric::GapRatio => MetricUnit::Ratio,
@@ -1544,13 +1570,28 @@ pub struct TimeRange {
     /// The zone the range was expressed in, and the zone buckets are cut in.
     #[serde(with = "tz_serde")]
     pub tz: Tz,
+    /// The calendar months the range is named by: 1 for month to date, 12 for
+    /// twelve months and for year to date. Zero for a range of days or hours.
+    /// The window before it is the same stretch that many months earlier.
+    #[serde(default)]
+    pub months: u32,
 }
 
 impl TimeRange {
     /// Build a range. Bounds are not reordered: a caller that passes them the
     /// wrong way round has a bug, and silently swapping them hides it.
     pub fn new(start: DateTime<Utc>, end: DateTime<Utc>, tz: Tz) -> Self {
-        TimeRange { start, end, tz }
+        TimeRange {
+            start,
+            end,
+            tz,
+            months: 0,
+        }
+    }
+
+    /// The same window, named by whole calendar months.
+    pub fn over_months(self, months: u32) -> Self {
+        TimeRange { months, ..self }
     }
 
     /// How long the window is.
@@ -1579,7 +1620,8 @@ pub enum Compare {
     /// invites a story.
     #[default]
     None,
-    /// The window of equal length immediately before this one.
+    /// The same stretch of the calendar one period earlier, up to the same
+    /// time of day.
     Previous,
     /// The same calendar window one year earlier.
     Year,
@@ -1889,6 +1931,7 @@ mod tests {
             Metric::Pageviews,
             Metric::BounceRate,
             Metric::AvgDuration,
+            Metric::MedianDuration,
             Metric::ViewsPerSession,
             Metric::Events,
             Metric::Conversions,

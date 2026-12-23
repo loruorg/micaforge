@@ -162,7 +162,7 @@ LIMIT {MAX_CALLS}",
   {started} AS started, {ended} AS ended,
   toUInt64(countIf(kind = 'pageview')) AS pv,
   argMin(pathname, timestamp) AS entry_p,
-  argMin(toString(channel), timestamp) AS chan
+  argMin({visit_channel}, timestamp) AS chan
 FROM events
 WHERE {scope} AND visitor_id IN ({slots})
 GROUP BY session_id
@@ -171,6 +171,7 @@ ORDER BY started DESC
 LIMIT {MAX_ANON_SESSIONS}",
                 started = millis("min(timestamp)"),
                 ended = millis("max(timestamp)"),
+                visit_channel = micaforge_core::VISIT_CHANNEL,
                 counts = micaforge_core::SESSION_COUNTS,
             ),
             &params,

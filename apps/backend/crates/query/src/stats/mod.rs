@@ -23,7 +23,7 @@ mod content;
 mod copies;
 mod diagnostics;
 mod frustration;
-mod overview;
+pub(crate) mod overview;
 mod people;
 mod profiles;
 mod report;
@@ -49,7 +49,7 @@ pub use frustration::{
     frustration, AbandonedForm, FrustratedElement, FrustratedPage, Frustration, LastField,
 };
 pub use overview::{
-    overview, realtime, realtime_over, timeseries, Bucket, LiveAgent, LiveRow, Overview,
+    first_hit, overview, realtime, realtime_over, timeseries, Bucket, LiveAgent, LiveRow, Overview,
     OverviewDelta, Realtime, RecentHit, Series,
 };
 pub use people::{

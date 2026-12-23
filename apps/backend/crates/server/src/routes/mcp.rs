@@ -954,6 +954,7 @@ fn core_tools() -> Vec<Value> {
         "pageviews",
         "bounce_rate",
         "avg_duration",
+        "median_duration",
         "views_per_session",
         "events",
         "conversions",

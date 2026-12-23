@@ -11,7 +11,9 @@
 //! is a whole day. A rolling `now - 168h` would put a partial day at each end
 //! and make every daily comparison slightly wrong.
 
-use chrono::{DateTime, Datelike, Duration, Months, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use chrono::{
+    DateTime, Datelike, Days, Duration, Months, NaiveDate, NaiveDateTime, TimeZone, Timelike, Utc,
+};
 use chrono_tz::Tz;
 
 use crate::error::{Error, Result};
@@ -144,12 +146,12 @@ fn named_range(name: &str, tz: Tz, now: DateTime<Utc>) -> Result<TimeRange> {
         "mtd" => {
             let first = NaiveDate::from_ymd_opt(today.year(), today.month(), 1)
                 .ok_or_else(|| Error::validation("range", "date is out of range"))?;
-            TimeRange::new(start_of_day(tz, first), now, tz)
+            TimeRange::new(start_of_day(tz, first), now, tz).over_months(1)
         }
         "ytd" => {
             let first = NaiveDate::from_ymd_opt(today.year(), 1, 1)
                 .ok_or_else(|| Error::validation("range", "date is out of range"))?;
-            TimeRange::new(start_of_day(tz, first), now, tz)
+            TimeRange::new(start_of_day(tz, first), now, tz).over_months(12)
         }
         // Bounded at the epoch rather than left open: an unbounded scan defeats
         // the partition pruning every other query relies on.
@@ -190,6 +192,7 @@ fn relative_range(name: &str, tz: Tz, now: DateTime<Utc>) -> Result<TimeRange> {
     let local = now.with_timezone(&tz);
     let today = local.date_naive();
 
+    let mut months = 0;
     let start = match unit {
         // Hours stay rolling: nobody asking for "6h" wants it rounded to a day.
         "h" => return Ok(TimeRange::new(now - Duration::hours(n), now, tz)),
@@ -197,6 +200,7 @@ fn relative_range(name: &str, tz: Tz, now: DateTime<Utc>) -> Result<TimeRange> {
         "d" => today - Duration::days(n - 1),
         // `12mo` likewise includes the current month.
         _ => {
+            months = n as u32;
             let first_of_month =
                 NaiveDate::from_ymd_opt(today.year(), today.month(), 1).ok_or_else(invalid)?;
             first_of_month
@@ -205,7 +209,14 @@ fn relative_range(name: &str, tz: Tz, now: DateTime<Utc>) -> Result<TimeRange> {
         }
     };
 
-    Ok(TimeRange::new(start_of_day(tz, start), now, tz))
+    Ok(TimeRange::new(start_of_day(tz, start), now, tz).over_months(months))
+}
+
+/// `all`, narrowed to the day a site's record begins, so its chart covers the
+/// site's life and its buckets are sized for that and not for fifty years.
+pub fn since_first_hit(range: &TimeRange, first: DateTime<Utc>) -> TimeRange {
+    let day = first.with_timezone(&range.tz).date_naive();
+    TimeRange::new(start_of_day(range.tz, day), range.end, range.tz)
 }
 
 /// Choose a bucket width that gives a readable number of points.
@@ -269,21 +280,105 @@ fn coarser(granularity: Granularity) -> Option<Granularity> {
 
 /// The window to compare `range` against.
 ///
-/// [`Compare::Previous`] is the equal-length window ending exactly where this
-/// one starts, so the two never overlap. [`Compare::Year`] shifts by calendar
-/// months rather than 365 days, so "August" compares with "August" even across a
-/// leap year.
+/// [`Compare::Previous`] is the same stretch of the calendar one period
+/// earlier, up to the same time of day: today until 10:00 against yesterday
+/// until 10:00, the last seven days against the seven before them with the same
+/// weekdays in the same places, month to date against the same days of the
+/// month before. Taking the equal length right before the start instead would
+/// put today's morning beside yesterday's evening. A window that does not start
+/// at midnight (`24h`, a dragged range) has no calendar shape, and the equal
+/// length before it is the right one.
+///
+/// [`Compare::Year`] shifts by calendar months rather than 365 days, so
+/// "August" compares with "August" even across a leap year.
 pub fn previous_period(range: &TimeRange, compare: Compare) -> Option<TimeRange> {
     match compare {
         Compare::None => None,
+        Compare::Year => earlier_by_months(range, 12),
+        Compare::Previous if range.months > 0 => earlier_by_months(range, range.months),
         Compare::Previous => {
-            let span = range.duration();
-            Some(TimeRange::new(range.start - span, range.start, range.tz))
+            let start = range.start.with_timezone(&range.tz).naive_local();
+            let end = range.end.with_timezone(&range.tz).naive_local();
+            if start != midnight(start.date()) {
+                let span = range.duration();
+                return Some(TimeRange::new(range.start - span, range.start, range.tz));
+            }
+            // Whole days, the open one included, counted on the wall clock so a
+            // change to or from summer time does not add one.
+            let secs = (end - start).num_seconds().max(1);
+            let back = Duration::days((secs + 86_399) / 86_400);
+            Some(TimeRange::new(
+                to_utc(range.tz, start - back),
+                to_utc(range.tz, end - back),
+                range.tz,
+            ))
         }
-        Compare::Year => {
-            let start = range.start.checked_sub_months(Months::new(12))?;
-            let end = range.end.checked_sub_months(Months::new(12))?;
-            Some(TimeRange::new(start, end, range.tz))
+    }
+}
+
+/// The same wall-clock window `months` calendar months earlier.
+fn earlier_by_months(range: &TimeRange, months: u32) -> Option<TimeRange> {
+    let shift = |at: DateTime<Utc>| {
+        at.with_timezone(&range.tz)
+            .naive_local()
+            .checked_sub_months(Months::new(months))
+            .map(|local| to_utc(range.tz, local))
+    };
+    Some(TimeRange::new(shift(range.start)?, shift(range.end)?, range.tz).over_months(range.months))
+}
+
+/// The start of every bucket `range` touches, ascending, cut where
+/// [`bucket_expr`] cuts them.
+///
+/// A store returns only the buckets that hold a row, so a quiet night would
+/// vanish from the axis and the hours around it would draw as neighbours.
+pub fn bucket_starts(range: &TimeRange, g: Granularity) -> Vec<DateTime<Utc>> {
+    let tz = range.tz;
+    if range.is_empty() {
+        return Vec::new();
+    }
+    let local = range.start.with_timezone(&tz).naive_local();
+    let date = local.date();
+    let mut out = Vec::new();
+
+    if matches!(g, Granularity::Minute | Granularity::Hour) {
+        let (into, step) = match g {
+            Granularity::Minute => (i64::from(local.second()), Duration::minutes(1)),
+            _ => (
+                i64::from(local.minute() * 60 + local.second()),
+                Duration::hours(1),
+            ),
+        };
+        let whole = Duration::nanoseconds(i64::from(local.nanosecond()));
+        let mut at = range.start - Duration::seconds(into) - whole;
+        while at < range.end {
+            out.push(at);
+            at += step;
+        }
+        return out;
+    }
+
+    let mut day = match g {
+        Granularity::Week => {
+            date - Duration::days(i64::from(date.weekday().num_days_from_monday()))
+        }
+        Granularity::Month => date.with_day(1).unwrap_or(date),
+        _ => date,
+    };
+    loop {
+        let at = start_of_day(tz, day);
+        if at >= range.end {
+            return out;
+        }
+        out.push(at);
+        let next = match g {
+            Granularity::Week => day.checked_add_days(Days::new(7)),
+            Granularity::Month => day.checked_add_months(Months::new(1)),
+            _ => day.succ_opt(),
+        };
+        match next {
+            Some(next) => day = next,
+            None => return out,
         }
     }
 }
@@ -554,6 +649,93 @@ mod tests {
         let year = previous_period(&r, Compare::Year).unwrap();
         assert_eq!(year.start.to_rfc3339(), "2025-08-08T00:00:00+00:00");
         assert_eq!(year.end.to_rfc3339(), "2025-08-16T00:00:00+00:00");
+    }
+
+    fn at(raw: &str) -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339(raw)
+            .unwrap()
+            .with_timezone(&Utc)
+    }
+
+    #[test]
+    fn an_open_day_compares_with_the_same_hours_a_period_earlier() {
+        // Wednesday 10:00: today, and the last seven days.
+        let now = at("2026-12-23T10:00:00Z");
+        let today = named_range("today", UTC, now).unwrap();
+        let prev = previous_period(&today, Compare::Previous).unwrap();
+        assert_eq!(prev.start, at("2026-12-22T00:00:00Z"));
+        assert_eq!(prev.end, at("2026-12-22T10:00:00Z"));
+
+        let week = named_range("7d", UTC, now).unwrap();
+        let prev = previous_period(&week, Compare::Previous).unwrap();
+        assert_eq!(prev.start, at("2026-12-10T00:00:00Z"));
+        assert_eq!(prev.end, at("2026-12-16T10:00:00Z"));
+        assert_eq!(prev.duration(), week.duration());
+
+        // A rolling day keeps the day right before it.
+        let rolling = named_range("24h", UTC, now).unwrap();
+        let prev = previous_period(&rolling, Compare::Previous).unwrap();
+        assert_eq!(prev.end, rolling.start);
+    }
+
+    #[test]
+    fn a_range_named_by_months_compares_by_months() {
+        let now = at("2026-12-23T10:00:00Z");
+        let mtd = named_range("mtd", UTC, now).unwrap();
+        let prev = previous_period(&mtd, Compare::Previous).unwrap();
+        assert_eq!(prev.start, at("2026-11-01T00:00:00Z"));
+        assert_eq!(prev.end, at("2026-11-23T10:00:00Z"));
+
+        for name in ["ytd", "12mo"] {
+            let range = named_range(name, UTC, now).unwrap();
+            let prev = previous_period(&range, Compare::Previous).unwrap();
+            assert_eq!(prev.start, at("2025-01-01T00:00:00Z"), "{name}");
+            assert_eq!(prev.end, at("2025-12-23T10:00:00Z"), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_comparison_survives_summer_time() {
+        // Lisbon goes back an hour on 25 October 2026, inside the window.
+        let now = at("2026-10-28T10:00:00Z");
+        let week = named_range("7d", Europe__Lisbon, now).unwrap();
+        let prev = previous_period(&week, Compare::Previous).unwrap();
+        assert_eq!(prev.start, at("2026-10-14T23:00:00Z"));
+        // 10:00 on the wall clock, which was 09:00 UTC a week earlier.
+        assert_eq!(prev.end, at("2026-10-21T09:00:00Z"));
+    }
+
+    #[test]
+    fn every_bucket_of_a_window_is_named() {
+        let now = at("2026-12-23T10:30:15Z");
+        for (name, g, n, first) in [
+            ("today", Granularity::Hour, 11, "2026-12-23T00:00:00Z"),
+            ("24h", Granularity::Hour, 25, "2026-12-22T10:00:00Z"),
+            ("30d", Granularity::Day, 30, "2026-11-24T00:00:00Z"),
+            ("30d", Granularity::Week, 5, "2026-11-23T00:00:00Z"),
+            ("12mo", Granularity::Month, 12, "2026-01-01T00:00:00Z"),
+        ] {
+            let range = named_range(name, UTC, now).unwrap();
+            let starts = bucket_starts(&range, g);
+            assert_eq!(starts.len(), n, "{name} by {g:?}");
+            assert_eq!(starts[0], at(first), "{name} by {g:?}");
+
+            // The two windows line up bucket for bucket, but for weeks: thirty
+            // days are not a whole number of them.
+            if g != Granularity::Week {
+                let prev = previous_period(&range, Compare::Previous).unwrap();
+                assert_eq!(bucket_starts(&prev, g).len(), n, "{name} by {g:?}");
+            }
+        }
+
+        // The day Lisbon goes back has 25 hours and is one day.
+        let range = TimeRange::new(
+            at("2026-10-24T23:00:00Z"),
+            at("2026-10-26T00:00:00Z"),
+            Europe__Lisbon,
+        );
+        assert_eq!(bucket_starts(&range, Granularity::Hour).len(), 25);
+        assert_eq!(bucket_starts(&range, Granularity::Day).len(), 1);
     }
 
     #[test]

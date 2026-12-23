@@ -181,6 +181,7 @@ struct OverviewCsv {
     pageviews: u64,
     bounce_rate: Option<f64>,
     avg_duration_s: Option<f64>,
+    median_duration_s: Option<f64>,
     views_per_session: Option<f64>,
 }
 
@@ -229,6 +230,7 @@ async fn export_csv(
                 pageviews: totals.pageviews,
                 bounce_rate: totals.bounce_rate,
                 avg_duration_s: totals.avg_duration_s,
+                median_duration_s: totals.median_duration_s,
                 views_per_session: totals.views_per_session,
             }])?
         }
@@ -383,7 +385,7 @@ fn report_document(
         ("Sessions", count(totals.sessions)),
         ("Pageviews", count(totals.pageviews)),
         ("Bounce rate", percent(totals.bounce_rate)),
-        ("Time per session", seconds(totals.avg_duration_s)),
+        ("Median visit time", seconds(totals.median_duration_s)),
         ("Views per session", decimal(totals.views_per_session)),
     ] {
         out.push_str(&format!(

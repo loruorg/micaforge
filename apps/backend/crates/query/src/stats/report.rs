@@ -113,6 +113,7 @@ const HUMAN_METRICS: &[Metric] = &[
     Metric::Events,
     Metric::BounceRate,
     Metric::AvgDuration,
+    Metric::MedianDuration,
     Metric::ViewsPerSession,
     Metric::Revenue,
     Metric::AnswerArrivals,
@@ -158,7 +159,7 @@ pub fn report_metrics(audience: Audience) -> &'static [Metric] {
 /// per-session counts there, so they are summed; `revenue_sum` is every
 /// purchase in the session rather than the largest; `answer_arrival` marks a
 /// session with any answer-engine page. The rate metrics are core's own.
-fn metric_sql(audience: Audience, metric: Metric) -> Option<&'static str> {
+pub(crate) fn metric_sql(audience: Audience, metric: Metric) -> Option<&'static str> {
     match audience {
         Audience::Human => match metric {
             Metric::Visitors => Some("uniq(visitor_id)"),
@@ -169,6 +170,7 @@ fn metric_sql(audience: Audience, metric: Metric) -> Option<&'static str> {
             Metric::AnswerArrivals => Some("uniqIf(session_id, answer_arrival = 1)"),
             Metric::BounceRate
             | Metric::AvgDuration
+            | Metric::MedianDuration
             | Metric::ViewsPerSession
             | Metric::Conversions
             | Metric::ConversionRate => Some(metric.select_expr()),

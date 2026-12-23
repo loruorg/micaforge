@@ -1,7 +1,7 @@
 //! The three reports the dashboard opens with: the totals, the series behind
 //! them, and the live view.
 
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use clickhouse::Row;
 use micaforge_core::{
     time::previous_period, Audience, Dimension, Metric, MetricUnit, QueryEnvelope, Result, Table,
@@ -13,7 +13,7 @@ use crate::exec::{fetch_all, fetch_optional, pct_delta_u64, round2};
 use crate::sql::{
     bucket_millis, envelope_over, f64_of, fmt_ts, millis, scope_predicate, sessions_subquery, Param,
 };
-use crate::stats::GoalDef;
+use crate::stats::{report::metric_sql, GoalDef};
 
 /// How far back "now" reaches on the realtime view, in minutes.
 ///
@@ -62,6 +62,8 @@ pub struct Overview {
     pub bounce_rate: Option<f64>,
     /// Mean engagement time per session, in seconds.
     pub avg_duration_s: Option<f64>,
+    /// Median engagement time per session, in seconds.
+    pub median_duration_s: Option<f64>,
     /// Mean pageviews per session.
     pub views_per_session: Option<f64>,
     /// The same totals over the comparison window.
@@ -91,6 +93,8 @@ pub struct OverviewDelta {
     pub bounce_rate: Option<f64>,
     /// Change in mean session duration.
     pub avg_duration_s: Option<f64>,
+    /// Change in median session duration.
+    pub median_duration_s: Option<f64>,
     /// Change in pageviews per session.
     pub views_per_session: Option<f64>,
 }
@@ -102,6 +106,7 @@ struct HumanTotalsRow {
     pageviews: u64,
     bounce_rate: f64,
     avg_duration_s: f64,
+    median_duration_s: f64,
     views_per_session: f64,
 }
 
@@ -128,6 +133,7 @@ pub async fn overview(ch: &Ch, env: &QueryEnvelope) -> Result<Overview> {
             pageviews: pct_delta_u64(current.pageviews, earlier.pageviews),
             bounce_rate: opt_delta(current.bounce_rate, earlier.bounce_rate),
             avg_duration_s: opt_delta(current.avg_duration_s, earlier.avg_duration_s),
+            median_duration_s: opt_delta(current.median_duration_s, earlier.median_duration_s),
             views_per_session: opt_delta(current.views_per_session, earlier.views_per_session),
         });
         current.compare = Some(Box::new(earlier));
@@ -162,10 +168,12 @@ async fn totals(ch: &Ch, env: &QueryEnvelope) -> Result<Overview> {
   toUInt64(sum(pageviews)) AS pageviews_total,
   {bounce} AS bounce_rate,
   {duration} AS avg_duration_s,
+  {median} AS median_duration_s,
   {vps} AS views_per_session
 FROM ({sub})",
                 bounce = f64_of(Metric::BounceRate.select_expr()),
                 duration = f64_of(Metric::AvgDuration.select_expr()),
+                median = f64_of(Metric::MedianDuration.select_expr()),
                 vps = f64_of(Metric::ViewsPerSession.select_expr()),
             );
             let row = fetch_optional::<HumanTotalsRow>(ch, "overview", &sql, &params)
@@ -176,6 +184,7 @@ FROM ({sub})",
                     pageviews: 0,
                     bounce_rate: 0.0,
                     avg_duration_s: 0.0,
+                    median_duration_s: 0.0,
                     views_per_session: 0.0,
                 });
             Ok(Overview {
@@ -184,6 +193,7 @@ FROM ({sub})",
                 pageviews: row.pageviews,
                 bounce_rate: Some(round2(row.bounce_rate)),
                 avg_duration_s: Some(round2(row.avg_duration_s)),
+                median_duration_s: Some(round2(row.median_duration_s)),
                 views_per_session: Some(round2(row.views_per_session)),
                 compare: None,
                 delta: None,
@@ -216,6 +226,7 @@ WHERE {scope}"
                 pageviews: row.pageviews,
                 bounce_rate: None,
                 avg_duration_s: None,
+                median_duration_s: None,
                 views_per_session: None,
                 compare: None,
                 delta: None,
@@ -253,6 +264,7 @@ FROM ({union})",
                 pageviews: row.pageviews,
                 bounce_rate: None,
                 avg_duration_s: None,
+                median_duration_s: None,
                 views_per_session: None,
                 compare: None,
                 delta: None,
@@ -270,8 +282,45 @@ FROM ({union})",
 pub struct Bucket {
     /// Bucket start, epoch milliseconds, cut in the site's own zone.
     pub t: i64,
-    /// The metric's value in this bucket.
-    pub v: f64,
+    /// The metric's value in this bucket. A count with nothing to count is 0;
+    /// a rate over no sessions is null.
+    pub v: Option<f64>,
+}
+
+/// Rows from the store laid on every bucket of the window, so the axis runs at
+/// one speed. `empty` is what a bucket with no row reads.
+pub(crate) fn on_axis(
+    env: &QueryEnvelope,
+    rows: impl IntoIterator<Item = (i64, f64)>,
+    empty: Option<f64>,
+) -> Vec<Bucket> {
+    let mut by_time: std::collections::BTreeMap<i64, Option<f64>> = rows
+        .into_iter()
+        .map(|(t, v)| (t, Some(round2(v))))
+        .collect();
+    for t in axis(env, by_time.keys().next().copied()) {
+        by_time.entry(t).or_insert(empty);
+    }
+    by_time.into_iter().map(|(t, v)| Bucket { t, v }).collect()
+}
+
+/// The bucket starts of a window, in epoch milliseconds. A window that reaches
+/// back to the epoch (`all`) starts at its first row: the site has no quiet
+/// 1970s.
+pub(crate) fn axis(env: &QueryEnvelope, first_row: Option<i64>) -> Vec<i64> {
+    let from = if env.range.start.timestamp_millis() <= 0 {
+        match first_row {
+            Some(t) => t,
+            None => return Vec::new(),
+        }
+    } else {
+        i64::MIN
+    };
+    micaforge_core::time::bucket_starts(&env.range, env.granularity)
+        .into_iter()
+        .map(|at| at.timestamp_millis())
+        .filter(|t| *t >= from)
+        .collect()
 }
 
 /// A bucketed series, with the comparison series beside it.
@@ -298,13 +347,35 @@ struct BucketRow {
     v: f64,
 }
 
+/// When a site's record begins: its first event or crawler fetch.
+pub async fn first_hit(ch: &Ch, site: u16) -> Result<Option<DateTime<Utc>>> {
+    #[derive(Debug, Row, Deserialize)]
+    struct FirstRow {
+        t: i64,
+    }
+    let ms = millis("ifNull(min(first), toDateTime64(0, 3))");
+    let sql = format!(
+        "SELECT {ms} AS t FROM (
+  SELECT minOrNull(timestamp) AS first FROM events WHERE site_id = ?
+  UNION ALL
+  SELECT minOrNull(timestamp) AS first FROM agent_events WHERE site_id = ?
+)"
+    );
+    let params = [Param::U16(site), Param::U16(site)];
+    Ok(fetch_optional::<FirstRow>(ch, "first_hit", &sql, &params)
+        .await?
+        .filter(|r| r.t > 0)
+        .and_then(|r| DateTime::from_timestamp_millis(r.t)))
+}
+
 /// `GET /api/stats/timeseries`.
 ///
-/// **The metric chooses the trace, not the envelope's audience.** `visitors` is
-/// always the human trace and `agent_fetches` is always the agent trace, so a
-/// chart showing both lines asks for both metrics rather than flipping a toggle
-/// between two things it wants side by side. `gap_ratio` is the one metric that
-/// reads both at once.
+/// `visitors`, `sessions` and `pageviews` follow the envelope's audience, with
+/// the meanings [`overview`] gives them, so a chart and the totals beside it
+/// always count the same thing. The session-quality metrics have no buckets
+/// outside the human trace, as the overview has no value for them there. Every
+/// other metric names its own trace: `agent_fetches` is the agent one whatever
+/// the audience says, and `gap_ratio` reads both.
 ///
 /// `goal` is required only for [`Metric::Conversions`] and
 /// [`Metric::ConversionRate`], which have no meaning without one. Passing it for
@@ -318,7 +389,10 @@ pub async fn timeseries(
     let buckets = series_for(ch, env, metric, goal).await?;
 
     let compare = match previous_period(&env.range, env.compare) {
-        Some(prev) => Some(series_for(ch, &envelope_over(env, &prev), metric, goal).await?),
+        Some(prev) => Some(aligned(
+            series_for(ch, &envelope_over(env, &prev), metric, goal).await?,
+            buckets.len(),
+        )),
         None => None,
     };
 
@@ -328,6 +402,14 @@ pub async fn timeseries(
         buckets,
         compare,
     })
+}
+
+/// An earlier window's buckets, placed against `len` buckets of this one. By
+/// week, thirty days can touch one week more than the thirty before them; the
+/// ends line up, so the extra one is at the front.
+pub(crate) fn aligned(mut earlier: Vec<Bucket>, len: usize) -> Vec<Bucket> {
+    earlier.drain(..earlier.len().saturating_sub(len));
+    earlier
 }
 
 /// The buckets for one window.
@@ -345,9 +427,19 @@ async fn series_for(
             .into_iter()
             .map(|(t, fetches, arrivals)| Bucket {
                 t,
-                v: round2(crate::gap::ratio(fetches, arrivals)),
+                v: (fetches + arrivals > 0).then(|| round2(crate::gap::ratio(fetches, arrivals))),
             })
             .collect());
+    }
+
+    if env.audience != Audience::Human {
+        match metric {
+            Metric::Visitors | Metric::Sessions | Metric::Pageviews => {
+                return audience_series(ch, env, metric).await;
+            }
+            _ if metric.table() == Table::Sessions => return Ok(Vec::new()),
+            _ => {}
+        }
     }
 
     // The session rollup's time column is `started`; every other source's is
@@ -406,13 +498,45 @@ async fn series_for(
     let sql =
         format!("SELECT {bucket} AS t, {value} AS v\nFROM {from}\nGROUP BY t\nORDER BY t ASC");
     let rows = fetch_all::<BucketRow>(ch, "timeseries", &sql, &params).await?;
-    Ok(rows
-        .into_iter()
-        .map(|r| Bucket {
-            t: r.t,
-            v: round2(r.v),
-        })
-        .collect())
+    let empty = match metric.unit() {
+        MetricUnit::Percent | MetricUnit::Seconds | MetricUnit::Ratio => None,
+        _ => Some(0.0),
+    };
+    Ok(on_axis(env, rows.into_iter().map(|r| (r.t, r.v)), empty))
+}
+
+/// A count over the agent trace or over both, defined as the overview and the
+/// report define it.
+async fn audience_series(ch: &Ch, env: &QueryEnvelope, metric: Metric) -> Result<Vec<Bucket>> {
+    let Some(value) = metric_sql(env.audience, metric) else {
+        return Ok(Vec::new());
+    };
+    let bucket = bucket_millis(env.granularity, env.range.tz, "timestamp");
+    let (from, params) = match env.audience {
+        Audience::All => {
+            let (union, mut params) = crate::sql::union_projection(env);
+            let mut from = format!("({union})");
+            if let Some((predicate, filter_params)) = crate::sql::compile_union_filters(env)? {
+                from.push_str(&format!("\nWHERE {predicate}"));
+                params.extend(filter_params);
+            }
+            (from, params)
+        }
+        _ => {
+            let (scope, params) = scope_predicate(env, Table::AgentEvents)?;
+            (format!("agent_events\nWHERE {scope}"), params)
+        }
+    };
+    let sql = format!(
+        "SELECT {bucket} AS t, {} AS v\nFROM {from}\nGROUP BY t\nORDER BY t ASC",
+        f64_of(value)
+    );
+    let rows = fetch_all::<BucketRow>(ch, "timeseries_audience", &sql, &params).await?;
+    Ok(on_axis(
+        env,
+        rows.into_iter().map(|r| (r.t, r.v)),
+        Some(0.0),
+    ))
 }
 
 /// The `is_conversion` expression a conversion metric needs, if this is one.

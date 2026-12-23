@@ -130,7 +130,7 @@ pub(crate) async fn goals_report(
                 .await?
                 .buckets
                 .into_iter()
-                .map(|b| b.v)
+                .map(|b| b.v.unwrap_or(0.0))
                 .collect::<Vec<f64>>()
         } else {
             Vec::new()
