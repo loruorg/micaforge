@@ -1,4 +1,5 @@
 /** Structured data. Every node has an `@id`, and pages refer to the shared ones by it. */
+import { version } from "../../package.json";
 import { PRODUCT } from "./facts";
 import { PLANS } from "./plans";
 
@@ -35,7 +36,7 @@ export const softwareNode = {
   description: PRODUCT.oneLine,
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
-  softwareVersion: PRODUCT.release.version,
+  softwareVersion: version,
   license: "https://www.gnu.org/licenses/agpl-3.0.html",
   image: abs("/og/default.png"),
   publisher: ref(ORG_ID),

@@ -1,6 +1,6 @@
 {
   "name": "@micaforge/mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Use the Micaforge MCP server from a client that speaks only stdio: a dependency-free bridge to /api/mcp",
   "license": "MIT",
   "type": "module",

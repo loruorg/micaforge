@@ -105,7 +105,7 @@ actor Engine {
 
     /// The SDK version, written to `sdk_version` on every row so a bad release can be
     /// found later.
-    static let version = "1.0.0"
+    static let version = "1.1.0"
 
     // MARK: - Commands
 

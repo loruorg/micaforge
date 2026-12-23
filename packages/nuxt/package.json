@@ -1,6 +1,6 @@
 {
   "name": "@micaforge/nuxt",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Micaforge for Nuxt: the tracker tag, router pageviews, useMicaforge() and useFlag(), and a server client for Nitro",
   "license": "MIT",
   "type": "module",

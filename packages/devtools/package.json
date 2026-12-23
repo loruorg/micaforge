@@ -1,6 +1,6 @@
 {
   "name": "@micaforge/devtools",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Micaforge DevTools: a development overlay that shows, live, every event the tracker sends, every flag and why, and what it would not send",
   "license": "MIT",
   "type": "module",

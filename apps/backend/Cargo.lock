@@ -1734,7 +1734,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "micaforge-agents"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ipnet",
  "micaforge-core",
@@ -1748,7 +1748,7 @@ dependencies = [
 
 [[package]]
 name = "micaforge-ai"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -1770,7 +1770,7 @@ dependencies = [
 
 [[package]]
 name = "micaforge-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1795,7 +1795,7 @@ dependencies = [
 
 [[package]]
 name = "micaforge-enrich"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "maxminddb",
  "micaforge-core",
@@ -1809,7 +1809,7 @@ dependencies = [
 
 [[package]]
 name = "micaforge-jobs"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1837,7 +1837,7 @@ dependencies = [
 
 [[package]]
 name = "micaforge-mail"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "lettre",
  "micaforge-core",
@@ -1850,7 +1850,7 @@ dependencies = [
 
 [[package]]
 name = "micaforge-query"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -1868,7 +1868,7 @@ dependencies = [
 
 [[package]]
 name = "micaforge-server"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "axum",
  "axum-extra",
@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "micaforge-store"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "clickhouse",
