@@ -438,6 +438,7 @@ async fn pages(
                     "avg_time_s": r.avg_time_s,
                     "avg_duration_s": r.avg_time_s,
                     "median_time_s": r.median_time_s,
+                    "median_duration_s": r.median_time_s,
                     "avg_scroll_pct": r.avg_scroll_pct,
                     "share": share_of(r.pageviews as f64, total),
                 })

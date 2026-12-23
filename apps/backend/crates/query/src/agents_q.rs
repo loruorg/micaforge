@@ -498,7 +498,7 @@ ORDER BY t ASC"
 /// The catalog carries the operator's own spelling of its crawler; a slug in a
 /// column is our spelling. Showing `gptbot` where the operator writes `GPTBot`
 /// is a small thing that makes the whole report look machine-generated.
-fn label_for_agent_key(column: &str, key: &str) -> String {
+pub(crate) fn label_for_agent_key(column: &str, key: &str) -> String {
     if key.is_empty() {
         return "Unattributed".to_string();
     }

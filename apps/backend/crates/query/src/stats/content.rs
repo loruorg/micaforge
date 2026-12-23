@@ -11,6 +11,7 @@ use micaforge_core::{Audience, Dimension, Metric, QueryEnvelope, Result, Table};
 use micaforge_store::Ch;
 use serde::{Deserialize, Serialize};
 
+use crate::agents_q::label_for_agent_key;
 use crate::exec::{fetch_all, round2};
 use crate::sql::{
     audience_records, compile_union_filters, f64_of, scope_predicate, sessions_subquery, Param,
@@ -99,7 +100,13 @@ fn label_for(key: &str) -> String {
 /// same fact differently, which is the one thing an analytics tool may not do.
 fn label_for_dim(dimension: &Dimension, key: &str) -> String {
     if !key.is_empty() {
-        return key.to_string();
+        // The catalog spells a crawler and its operator the way they do.
+        return match dimension {
+            Dimension::AgentId | Dimension::Operator | Dimension::Purpose | Dimension::Format => {
+                label_for_agent_key(&dimension.as_str(), key)
+            }
+            _ => key.to_string(),
+        };
     }
     match dimension {
         Dimension::Source | Dimension::ReferrerHost => "Direct".to_string(),
