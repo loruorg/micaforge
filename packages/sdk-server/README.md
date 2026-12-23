@@ -1,25 +1,19 @@
 # @micaforge/sdk-server
 
-The Micaforge server-side SDK: server-rendered pageviews, and the AI agent traffic your
-browser tracker will never see.
+The Micaforge server-side SDK records server-rendered pageviews and AI agent traffic.
 
-Micaforge is open-source, cookieless web and product analytics that treats machine
-readers as a first-class audience. AI crawlers do not run JavaScript. A script tag cannot
-see GPTBot, ClaudeBot or PerplexityBot, by construction and forever. The only place those
-fetches can be observed is the server that answered them, which is what this package is
-for.
+Micaforge is open-source, cookieless web and product analytics that counts AI crawlers next
+to people. AI crawlers do not run JavaScript, so a script tag cannot see GPTBot, ClaudeBot
+or PerplexityBot. Only the server that answered them can, and this package runs there.
 
-- **No dependencies.** Not one, at runtime.
-- **Node 20+**, and it also runs on Cloudflare Workers, Deno and Bun.
-- **It cannot throw into your request path.** Every method is wrapped. A bad key, a dead
-  collector, a malformed request: all of them end as one line through your logger and a
-  dropped event.
-- **It never blocks a response.** Hits queue and go out on a 200 ms window, or as soon as
-  50 are waiting.
-- **MIT.** The Micaforge server is AGPL-3.0. The parts you embed are not, so embedding
-  them does not reach into your own code.
-
----
+- It has no runtime dependencies.
+- It needs Node 20+, and also runs on Cloudflare Workers, Deno and Bun.
+- It cannot throw into your request path. Every method is wrapped. A bad key, a dead
+  collector or a malformed request ends as one line through your logger and a dropped event.
+- It never blocks a response. Hits queue and go out on a 200 ms window, or as soon as 50 are
+  waiting.
+- The licence is MIT. The Micaforge server is AGPL-3.0, but that licence does not reach the
+  code you embed this package in.
 
 ## Install
 
@@ -27,10 +21,9 @@ for.
 npm install @micaforge/sdk-server
 ```
 
-You need three things from **Settings, Tracking** in your Micaforge dashboard: the host,
-the numeric site id, and the site's **ingest key**. The ingest key is a server-side
-secret. It is not the site id, and a build that ships it to the browser should be treated
-as a leak.
+You need three things from **Settings, Tracking** in your Micaforge dashboard: the host, the
+numeric site id, and the site's **ingest key**. The ingest key is a server-side secret. If a
+build ships it to the browser, treat the key as leaked.
 
 ```bash
 MICAFORGE_HOST=https://micaforge.example.com
@@ -38,12 +31,10 @@ MICAFORGE_SITE_ID=1
 MICAFORGE_INGEST_KEY=...
 ```
 
----
-
 ## The fastest way to see agent traffic
 
-You do not have to change your application at all. If you run nginx, Caddy or Apache, the
-answer is already in your access log.
+You do not have to change your application. If you run nginx, Caddy or Apache, the fetches
+are already in your access log.
 
 ```bash
 export MICAFORGE_HOST=https://micaforge.example.com
@@ -76,15 +67,11 @@ Then drop the `--dry-run` and let it follow the file.
 npx --package=@micaforge/sdk-server micaforge-shipper /var/log/nginx/access.log
 ```
 
-If the package is already installed in the project, the binary is on the path and
-`npx micaforge-shipper ...` is enough. The `--package=` form is for running it on a web
-server that has nothing installed, where the package name and the command name differ and
-`npx` needs telling which is which.
+If the package is already installed in the project, the binary is on the path and `npx
+micaforge-shipper ...` is enough. On a web server that has nothing installed, use the
+`--package=` form, because the package name and the command name differ.
 
-`micaforge-shipper --help` is written to be read. Full guides:
-[nginx](./src/nginx/README.md) and [Caddy](./src/caddy/README.md).
-
----
+Full guides: [nginx](./src/nginx/README.md) and [Caddy](./src/caddy/README.md).
 
 ## The client
 
@@ -98,7 +85,7 @@ export const micaforge = new Micaforge({
 });
 ```
 
-One instance per process. It holds a queue and a timer, and nothing else.
+Use one instance per process. It holds a queue and a timer.
 
 ```ts
 // A request, classified for you: a named crawler becomes an agent fetch, anything else
@@ -114,22 +101,13 @@ micaforge.agentHit({
   ip: "203.0.113.9",
 });
 
-// A custom event. Named events are taken at your word and never reclassified.
-micaforge.track({
-  name: "signup",
-  url: "https://docs.example.com/pricing",
-  props: { plan: "pro" },
-  revenue: 19,
-  currency: "EUR",
-  userAgent: req.headers["user-agent"],
-  ip: req.socket.remoteAddress,
-});
+// A custom event. Named events are taken at your word and never reclassified. micaforge.track({ name: "signup",
+url: "https://docs.example.com/pricing", props: { plan: "pro" }, revenue: 19, currency:
+"EUR", userAgent: req.headers["user-agent"], ip: req.socket.remoteAddress, });
 
-// A mixed batch, which is what a log file gives you.
-micaforge.batch([
-  { type: "agent", userAgent: "GPTBot/1.2", url: "https://x.example/a" },
-  { type: "event", url: "https://x.example/b", userAgent: chromeUa },
-]);
+// A mixed batch, which is what a log file gives you. micaforge.batch([ { type: "agent", userAgent:
+"GPTBot/1.2", url: "https://x.example/a" }, { type: "event", url: "https://x.example/b",
+userAgent: chromeUa }, ]);
 
 // Send what is queued and wait for it. Never rejects.
 await micaforge.flush();
@@ -141,16 +119,12 @@ await micaforge.shutdown();
 ### Why `pageview` may not record a pageview
 
 `pageview(req)` reads the user agent and decides. A named crawler is written to
-`agent_events`, and everything else to `events`. `track()` takes you at your word, with
-one exception: a `pageview` whose user agent is a named crawler is filed as an agent
-fetch anyway. Counting a crawler as a reader is the exact error this product exists to
-correct, and it would be strange to make it here.
+`agent_events`, and everything else to `events`. `track()` records what you send, with one
+exception: a `pageview` whose user agent is a named crawler is filed as an agent fetch.
 
-The final word belongs to the server, which has the full catalog, the operators'
-published IP ranges and your own `robots.txt`. This package carries a small pattern list
-to decide what to send; it never decides which agent it was.
-
----
+This package has a small pattern list to decide what to send. The server decides which agent
+it was. It has the full catalog, the operators' published IP ranges and your own
+`robots.txt`.
 
 ## Express
 
@@ -188,8 +162,6 @@ import { micaforgeExpress } from "@micaforge/sdk-server/express";
 app.use(micaforgeExpress(micaforge, { exclude: ["/health"] }));
 ```
 
----
-
 ## Fastify
 
 ```ts
@@ -206,16 +178,12 @@ await app.register(micaforgeFastify, {
 });
 ```
 
-The plugin adds one `onResponse` hook, which is the point at which the status, the size
-and the response time are all facts rather than guesses. It also flushes on Fastify's
-`onClose`, so a graceful shutdown does not lose the last window. Pass
-`closeWithApp: false` if you want to own that yourself.
+The plugin adds one `onResponse` hook, where the status, the size and the response time are
+known. It also flushes on Fastify's `onClose`, so a graceful shutdown does not lose the last
+window. Pass `closeWithApp: false` if you want to do that yourself.
 
-It registers at the top level rather than inside its own scope, using the same
-`skip-override` symbol `fastify-plugin` uses. That is how one registration covers every
-route without this package taking a dependency.
-
----
+It registers at the top level with the same `skip-override` symbol that `fastify-plugin`
+uses, so one registration covers every route.
 
 ## Hono, on Workers, Deno and Bun
 
@@ -236,15 +204,12 @@ app.use("*", (c, next) => {
 });
 ```
 
-Two things about the edge, both handled for you but worth knowing:
+On Workers, anything still running when the response returns is cancelled with the isolate.
+The middleware hands the flush to `c.executionCtx.waitUntil()`, which keeps the isolate
+alive until the send finishes.
 
-- **`waitUntil`.** On Workers, anything still running when the response returns is
-  cancelled with the isolate. The middleware hands the flush to
-  `c.executionCtx.waitUntil()`, which keeps the isolate alive exactly long enough to
-  finish the send.
-- **Per-request client.** An isolate can be recycled between requests, so a queue built
-  at module scope can outlive the request that filled it. Building the client per request
-  and flushing through `waitUntil` is the shape that always sends.
+Build the client per request, as above. An isolate can be recycled between requests, so a
+queue built at module scope can outlive the request that filled it.
 
 On Workers, signing needs `node:crypto`:
 
@@ -254,8 +219,6 @@ compatibility_flags = ["nodejs_compat"]
 ```
 
 Bun and Deno ship `node:crypto` natively and need nothing.
-
----
 
 ## Next.js
 
@@ -290,8 +253,8 @@ export const config = {
 };
 ```
 
-Middleware is the recommended install because it sees requests for static pages that no
-React code runs for, which is most of what a crawler asks for.
+Use middleware if you can. It also sees requests for static pages, where no React code runs,
+and crawlers mostly ask for those.
 
 If you cannot run middleware on the Node runtime, record from a route handler or a server
 component instead:
@@ -308,9 +271,7 @@ export default async function Page() {
 ```
 
 That path only sees requests that reach your code. For a static page it will miss most
-crawls, so treat it as the fallback it is. The log shipper closes that gap completely.
-
----
+crawls. The log shipper sees them all.
 
 ## Bare `node:http`
 
@@ -330,16 +291,13 @@ createServer((req, res) => {
 process.on("SIGTERM", () => void micaforge.shutdown().then(() => process.exit(0)));
 ```
 
----
-
 ## Feature flags, decided on your server
 
-`createFlagsClient` fetches the site's ruleset once (`GET /api/flags/ruleset`), keeps it
-in memory, refreshes it every 30 seconds in the background, and decides every flag
-locally. A request never waits on Micaforge. The decision is the same function the
-Micaforge server runs for browsers (the two TypeScript copies and the Rust one are held
-together by one file of shared test vectors), so a page rendered here and the browser
-that reads it afterwards agree on every visitor.
+`createFlagsClient` fetches the site's ruleset once (`GET /api/flags/ruleset`), keeps it in
+memory, refreshes it every 30 seconds in the background, and decides every flag locally. A
+request never waits on Micaforge. The Micaforge server runs the same function for browsers,
+so the server-rendered page and the browser agree on every visitor. One file of shared test
+vectors checks the two TypeScript copies and the Rust one.
 
 The API key needs the `manage:read` scope. It travels only in the `Authorization`
 header, never in a URL, a log line or an error.
@@ -369,12 +327,9 @@ Before the first ruleset arrives, and for a key the ruleset does not have, `isEn
 answers the fallback you pass (`false` by default). A failed refresh keeps the last good
 ruleset. Both timers are `unref()`ed, so the client never keeps a process alive.
 
-Each decision is counted, and each (flag, subject) pair once more as an exposure; the
-counts go in batches of at most 200 to `POST /api/flags/events` every ten seconds (no key
-needed there), and the flag's screen draws them per variant. `stats: false` turns this
-off.
-
----
+Each decision is counted, and each (flag, subject) pair once more as an exposure. The counts
+go in batches of at most 200 to `POST /api/flags/events` every ten seconds (no key needed
+there), and the flag's screen draws them per variant. `stats: false` turns this off.
 
 ## MCP server analytics
 
@@ -406,11 +361,10 @@ process.on("SIGTERM", () => void micaforge.shutdown().then(() => process.exit(0)
 ```
 
 It works with the high-level `McpServer` and the low-level `Server`, before or after you
-register tools and before or after `connect()`. The MCP SDK is not imported: the server
-is read structurally, so `@modelcontextprotocol/sdk` stays a dependency of yours, at the
-version you choose.
+register tools and before or after `connect()`. This package does not import the MCP SDK, so
+you choose the version of `@modelcontextprotocol/sdk`.
 
-How a call ends is one of three things, kept apart because they have different owners:
+A call ends in one of three ways:
 
 | Status | Means |
 |---|---|
@@ -418,17 +372,16 @@ How a call ends is one of three things, kept apart because they have different o
 | `error` | The handler threw, or the server answered with a JSON-RPC error. The error's class and its JSON-RPC code are kept; the message is not. |
 | `tool_error` | A tool answered with `isError: true`, the result MCP defines for a failure the model should read. |
 
-**What is never sent.** Argument values, results and error messages stay on your server.
-Only the sizes of the arguments and the result travel. The MCP session id is replaced by a
-keyed digest before the call is queued (the key is random per process and never leaves
-it), because on the Streamable HTTP transport the session id is what lets a client speak
-in an open session. A resource URI loses its query string and fragment.
+Argument values, results and error messages stay on your server. Only the sizes of the
+arguments and the result travel. The MCP session id is replaced by a keyed digest before the
+call is queued (the key is random per process and never leaves it), because on the
+Streamable HTTP transport the session id is what lets a client speak in an open session. A
+resource URI loses its query string and fragment.
 
-**Arguments, if you want them.** `captureArguments: true` stores the arguments after a
-built-in redaction (secret-looking and contact-looking keys, and email-looking strings,
-become `"[redacted]"`). Pass a function to redact them yourself; what it returns is
-stored. At most 4 KB of JSON is kept per call. They are shown to nobody but the site's
-admins and are never handed to the AI analyst.
+`captureArguments: true` stores the arguments after a built-in redaction (secret-looking and
+contact-looking keys, and email-looking strings, become `"[redacted]"`). Pass a function to
+redact them yourself, and its return value is stored. At most 4 KB of JSON is kept per call.
+They are shown to nobody but the site's admins and are never handed to the AI analyst.
 
 ```ts
 instrumentMcpServer(server, {
@@ -468,9 +421,7 @@ signed exactly like an edge batch.
 | `logger` | `console` | `null` silences the wrapper's own warnings. |
 
 On stdio, one process is one session, so its calls share one session digest. A stateless
-HTTP server (a new server per request) has no session at all, and none is invented.
-
----
+HTTP server (a new server per request) has no session, so its calls have none.
 
 ## The log shipper
 
@@ -503,17 +454,15 @@ in batches.
 
 `--help` has the rest, with examples for systemd, cron, `journalctl` and Docker.
 
-**Rotation is handled.** The file is held open by descriptor, so when logrotate moves it
-aside the last lines are read out of the old file before the new one is opened.
-`copytruncate` is handled too, both while it is running and across a restart. No
-`postrotate` hook is needed, and restarting the shipper inside one is the one thing that
-can lose lines.
+The shipper handles log rotation. The file is held open by descriptor, so when logrotate
+moves it aside the last lines are read out of the old file before the new one is opened.
+`copytruncate` is handled too, both while it is running and across a restart. You do not
+need a `postrotate` hook. Do not restart the shipper inside one, because that can lose
+lines.
 
-**Resumption is handled.** The state file records the byte after the last complete line
-that was actually delivered, along with the file's inode and a hash of its first bytes,
-so a restart neither replays nor skips.
-
----
+It also resumes after a restart. The state file records the byte after the last complete
+line that was delivered, along with the file's inode and a hash of its first bytes, so a
+restart neither replays nor skips.
 
 ## What goes on the wire
 
@@ -563,17 +512,14 @@ as `headers`. `automation` is the section 4 bitmask your page collected (add `16
 your own checks found automation); pass it to `track()` or `pageview(req, { automation })`.
 A nonzero value files the hit as a bot.
 
-### What is deliberately absent
+### What the client does not send
 
-An agent row never carries `agent_id`, `operator`, `purpose`, `verified`, `asn`,
-`asn_org`, `country`, `ip_hash`, `robots_allowed` or `llms_listed`. Every one of those is
-a fact the server establishes against the catalog, the operator's published IP ranges and
-your own policy files. A client guessing at them would be a number this product did not
-earn.
+An agent row never carries `agent_id`, `operator`, `purpose`, `verified`, `asn`, `asn_org`,
+`country`, `ip_hash`, `robots_allowed` or `llms_listed`. The server sets them from the
+catalog, the operator's published IP ranges and your own policy files.
 
-The referrer travels unresolved for the same reason. Deciding that
-`https://www.perplexity.ai/` is an `answer_engine` arrival rather than a `referral` is
-the server's job, and it is the half of the Citation Gap that faces the reader.
+The referrer is also sent unresolved. The server decides that `https://www.perplexity.ai/`
+is an `answer_engine` arrival and not a `referral`.
 
 ### The signature
 
@@ -581,17 +527,17 @@ the server's job, and it is the half of the Citation Gap that faces the reader.
 x-micaforge-signature: t=1787306400,v1=<64 hex characters>
 ```
 
-`t` is the Unix time in whole seconds at which the request was signed. `v1` is
-HMAC-SHA256, keyed with the site's ingest key, over the string `${t}.${body}`: the same
-digits as `t`, one `.`, then the raw request body. The body is serialised once and those
-exact bytes are both signed and sent, so the two can never drift apart.
+`t` is the Unix time in whole seconds at which the request was signed. `v1` is HMAC-SHA256,
+keyed with the site's ingest key, over the string `${t}.${body}`: the same digits as `t`,
+one `.`, then the raw request body. The body is serialised once, and the same bytes are
+signed and sent.
 
-The collector refuses a `t` more than five minutes from its own clock, and answers `409`
-to an exact repeat of a signature it has already accepted. Because `t` is signed, a
-captured request cannot be replayed later under a new timestamp. Keep the shipping host's
-clock in sync (NTP), and sign every attempt afresh; the SDK and the shipper both do.
+The collector refuses a `t` more than five minutes from its own clock, and answers `409` to
+an exact repeat of a signature it has already accepted. Because `t` is signed, a captured
+request cannot be replayed later under a new timestamp. Keep the shipping host's clock in
+sync (NTP), and sign every attempt afresh. The SDK and the shipper both do.
 
-Verifying it yourself is a few lines:
+To verify it yourself:
 
 ```ts
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -601,8 +547,6 @@ const fresh = Math.abs(Date.now() / 1000 - Number(t)) <= 300;
 const expected = createHmac("sha256", ingestKey).update(`${t}.${rawBody}`, "utf8").digest("hex");
 const ok = fresh && timingSafeEqual(Buffer.from(expected), Buffer.from(v1));
 ```
-
----
 
 ## Options
 
@@ -632,23 +576,19 @@ middleware and the Next middleware:
 | `methods` | `["GET","HEAD"]` | A crawl is a read. A `POST` to your API is not a page fetch. |
 | `countBytes` | `false` | Wrap `write`/`end` to size a chunked response exactly. |
 
-Nothing is excluded by default, on purpose. An agent fetching `/sitemap.xml` or an `.md`
-file is a real crawl, and filtering assets away would understate the taken side of the
-Citation Gap. Exclude a health check, not a content type.
-
----
+Nothing is excluded by default. An agent that fetches `/sitemap.xml` or an `.md` file is a
+real crawl, and without it the Citation Gap would be too low. Exclude health checks, but do
+not exclude content types.
 
 ## Privacy
 
-- The client address is sent so the server can resolve geography and check the fetch
-  against an operator's published IP ranges. Micaforge stores a salted, rotating hash and
-  never the address itself. No raw IP is persisted on a human event row.
-- No cookies. Nothing is stored on the client, because there is no client.
+- The client address is sent so the server can resolve geography and check the fetch against
+  an operator's published IP ranges. Micaforge stores a salted, rotating hash and never the
+  address itself. No raw IP is persisted on a human event row.
+- It sets no cookies and stores nothing on the client.
 - `identifiedId` is opt-in and is only ever an id you already own.
-- The self-hosted build makes no outbound call at runtime, this package included: it
-  talks to your Micaforge and to nothing else.
-
----
+- The self-hosted build makes no outbound call at runtime. This package talks only to your
+  Micaforge.
 
 ## Development
 
@@ -658,12 +598,9 @@ pnpm --filter @micaforge/sdk-server typecheck
 pnpm --filter @micaforge/sdk-server test
 ```
 
-The shipper is deliberately standalone: zero imports outside `node:` builtins, and no
-import of this package's own `dist/`. That is what lets it run from `npx` on a web server
-with no build step. The cost is that it keeps its own copy of the agent pattern mirror in
-`src/agents.ts`. Both are filters, both name the server catalog as their source, and the
-server overrules both.
-
----
+The shipper imports only `node:` builtins, and nothing from this package's own `dist/`, so
+it runs from `npx` on a web server with no build step. It therefore keeps its own copy of
+the agent pattern list in `src/agents.ts`. The server catalog is the source of both copies,
+and the server overrules both.
 
 MIT. The Micaforge server is AGPL-3.0.

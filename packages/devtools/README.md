@@ -3,22 +3,22 @@
 A development overlay for the Micaforge tracker. It shows, live, on the page you are
 building:
 
-- **every event the tracker sends**: kind, name, properties, address, timing, and whether
-  it left by beacon, fetch or pixel;
-- **every event it did not send, and why**: opted out, outside the sample, localhost
-  without `data-debug`, an excluded path, Do Not Track, an `identify` that changed nothing;
-- **addresses rewritten** by `data-mask` or `data-strip-query`;
-- **flags**: the value the server answered and the rule that decided it (rollout,
-  conditions, target group, prerequisite);
-- **identity**: the identified id, the last traits, the opt-out;
-- **warnings**: unknown or malformed event names, property sets over the server's 8 KB,
-  values that look like emails, phone numbers or card numbers, revenue that is not a
-  number, and a browser the server will file as a bot.
+- every event the tracker sends: kind, name, properties, address, timing, and whether it
+  left by beacon, fetch or pixel
+- every event it did not send, and why: opted out, outside the sample, localhost without
+  `data-debug`, an excluded path, Do Not Track, an `identify` that changed nothing
+- addresses rewritten by `data-mask` or `data-strip-query`
+- flags: the value the server answered and the rule that decided it (rollout, conditions,
+  target group, prerequisite)
+- identity: the identified id, the last traits, the opt-out
+- warnings: unknown or malformed event names, property sets over the server's 8 KB, values
+  that look like emails, phone numbers or card numbers, revenue that is not a number, and a
+  browser the server will file as a bot
 
-It costs the tracker nothing: the core gains no byte and no hook. The overlay watches the
-transport the tracker already uses (`sendBeacon`, `fetch`, the pixel) and replays the
-tracker's own rules to explain a refusal. It lives in a Shadow DOM, so your CSS cannot
-reach it and its CSS cannot reach your page, and it sends nothing anywhere.
+It adds no code to the tracker. The overlay watches the transport the tracker already uses
+(`sendBeacon`, `fetch`, the pixel) and replays the tracker's own rules to explain a refusal.
+It lives in a Shadow DOM, so its CSS and your page's CSS do not affect each other. It sends
+no data.
 
 MIT licensed.
 
@@ -33,8 +33,8 @@ Put it **before** the tracker, so the first pageview is seen too:
 <script defer data-site="1" src="https://analytics.example.com/mf.js"></script>
 ```
 
-With `data-devtools` it opens on every page. Without it, it stays out of the way until
-the address carries `?mf_devtools=1`, and then stays on for the rest of the tab's session
+With `data-devtools` it opens on every page. Without it, it stays hidden until the address
+carries `?mf_devtools=1`, and then stays on for the rest of the tab's session
 (`?mf_devtools=0` turns it off). Other attributes:
 
 | Attribute | What it does |

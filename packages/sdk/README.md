@@ -2,25 +2,21 @@
 
 The Micaforge browser tracker and its typed SDK.
 
-Micaforge is open-source, cookieless web and product analytics that treats machine
-readers as a first-class audience. This package is the part you put on your site: a
-dependency-free script tag, a typed npm package, wrappers for React, Next, Vue and
-Svelte, and a feature-flag client.
+Micaforge is open-source, cookieless web and product analytics that counts AI crawlers and
+AI answers next to people. This package is the part you put on your site: a script tag, a
+typed npm package, wrappers for React, Next, Vue and Svelte, and a feature-flag client.
 
-- **Under 3 KB gzipped.** The budget is 3072 bytes and it is enforced, not aspired to:
-  `npm run size` prints the current figure and fails the build above it.
-- **No dependencies.** Not one, at runtime.
-- **No cookies.** No storage either, except one opt-out key you control.
-- **It cannot throw into your page.** Every public entry point and every listener is
-  wrapped, so a fault in the tracker stays inside the tracker.
-- **MIT.** The server is AGPL-3.0. The parts you embed are not, so embedding them does
-  not reach into your own code.
+- It is under 3 KB gzipped. The budget is 3072 bytes: `npm run size` prints the current
+  figure and fails the build above it.
+- It has no runtime dependencies.
+- It sets no cookies and stores nothing, except one opt-out key you control.
+- It cannot throw into your page. Every public entry point and every listener is wrapped.
+- The licence is MIT. The server is AGPL-3.0, but that licence does not reach the code you
+  embed this package in.
 
 **Status: pre-release.** There is no tagged release yet. The hosted service at
 [micaforge.com](https://micaforge.com) runs the main branch. The payload and the option
 names below are settled in `docs/CONTRACT.md` and are what the server is built against.
-
----
 
 ## Install: plain HTML
 
@@ -36,14 +32,14 @@ Micaforge origin and the site id with yours.
 ></script>
 ```
 
-That is the whole install. It sends a pageview at once, follows client-side navigation,
-and reports outbound clicks and file downloads.
+The tracker sends a pageview at once, follows client-side navigation, and reports outbound
+clicks and file downloads.
 
 ### Calling it before it loads
 
-The tracker is deferred, so it is not there yet when the page starts. Put the queue
-snippet above your own scripts and call `micaforge(...)` whenever you like. The tracker
-plays back everything that is queued as soon as it arrives.
+The tracker is deferred, so it is not there yet when the page starts. Put the queue snippet
+above your own scripts, and you can call `micaforge(...)` at any time. When the tracker
+loads, it sends everything in the queue.
 
 ```html
 <script>
@@ -84,8 +80,6 @@ await micaforge.checkoutRef(); // this visit's "mfr_…" reference for a Stripe 
 change, so the server can keep the trait history and link today's visitor hash to the id.
 A repeat of the same call sends nothing, and `identify(null)` sends nothing.
 
----
-
 ## Script tag options
 
 Every option is a `data-*` attribute on the script tag. To turn an option off, set it to
@@ -107,7 +101,7 @@ value: `data-forms` on its own means the same as `data-forms="true"`.
 | `data-respect-dnt` | `false` | Send nothing when `navigator.doNotTrack` is `"1"`. |
 | `data-vitals` | `true` | Collect LCP, CLS, INP, FCP and TTFB, and report them once per page. Loads the `vitals` plugin. |
 | `data-scroll` | `true` | Track the deepest scroll position reached on each page. |
-| `data-engagement` | `true` | Track how long each page was actually visible. |
+| `data-engagement` | `true` | Track how long each page was visible. |
 | `data-debug` | `false` | Log every payload to the console, and report from `localhost` and `file://` too. |
 | `data-sample` | everyone | Keep this percent of visitors (`0`-`100`), drawn in the browser per visitor and day from the date and the user agent. Nothing is stored; the rate is sent as `sr`. |
 | `data-mask` | none | Comma-separated path globs reported as the glob itself: `data-mask="/users/*"` sends `/users/*`, never the id. Applies to the page and the referrer. |
@@ -167,7 +161,7 @@ A tracker with everything on:
 ></script>
 ```
 
-`/mf.min.js` serves the same file, for people who expect that name.
+`/mf.min.js` serves the same file.
 
 ### 404 pages
 
@@ -186,10 +180,8 @@ The tracker reports one `error` event named `404` with the path that was missing
 ### Local development
 
 The tracker sends nothing from `localhost`, `127.0.0.1`, `*.local`, `*.localhost` or
-`file://`. Your own refreshes are not data. Set `data-debug` while you are testing the
-install and it will report from there too, and log every payload.
-
----
+`file://`. To test the install, set `data-debug`. The tracker then reports from there too,
+and logs every payload.
 
 ## Install: npm
 
@@ -250,8 +242,8 @@ function Checkout() {
 ```
 
 `usePageviews()` is optional. Without it the tracker's own SPA listener already follows
-`pushState`, `replaceState`, `popstate` and `hashchange`. Use the hook when you have
-turned that off, or when your router does something unusual.
+`pushState`, `replaceState`, `popstate` and `hashchange`. Use the hook when you have turned
+that off, or when your router does not use the History API.
 
 `useMicaforge()` returns the tracker itself, or `undefined` before it starts.
 
@@ -289,7 +281,7 @@ export function Pageviews() {
 }
 ```
 
-This entry imports nothing from `next`, so it holds no version opinion.
+This entry imports nothing from `next`, so it works with any version.
 
 ### Vue 3
 
@@ -324,12 +316,11 @@ plugin also registers a `v-mf` directive for click tracking.
 tracker or `undefined`. There is also a `pageviewOn` action if you would rather send
 pageviews from `$page.url.pathname` yourself.
 
----
-
 ## The no-JS pixel
 
-A 1x1 GIF endpoint for pages with no JavaScript at all: an email, an RSS item, or a
-`<noscript>` block. The tracker itself sends with `sendBeacon` or `fetch`. The keys are the ones in the table below.
+A 1x1 GIF endpoint for pages with no JavaScript: an email, an RSS item, or a `<noscript>`
+block. The tracker itself sends with `sendBeacon` or `fetch`. The keys are the ones in the
+table below.
 
 ```html
 <noscript>
@@ -342,8 +333,6 @@ A 1x1 GIF endpoint for pages with no JavaScript at all: an email, an RSS item, o
   />
 </noscript>
 ```
-
----
 
 ## Feature flags
 
@@ -381,22 +370,18 @@ The client reads `GET /api/flags/evaluate?site=<id>&visitor=<subject>` (plus `id
 `{ enabled, variant, payload }`. Nothing is cached to disk: the cache lives in memory for
 `ttlMs` (60s by default).
 
-**Stats.** The client counts each evaluated set and the first read of each flag on a
-page (an exposure) and sends the counts in one `text/plain` beacon to
-`POST /api/flags/events` ten seconds after the first one, and when the page is hidden. The
-flag's screen in the dashboard draws them per variant over time. `stats: false` turns
-this off; `f.flushStats()` sends now.
+The client counts each evaluated set and the first read of each flag on a page (an exposure)
+and sends the counts in one `text/plain` beacon to `POST /api/flags/events` ten seconds
+after the first one, and when the page is hidden. The flag's screen in the dashboard draws
+them per variant over time. `stats: false` turns this off; `f.flushStats()` sends now.
 
-**The evaluator on its own.** `evaluateFlag(ruleset, key, { subject, context,
-environment })`, `evaluateFlags` and `flagBucket` are exported for code that has a ruleset
-(from `GET /api/flags/ruleset`) and wants decisions without a client, such as an edge
-function.
-
----
+`evaluateFlag(ruleset, key, { subject, context, environment })`, `evaluateFlags` and
+`flagBucket` are exported for code that has a ruleset (from `GET /api/flags/ruleset`) and
+wants decisions without a client, such as an edge function.
 
 ## Opting out
 
-Two ways, and the stored one wins over everything else.
+The opt-out stored in the browser wins over every other setting.
 
 ```js
 micaforge.optOut(); // writes localStorage["mf-opt-out"] = "1"
@@ -406,13 +391,11 @@ micaforge.optIn(); // removes it
 Your visitors can also set `localStorage["mf-opt-out"] = "1"` themselves. Set
 `data-respect-dnt` and the tracker will honour `navigator.doNotTrack` as well.
 
----
-
 ## What gets sent
 
 One small JSON body per event, by `navigator.sendBeacon` first, `fetch(keepalive: true)`
-second. Nothing is awaited, so nothing the tracker does can hold up
-your page. The full shape is `docs/CONTRACT.md` section 4.
+second. Nothing is awaited, so the tracker cannot hold up your page. The full shape is
+`docs/CONTRACT.md` section 4.
 
 | Key | Meaning |
 | --- | --- |
@@ -436,12 +419,10 @@ your page. The full shape is `docs/CONTRACT.md` section 4.
 
 Empty, zero and absent fields are left out rather than sent.
 
-**Never sent:** cookies, `navigator.userAgent` (the server reads the request header), form
-field values, input contents, canvas or font fingerprints, or any other signal not in the
-table above. The server derives country and network from the request IP and never stores
-the raw IP on an event row.
-
----
+The tracker never sends cookies, `navigator.userAgent` (the server reads the request
+header), form field values, input contents, canvas or font fingerprints, or any other signal
+not in the table above. The server derives country and network from the request IP and never
+stores the raw IP on an event row.
 
 ## Working on this package
 
@@ -455,9 +436,8 @@ npm test           # vitest
 `src/core.ts` is the engine that both the script tag and the npm package use.
 `src/tracker/index.ts` is the script-tag layer that reads the `data-*` attributes and
 publishes the global. `src/plugins/*` are the plugins. The core's tests stub the browser
-globals by hand rather than using jsdom, so the tracker cannot quietly start depending on
-a global it has not declared; the plugin tests run in jsdom, because reading the DOM is
-their whole job.
+globals by hand, so a test fails if the tracker uses a global it has not declared. The
+plugin tests run in jsdom, because plugins read the DOM.
 
-The size budget is real. If a change pushes `dist/mf.js` over 3072 bytes gzipped, the
-build fails, and the fix is to make the tracker smaller rather than to raise the number.
+If a change pushes `dist/mf.js` over 3072 bytes gzipped, the build fails. Make the tracker
+smaller. Do not raise the number.

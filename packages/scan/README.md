@@ -1,7 +1,7 @@
 # @micaforge/scan
 
 Find every analytics event in a codebase, check the names and the properties, and compare
-them with what your Micaforge site really receives.
+them with what your Micaforge site receives.
 
 ```bash
 npx @micaforge/scan
@@ -23,10 +23,8 @@ warning The property key "email" names personal data or a secret.  src/account/P
 0 errors, 2 warnings
 ```
 
-It reads the code; it never runs it. Node 22.18+ or 24.11+, one dependency (`@babel/parser`, the
-parser behind Babel, for JavaScript, TypeScript and JSX with error recovery). MIT.
-
----
+It reads the code and never runs it. Node 22.18+ or 24.11+, one dependency
+(`@babel/parser`). MIT.
 
 ## What it finds
 
@@ -49,8 +47,6 @@ constant exported by another module of the project (`import { SIGNUP } from
 "./events"`). Anything else is a **computed name**: reported with its source text, and
 with a glob when it has fixed parts (`` `step_${n}` `` is `step_*`).
 
----
-
 ## The checks
 
 | Check | Severity | Why |
@@ -63,8 +59,6 @@ with a glob when it has fixed parts (`` `step_${n}` `` is `step_*`).
 | Revenue | warning | A `revenue` property becomes revenue only as a number; `currency` is an ISO 4217 code. |
 | Computed name | info | It cannot be checked here. |
 | Unreadable file | warning | Events in it may be missing from the report. |
-
----
 
 ## Compare with your site
 
@@ -82,8 +76,6 @@ It reads `GET /api/stats/events` (the Events screen's own endpoint) and reports:
 A computed name with a glob accounts for every received name it matches. The key is sent
 only in the `Authorization` header and is never printed. Prefer the environment variable
 to `--api-key`, so the key does not sit in your shell history.
-
----
 
 ## A typed `track()`
 
@@ -106,8 +98,6 @@ A property is typed from the literals seen at every call site, required when eve
 site sends it, and `PropValue` when one passes a value the scanner cannot see. Run it
 again after adding an event.
 
----
-
 ## In CI
 
 ```yaml
@@ -127,11 +117,11 @@ again after adding an event.
 
 Exit codes: `0` done, `1` failed `--ci`, `2` a usage error or a failed comparison.
 
-**Which files.** Inside a git work tree the list is git's own (`git ls-files --cached
+Inside a git work tree the scanner takes its file list from git (`git ls-files --cached
 --others --exclude-standard`), so every `.gitignore`, the global excludes file and
-`.git/info/exclude` apply exactly as git applies them. Outside one, the tree is walked and
-each `.gitignore` is read. `node_modules`, `dist`, `build`, `.next`, `.nuxt`, `.output`,
-`.svelte-kit`, `.astro`, `coverage`, `*.min.js` and `*.d.ts` are always skipped.
+`.git/info/exclude` apply. Outside one, it walks the tree and reads each `.gitignore`.
+`node_modules`, `dist`, `build`, `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.astro`,
+`coverage`, `*.min.js` and `*.d.ts` are always skipped.
 
 ## As a library
 
@@ -142,13 +132,13 @@ const report = await scan({ root: ".", exclude: ["**/*.stories.tsx"] });
 console.log(formatReport(report, "markdown"));
 ```
 
-## Limits, plainly
+## Limits
 
 - Names are bound by file, not by scope: a local function that shadows `track` inside a
   nested scope is still read as the SDK's.
-- A constant from another module is followed for relative imports only, not for path
-  aliases such as `@/events`.
-- A tracker passed around as a parameter, or stored in a store, is not followed. Name
-  the variable `micaforge`, or use the hooks, and it is.
+- A constant from another module is followed for relative imports only, not for path aliases
+  such as `@/events`.
+- A tracker passed around as a parameter, or stored in a store, is not followed, unless you
+  name the variable `micaforge` or use the hooks.
 
 MIT.
