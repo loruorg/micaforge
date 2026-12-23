@@ -1,62 +1,54 @@
 ---
 title: "Your script tag is half an install"
-description: "Why the most important audience on a documentation site will never run your JavaScript."
+description: "AI crawlers never run your JavaScript, so a script tag alone cannot count them."
 updated: 2026-08-08
 order: 3
 ---
 
-Every analytics install in the last fifteen years has been one step: paste a script tag.
-It works because the audience was people, and people run JavaScript.
+For the last fifteen years, an analytics install has been one step: paste a script tag. It
+works because the audience was people, and people run JavaScript.
 
-The audience changed. The install did not.
-
-## The part that cannot be fixed
+## Crawlers never run your script
 
 GPTBot will never execute your snippet. Neither will ClaudeBot, PerplexityBot, CCBot,
-Bytespider or any of the others. They fetch HTML, take what they came for and leave. There is
-no runtime, no `document`, no `sendBeacon`.
+Bytespider or any of the others. They fetch the HTML and leave. They have no runtime, no
+`document` and no `sendBeacon`.
 
-This is not a gap that better client-side engineering closes. It is a property of what those
-clients are. Any analytics product whose only intake is a browser script has a permanent
-blind spot exactly where the interesting question now lives, and no amount of work on the
-tracker changes it.
+A better tracker cannot fix this. An analytics product whose only intake is a browser script
+cannot see AI crawlers at all.
 
-## The part that was never missing
+## Your server already recorded them
 
-Your web server wrote every one of those fetches down. It has been doing it the whole time.
-The timestamp, the address, the method, the path, the status, the bytes, the response time
-and (the field everything depends on) the user agent.
+Your web server wrote down every one of those fetches: the timestamp, the address, the method,
+the path, the status, the bytes, the response time and the user agent. The user agent is the
+field that says who it was.
 
-The log has always held the other half of your audience. It just was not connected to
-anything that reported on it.
+## So the install has two halves
 
-## So the install is two halves
+The script tag reports the people: engagement, scroll depth, client-side navigation, Core Web
+Vitals. A server cannot see any of that.
 
-The script tag reports the people: engagement, scroll depth, client-side navigation, Core
-Web Vitals. A server cannot see any of that.
-
-The log reports the machines, which agent, which operator, what for, from what address, with
+The log reports the machines: which agent, which operator, what for, from what address, with
 what status code. A browser cannot see any of that.
 
-Neither half is optional if you want the whole picture, and neither half can be derived from
-the other. In Micaforge that is one script tag and one of:
+You need both, because you cannot derive one from the other. In Micaforge that is one script
+tag and one of:
 
 ```sh
 npx --package=@micaforge/sdk-server micaforge-shipper /var/log/nginx/access.log
 ```
 
-or a middleware in your Node app, which skips the file entirely.
+or a middleware in your Node app, which does not need the log file.
 
 ## What you find on day one
 
 Usually two things.
 
 The first is scale. On a documentation site the machine half is frequently comparable to the
-human half, and occasionally larger. It has been that way for a while; it was simply not
-being counted.
+human half, and occasionally larger.
 
-The second is distribution. The crawl is rarely spread the way your traffic is. A handful of
-pages get fetched constantly and some of your best writing has never been crawled at all, which is a fixable problem, and one you cannot see from a browser.
+The second is distribution. Crawlers rarely spread across a site the way your readers do. They
+fetch a handful of pages constantly, and some of your best writing has never been crawled at
+all. You can fix that, but you cannot see it from a browser.
 
-Install the second half the same day as the first. Otherwise you have installed a tool that
-measures the audience you already knew about.
+Install the second half the same day as the first.

@@ -1,64 +1,53 @@
 ---
 title: "An AI crawler is not a bot"
-description: "Why Micaforge has three tables instead of two, and what is lost when the third one is a bin."
+description: "Why Micaforge has three tables instead of two, and what you lose when a tool discards AI crawlers as bots."
 updated: 2026-08-14
 order: 1
 ---
 
-Every analytics tool sorts your traffic into two piles. People, and bots. The second pile is
-filtered out, usually silently, and the number you are shown is the first pile.
+Most analytics tools sort your traffic into people and bots. They filter the bots out,
+usually without telling you, and show you the people.
 
-That was a reasonable design while the second pile was Googlebot and a handful of uptime
-monitors. Nobody needed a report on those. They took a page, they gave back a ranking, and
-the exchange was old enough to be invisible.
+That was reasonable when the bots were Googlebot and a handful of uptime monitors. They took a
+page and gave back a ranking, and nobody needed a report on them.
 
-It is not that any more.
+## What counts as a bot now
 
-## What is in the bin now
+The bot pile now contains crawlers that collect text for training corpora, fetchers that
+retrieve one page to ground one answer while a person waits, indexers that build answer
+engines, link unfurlers, evaluation crawls, and scrapers that pretend to be any of these.
 
-The second pile now contains, at least: crawlers collecting text for training corpora,
-fetchers retrieving one page to ground one answer while a person waits, indexers building
-answer engines, link unfurlers, evaluation crawls, and scrapers wearing all of the above as
-a costume.
+A crawl for a training corpus and a fetch to answer somebody's question right now have
+different consequences for you. If both are "bot traffic", you cannot tell them apart.
 
-Those are not one thing. Being harvested for a corpus and being fetched to answer somebody's
-question right now are different events with different consequences, and calling both of
-them "bot traffic" throws away the distinction that matters most.
+## Three tables
 
-## Naming is the whole difference
-
-Micaforge sorts into three, and the middle one is the product.
+Micaforge sorts traffic into three tables.
 
 A hit whose user agent carries a token from a catalog of named clients goes to
-`agent_events` with an operator, a purpose and a verification result attached. A hit that is
-plainly not a person but cannot be named goes to `bot_events` with the score and the list of
-signals that produced it. Everything else goes to `events`.
+`agent_events`, with an operator, a purpose and a verification result. A hit that is plainly
+not a person but cannot be named goes to `bot_events`, with the score and the list of signals
+that produced it. Everything else goes to `events`.
 
-The catalog is compiled in, and no token in it is invented. Every string is one an operator
-published. A fabricated token could never match anything, so it would sit in a dashboard as
-a permanent zero, and it would put a company's name next to traffic they never sent.
+The catalog is compiled in, and every token in it is one an operator published. An invented
+token would never match anything. It would sit in the dashboard as a permanent zero, with a
+company's name next to it.
 
-The third pile still exists. It is scored, not guessed at, the variant is called
-`SuspectedBot` rather than `Bot`, and the reasons are stored next to the row so the
-judgement can be audited instead of trusted. Heuristics over a header set are evidence, not
-proof.
+In `bot_events` the variant is called `SuspectedBot`, because a score over a set of headers is
+evidence and not proof. The reasons are stored next to the row, so you can check them.
 
-## What you can ask once the middle pile exists
+## What you can ask with the third table
 
-- Which operators are reading you, and for what.
-- Whether the address a fetch came from is one the operator publishes, or whether somebody
-  is using the name without the addresses.
-- Which of your pages have never been crawled at all.
+- Which operators read you, and for what purpose.
+- Whether a fetch came from an address the operator publishes, or whether somebody is using
+  the name without the addresses.
+- Which of your pages have never been crawled.
 - Whether the agents that took a page ever sent a reader back.
 
-None of those questions can be asked of a filter. A filter has one operation, and it is
-"discard".
+A tool that discards bots cannot answer any of these.
 
-## The uncomfortable part
+## Your human numbers may go down
 
-Turning the machines back on will probably make your human numbers smaller. Some of what you
-have been counting as readers was not.
-
-That is a correction, not a loss. The number was wrong before; now it is right, and there is
-a second number beside it that was previously invisible. A tool that flatters you by
-counting crawlers as readers is not measuring your audience. It is measuring your patience.
+When you start to count the machines, your human numbers will probably get smaller, because
+some of the readers you counted before were crawlers. The new number is the correct one, and
+the crawlers now have a number of their own beside it.
