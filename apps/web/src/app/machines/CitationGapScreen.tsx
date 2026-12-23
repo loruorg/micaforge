@@ -413,7 +413,7 @@ function GapSheet({
           rows.length === 0 ? (
             <Empty
               title={`No page is judged ${selected} in this period`}
-              body="That is a result, not a gap in the data."
+              body="Choose another group, or a longer period."
               action={<Button onClick={() => onSelect(null)}>Show all four verdicts</Button>}
             />
           ) : (

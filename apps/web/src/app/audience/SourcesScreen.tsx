@@ -13,9 +13,11 @@
  * an answer engine sends readers or tourists.
  */
 import { useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Empty, ErrorState, Panel, PanelHead, Readout, Segmented, Sheet } from "../../components/react/ui";
 import type { Channel, Column } from "../../components/react/ui";
-import type { Envelope, Filter } from "../../lib/api";
+import { api } from "../../lib/api";
+import type { Envelope, Filter, Overview } from "../../lib/api";
 import { channelLabel, compact, num, pct } from "../../lib/format";
 import { againstLeader, sourceName } from "../display";
 import { useAppState } from "../state";
@@ -109,67 +111,44 @@ export function SourcesScreen() {
   );
   const rows = channelsQ.data?.rows ?? [];
 
-  /* Channels are a closed set, so summing them is a complete reading rather
-     than a total inferred from a top-N list. */
-  const totals = useMemo(() => {
-    let visitors = 0;
-    let answer = 0;
-    let search = 0;
-    for (const r of rows) {
-      const v = n(r, "visitors") ?? 0;
-      visitors += v;
-      if (r.key === "answer_engine") answer += v;
-      if (r.key === "search") search += v;
-    }
-    return { visitors, answer, search };
-  }, [rows]);
+  /* A person who came from two channels in one day is in both rows, so the
+     rows do not add up to the visitors. The total is the dashboard's own. */
+  const totalsQ = useQuery({
+    queryKey: ["stats", "overview", env.site, env.range, env.audience, JSON.stringify(env.filters ?? []), "none"],
+    queryFn: () => api.get<Overview>("/api/stats/overview", env).then((r) => r.data),
+    placeholderData: keepPreviousData,
+    enabled: ready,
+    staleTime: 30_000,
+  });
+  const visitors = totalsQ.data?.visitors;
+  const siteTime = totalsQ.data?.median_duration_s ?? null;
 
-  const readout = useMemo<Channel[]>(
-    () => [
-      {
-        key: "visitors",
-        label: machines ? "Crawlers" : "Visitors",
-        value: count(totals.visitors),
-        note: `${rows.length} channel${rows.length === 1 ? "" : "s"}`,
-      },
-      { key: "search", label: "From search", value: count(totals.search) },
-      {
-        key: "answer",
-        label: "From answer engines",
-        value: count(totals.answer),
-        note: "its own channel, not a referral",
-      },
-      {
-        key: "share",
-        label: "Answer-engine share",
-        value: totals.visitors > 0 ? pct(totals.answer / totals.visitors, 1) : "–",
-      },
-    ],
-    [totals, rows.length, machines],
-  );
+  const readout = useMemo<Channel[]>(() => {
+    const from = (key: string) => n(rows.find((r) => r.key === key) ?? ({ key } as ChannelRow), "visitors") ?? 0;
+    const answers = from("answer_engine");
+    return [
+      { key: "visitors", label: machines ? "AI crawlers" : "Visitors", value: count(visitors) },
+      { key: "search", label: "From search", value: count(from("search")) },
+      { key: "answer", label: "From AI answers", value: count(answers) },
+      { key: "share", label: "Share from AI answers", value: visitors ? pct(answers / visitors, 1) : "–" },
+    ];
+  }, [rows, visitors, machines]);
 
   /* ── the worth comparison ──────────────────────────────────────────────── */
   const worth = useMemo(() => {
     const measured = rows.filter((r) => (n(r, "sessions") ?? n(r, "visitors") ?? 0) > 0);
     const siteRate = channelsQ.data?.body?.conversion_rate;
-    let timeNum = 0;
-    let timeDen = 0;
     let maxConv = 0;
     let maxTime = 0;
     let anyConv = false;
     for (const r of measured) {
-      const base = n(r, "sessions") ?? n(r, "visitors") ?? 0;
       const c = convRate(r);
       if (c != null) {
         anyConv = true;
         if (c > maxConv) maxConv = c;
       }
       const t = n(r, "median_duration_s");
-      if (t != null) {
-        timeNum += t * base;
-        timeDen += base;
-        if (t > maxTime) maxTime = t;
-      }
+      if (t != null && t > maxTime) maxTime = t;
     }
     let leadConv: string | null = null;
     let leadTime: string | null = null;
@@ -185,13 +164,13 @@ export function SourcesScreen() {
       rows: measured,
       anyConv,
       avgConv: typeof siteRate === "number" ? siteRate / 100 : null,
-      avgTime: timeDen > 0 ? timeNum / timeDen : null,
+      avgTime: siteTime,
       maxConv: maxConv > 0 ? maxConv : 1,
       maxTime: maxTime > 0 ? maxTime : 1,
       leadConv,
       leadTime,
     };
-  }, [rows, channelsQ.data]);
+  }, [rows, channelsQ.data, siteTime]);
 
   /* ── sources within the selected channel ───────────────────────────────── */
   const sourceEnv = useMemo<Envelope>(
@@ -312,7 +291,7 @@ export function SourcesScreen() {
       <Panel>
         <PanelHead
           title="Sources"
-          note="Where the traffic came from, bucketed into channels. Answer engines are one of those channels, listed beside search rather than buried in referrals."
+          note="Where sessions came from. AI answers are a channel of their own, beside search."
           actions={<ExportKey report="sources:channel" env={env} />}
         />
 
@@ -371,7 +350,7 @@ export function SourcesScreen() {
       <Panel>
         <PanelHead
           title="What each channel is worth"
-          note="Conversion rate and session time per channel. The vertical mark on each bar is the site average, so a bar that passes it does better than average."
+          note="Conversion rate and session time for each channel. The mark on a bar is the whole site."
         />
 
         {channelsQ.isError ? (
@@ -405,7 +384,7 @@ export function SourcesScreen() {
                   {worth.avgConv != null ? (
                     <>
                       <span className="mfa-legend__rule" aria-hidden="true" />
-                      site average {pct(worth.avgConv, 1)}
+                      whole site {pct(worth.avgConv, 1)}
                     </>
                   ) : null}
                 </span>
@@ -414,7 +393,7 @@ export function SourcesScreen() {
                   {worth.avgTime != null ? (
                     <>
                       <span className="mfa-legend__rule" aria-hidden="true" />
-                      site average {secs(worth.avgTime)}
+                      whole site {secs(worth.avgTime)}
                     </>
                   ) : null}
                 </span>

@@ -211,7 +211,7 @@ export function ApiKeysSettings() {
           <PanelHead title="Copy this key now" />
           <Block
             title={issued.name || "New key"}
-            body="This is the only time the key is legible. Micaforge holds a hash of it and nothing else, so it genuinely cannot be shown again: a lost key is replaced, never recovered."
+            body="Copy the key now. Micaforge keeps only a hash, so it cannot show the key again. If you lose it, make a new one."
           >
             <CopyField label="Key" value={issued.token} />
             <div className="mf-set-row">

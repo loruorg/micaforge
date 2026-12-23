@@ -273,7 +273,7 @@ export function OrgSettings() {
       <Panel>
         <PanelHead
           title="Organisation"
-          note="Sites, people and API keys all belong to an organisation rather than to a person, so nothing is lost when someone leaves."
+          note="Sites and API keys belong to the organisation, so they stay when a person leaves."
           actions={
             (orgs.data?.length ?? 0) > 1 ? (
               <Select

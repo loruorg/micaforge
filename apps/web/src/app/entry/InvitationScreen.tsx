@@ -87,7 +87,7 @@ export function InvitationScreen() {
         note="This page needs the token from the invitation email, and the address you opened does not carry one."
       >
         <p className="mf-form__body">
-          Open the link straight from the email rather than retyping it. If it still does not work,
+          Open the link from the email. If it still does not work,
           ask whoever invited you to send another.
         </p>
         <div className="mf-form__foot">

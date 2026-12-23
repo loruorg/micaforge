@@ -103,6 +103,7 @@
   /* Prose inside a table (a country, a browser, a channel) is UI text. The
      mono face is reserved for paths, counts, versions and timestamps. */
   .mfa-name { font-family: var(--mf-font-ui); }
+  .mfa-name .mf-flag { margin-right: var(--mf-2); vertical-align: -1px; }
   .mfa-sub {
     font-family: var(--mf-font-ui);
     font-size: var(--mf-t-xs);

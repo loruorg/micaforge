@@ -279,7 +279,7 @@ export function SiteSettings() {
           {(site) => (
             <>
               <Spec>
-                <SpecRow name="Visitor identity" hint="A hash, not a person. It cannot be reversed and it is not kept.">
+                <SpecRow name="Visitor identity" hint="A hash that changes each day. It cannot be turned back into an address.">
                   <Stated>
                     <span className="mf-data">blake3(daily salt + site + address + user agent)</span>, rotated at
                     00:00 {site.timezone} and never stored beyond 48 hours.

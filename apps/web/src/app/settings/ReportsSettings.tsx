@@ -79,7 +79,7 @@ const CONTENTS: { what: string; detail: string }[] = [
     detail: "What was taken, what came back, and the pages where the two moved apart.",
   },
   { what: "Top pages", detail: "Ten pages by visitors, and ten by crawler fetches. They are rarely the same ten." },
-  { what: "Acquisition", detail: "Channels including AI answer engines, with the sources under each." },
+  { what: "Acquisition", detail: "Channels, AI answers included, with the sources under each." },
   { what: "Goals and events", detail: "Conversions and revenue for every goal defined on the site." },
   { what: "Alerts that fired", detail: "Alerts that fired during the period, with the value that set them off." },
 ];

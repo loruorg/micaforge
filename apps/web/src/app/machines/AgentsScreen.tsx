@@ -579,7 +579,7 @@ function CoveragePanel({ bench }: { bench: MachineEnv }) {
     <Panel>
       <PanelHead
         title="Crawl coverage"
-        note="Every known page on the site, including the ones no AI crawler has ever fetched. A page no crawler has read is a finding, so it is listed, not hidden."
+        note="Every known page, including those that no AI crawler has fetched."
         actions={
           <div className="mf-pivot" role="group" aria-label="Coverage view">
             {views.map((v) => (

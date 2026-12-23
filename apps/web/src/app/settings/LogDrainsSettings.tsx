@@ -263,7 +263,7 @@ export function LogDrainsSettings() {
           <PanelHead title="Copy the secret now" />
           <Block
             title={`Vercel drain ${shortName(issued.id)}`}
-            body="You will not see this secret again. Micaforge stores it sealed and never sends it back, so a lost secret is replaced by rotating it, not recovered. Paste both values into the drain form in Vercel."
+            body="Paste both values into the drain form in Vercel now. Micaforge does not show this secret again. If you lose it, rotate it."
           >
             <div className="mf-set-reveal">
               <CopyField label="Endpoint URL" value={issued.url} />

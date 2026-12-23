@@ -289,7 +289,7 @@ function DecaySheet({ bench, q }: { bench: MachineEnv; q: ReturnType<typeof useD
         empty={
           <Empty
             title="No page is losing visitors"
-            body="Decay compares each page with the previous period of the same length. No known page lost human pageviews while AI crawlers held or increased their fetches. That is a result, not missing data."
+            body="Decay compares each page with the previous period of the same length. No known page lost human pageviews while AI crawlers held or increased their fetches."
           />
         }
       >

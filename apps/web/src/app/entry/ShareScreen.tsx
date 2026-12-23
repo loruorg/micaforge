@@ -231,8 +231,7 @@ export function ShareScreen() {
         aside={<p>A shared Micaforge dashboard lives at /share/ followed by its link name.</p>}
       >
         <p className="mf-form__body">
-          Open the link you were given rather than retyping it, or ask whoever shared it to send it
-          again.
+          Open the link you were given, or ask whoever shared it to send it again.
         </p>
       </AuthFrame>
     );
@@ -350,7 +349,7 @@ export function ShareScreen() {
   if (meta.isError || !info || !info.site) {
     return (
       <AuthFrame
-        title="The shared record could not be opened"
+        title="Could not open this dashboard"
         note={formError(metaError) ?? "The server did not answer for this link."}
       >
         <div className="mf-form__foot">
@@ -404,7 +403,7 @@ export function ShareScreen() {
          the same short stub on every row of a typical table. */
       share: againstLeader(pageRows, (r) => r.share),
     },
-    { key: "visitors", head: "Readers", numeric: true, render: (r) => <span className="mf-data">{num(r.visitors)}</span> },
+    { key: "visitors", head: "Visitors", numeric: true, render: (r) => <span className="mf-data">{num(r.visitors)}</span> },
     { key: "views", head: "Views", numeric: true, render: (r) => <span className="mf-data">{num(r.pageviews)}</span> },
   ];
 
@@ -415,7 +414,7 @@ export function ShareScreen() {
       render: (r) => <span>{channelLabel(r.key)}</span>,
       share: againstLeader(sourceRows, (r) => r.share),
     },
-    { key: "visitors", head: "Readers", numeric: true, render: (r) => <span className="mf-data">{num(r.visitors)}</span> },
+    { key: "visitors", head: "Visitors", numeric: true, render: (r) => <span className="mf-data">{num(r.visitors)}</span> },
     { key: "share", head: "Share", numeric: true, render: (r) => <span className="mf-data">{pct(r.share)}</span> },
   ];
 
@@ -440,7 +439,7 @@ export function ShareScreen() {
         <div className="mf-share__id">
           <Mark size={24} />
           <h1 className="mf-share__site">{site.domain}</h1>
-          <span className="mf-stamp">{info.kind === "public" ? "Public record" : "Private link"}</span>
+          <span className="mf-stamp">{info.kind === "public" ? "Public dashboard" : "Private link"}</span>
         </div>
         <div className="mf-share__tools">
           <PeriodPicker value={range} onChange={setRange} zone={site.timezone} />
@@ -456,7 +455,7 @@ export function ShareScreen() {
 
             {overview.isError ? (
               <ErrorState
-                title="The totals did not come back"
+                title="Could not load the totals"
                 detail={overview.error instanceof Error ? overview.error.message : undefined}
                 onRetry={() => overview.refetch()}
               />
@@ -465,7 +464,7 @@ export function ShareScreen() {
                 channels={[
                   {
                     key: "visitors",
-                    label: "Readers",
+                    label: "Visitors",
                     value: overview.isPending ? "–" : num(overview.data?.visitors ?? 0),
                     delta: overview.data ? delta(overview.data.visitors, before?.visitors) : null,
                   },
@@ -500,10 +499,10 @@ export function ShareScreen() {
 
             <div className="mf-share__record">
               {humanSeries.isPending ? (
-                <Waiting label="Reading the record" lines={4} />
+                <Waiting label="Loading the chart" lines={4} />
               ) : humanSeries.isError ? (
                 <ErrorState
-                  title="The record did not come back"
+                  title="Could not load the chart"
                   detail={humanSeries.error instanceof Error ? humanSeries.error.message : undefined}
                   onRetry={() => humanSeries.refetch()}
                 />
@@ -525,11 +524,11 @@ export function ShareScreen() {
           <Panel ruled>
             <PanelHead
               title="Citation gap"
-              note="How many agent fetches it took to bring one reader back from an answer engine."
+              note="How many AI crawler fetches there are for each visit from an AI answer."
             />
             {gap.isError ? (
               <ErrorState
-                title="The gap did not come back"
+                title="Could not load the Citation gap"
                 detail={gap.error instanceof Error ? gap.error.message : undefined}
                 onRetry={() => gap.refetch()}
               />
@@ -539,28 +538,27 @@ export function ShareScreen() {
                   channels={[
                     {
                       key: "taken",
-                      label: "Agent fetches",
+                      label: "Crawler fetches",
                       value: gap.isPending ? "–" : num(gap.data?.agent_fetches ?? 0),
-                      note: "pages taken by machines",
+                      note: "by AI crawlers",
                     },
                     {
                       key: "back",
-                      label: "Answer arrivals",
+                      label: "Visits from AI answers",
                       value: gap.isPending ? "–" : num(gap.data?.answer_arrivals ?? 0),
-                      note: "readers sent back",
+                      note: "ChatGPT, Gemini, Perplexity and others",
                     },
                     {
                       key: "ratio",
-                      label: "Taken per arrival",
+                      label: "Citation gap",
                       value: gap.isPending ? "–" : gapReading,
-                      note: "the gap",
+                      note: "fetches for each visit",
                     },
                   ]}
                 />
                 {gap.data && gap.data.agent_fetches === 0 && gap.data.answer_arrivals === 0 ? (
                   <p className="mf-share__gap-note">
-                    Neither pen has written over this interval. A gap appears once the server log is
-                    connected and an answer engine sends its first reader.
+                    No crawler fetches and no visits from AI answers in this period.
                   </p>
                 ) : null}
               </>
@@ -571,10 +569,10 @@ export function ShareScreen() {
         <div className="mf-share__pair">
           {can(SCOPE_PAGES) ? (
             <Panel className="mf-share--human">
-              <PanelHead title="Pages" note="Where the readers went." />
+              <PanelHead title="Pages" note="What people opened." />
               {pages.isError ? (
                 <ErrorState
-                  title="The page list did not come back"
+                  title="Could not load the pages"
                   detail={pages.error instanceof Error ? pages.error.message : undefined}
                   onRetry={() => pages.refetch()}
                 />
@@ -597,10 +595,10 @@ export function ShareScreen() {
 
           {can(SCOPE_SOURCES) ? (
             <Panel className="mf-share--human">
-              <PanelHead title="Channels" note="Answer engines sit beside search, not inside it." />
+              <PanelHead title="Channels" note="AI answers are a channel of their own, beside search." />
               {sources.isError ? (
                 <ErrorState
-                  title="The channel list did not come back"
+                  title="Could not load the channels"
                   detail={sources.error instanceof Error ? sources.error.message : undefined}
                   onRetry={() => sources.refetch()}
                 />
@@ -630,7 +628,7 @@ export function ShareScreen() {
             />
             {agents.isError ? (
               <ErrorState
-                title="The machine reading did not come back"
+                title="Could not load the AI crawlers"
                 detail={agents.error instanceof Error ? agents.error.message : undefined}
                 onRetry={() => agents.refetch()}
               />
@@ -646,18 +644,18 @@ export function ShareScreen() {
                     },
                     {
                       key: "agents",
-                      label: "Agents named",
+                      label: "AI crawlers",
                       value: agents.isPending ? "–" : num(agents.data?.unique_agents ?? 0),
                     },
                     {
                       key: "verified",
                       label: "Verified",
                       value: agents.isPending ? "–" : pct((agents.data?.verified_pct ?? 0) / 100),
-                      note: "matched a published range",
+                      note: "IP address checked",
                     },
                     {
                       key: "paths",
-                      label: "Pages taken",
+                      label: "Paths reached",
                       value: agents.isPending ? "–" : num(agents.data?.unique_paths ?? 0),
                     },
                   ]}
@@ -669,14 +667,14 @@ export function ShareScreen() {
                   getKey={(r) => r.operator}
                   empty={
                     <Empty
-                      title="No machine has fetched yet"
-                      body="Agent traffic appears once this site's server log reaches Micaforge. Crawlers do not run JavaScript, so a tracking snippet alone cannot see them."
+                      title="No AI crawler fetches in this period"
+                      body="Crawlers do not run JavaScript, so they show once this site's server reports them."
                     />
                   }
                 />
                 {(agents.data?.top_purposes?.length ?? 0) > 0 ? (
                   <p className="mf-share__scope-note">
-                    Why they came:{" "}
+                    Purpose:{" "}
                     {agents.data!.top_purposes.slice(0, 4).map(([purpose, n], i) => (
                       <span key={purpose}>
                         {i > 0 ? " · " : ""}
@@ -694,7 +692,7 @@ export function ShareScreen() {
       <footer className="mf-share__foot">
         <div className="mf-share__foot-inner">
           <span>
-            Shared record for <span className="mf-data">{site.domain}</span>
+            Shared dashboard for <span className="mf-data">{site.domain}</span>
           </span>
           <span aria-hidden="true">·</span>
           <span>
@@ -704,7 +702,7 @@ export function ShareScreen() {
           <span>This link publishes only what its owner chose to publish.</span>
           <span aria-hidden="true">·</span>
           <a className="mf-entry__link mf-entry__link--sm" href="/">
-            Recorded with Micaforge
+            Made with Micaforge
           </a>
         </div>
       </footer>

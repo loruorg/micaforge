@@ -93,11 +93,11 @@ const SOURCE_FILE: Record<Source, string> = {
 
 const CARRIES: { carried: boolean; what: string; detail: string }[] = [
   { carried: true, what: "Pageviews", detail: "Path, title, hostname and referrer, at their original timestamps." },
-  { carried: true, what: "Sessions", detail: "Rebuilt from the export's own session boundaries, not re-cut." },
+  { carried: true, what: "Sessions", detail: "Kept as the export has them." },
   {
     carried: true,
     what: "Channels and campaigns",
-    detail: "utm values are kept as written and re-resolved by Micaforge's own channel rules, so AI answer engines appear in the history too.",
+    detail: "UTM values are kept as written. Micaforge applies its own channel rules, so AI answers show in the history too.",
   },
   { carried: true, what: "Geography", detail: "Country, region and city wherever the export carries them." },
   { carried: true, what: "Device, browser and system", detail: "Normalised to Micaforge's own names." },
@@ -123,7 +123,7 @@ const CARRIES: { carried: boolean; what: string; detail: string }[] = [
     detail: "Imported rows get fresh daily hashes. Someone who returned before and after the import counts as two visitors.",
   },
   { carried: false, what: "Replays, error stacks and web vitals", detail: "No export contains them." },
-  { carried: false, what: "Revenue without a currency", detail: "A figure with no currency is dropped rather than guessed at." },
+  { carried: false, what: "Revenue without a currency", detail: "A figure with no currency is dropped." },
   {
     carried: false,
     what: "Anything the source sampled away",

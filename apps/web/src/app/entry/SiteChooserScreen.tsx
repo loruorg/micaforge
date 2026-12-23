@@ -128,7 +128,7 @@ function gapReading(g: GapSummary | undefined): { text: string; title: string; t
   if (!g) return { text: "–", title: "No gap reading came back", tone: "quiet" };
   const taken = g.agent_fetches ?? 0;
   const back = g.answer_arrivals ?? 0;
-  const title = `${num(taken)} agent fetches and ${num(back)} arrivals from answer engines, last 30 days`;
+  const title = `${num(taken)} AI crawler fetches and ${num(back)} visits from AI answers, last 30 days`;
   if (taken === 0 && back === 0) return { text: gapRatio(taken, back), title, tone: "quiet" };
   if (back === 0) return { text: gapRatio(taken, back), title, tone: "warn" };
   const ratio = Number.isFinite(g.ratio) && g.ratio > 0 ? g.ratio : taken / back;

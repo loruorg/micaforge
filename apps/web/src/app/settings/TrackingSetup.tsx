@@ -506,7 +506,7 @@ export function TrackingSetup() {
 
                 <SpecRow
                   name="Respect Do Not Track"
-                  hint="When on, a browser sending the DNT header is not recorded at all. Micaforge is cookieless either way, so this is a choice rather than a requirement."
+                  hint="When on, a browser sending the DNT header is not recorded at all. Micaforge sets no cookie either way."
                 >
                   <Toggle
                     label="Respect Do Not Track"
@@ -517,7 +517,7 @@ export function TrackingSetup() {
 
                 <SpecRow
                   name="Excluded paths"
-                  hint="One path per line. * matches within a segment, ** matches across segments. Matches are dropped by the tracker before anything is sent, not hidden afterwards."
+                  hint="One path per line. * matches within a segment, ** matches across segments. The tracker sends nothing for a match."
                   stack
                 >
                   <TextArea

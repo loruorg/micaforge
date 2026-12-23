@@ -254,7 +254,7 @@ const TABS: { id: TabId; label: string; note: string }[] = [
   {
     id: "page_title",
     label: "Page titles",
-    note: "The same traffic grouped by title rather than path, which is useful where one template serves many paths.",
+    note: "The same traffic grouped by page title.",
   },
 ];
 
