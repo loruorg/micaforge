@@ -13,6 +13,7 @@
  * narrowly is the whole point.
  */
 import Base from "../../layouts/Base.astro";
+import { articleNode, breadcrumbNode, graph } from "../../lib/schema";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import Prose from "../../components/Prose.astro";
@@ -170,12 +171,21 @@ const sections = [
   { id: "cmp-h", label: "Row by row" },
   { id: "move-h", label: "Moving between them" },
 ];
+
+const jsonLd = graph(
+  articleNode({ path: "/vs/plausible/", headline: "Micaforge vs Plausible", description: "Micaforge and Plausible, row by row.", published: "2026-10-08" }),
+  breadcrumbNode("/vs/plausible/", [
+    { name: "Compare", href: "/compare/" },
+    { name: "Micaforge vs Plausible", href: "/vs/plausible/" },
+  ]),
+);
 ---
 
 <Base
   title="Micaforge vs Plausible"
   description="Micaforge compared with Plausible. Plausible started in 2018 and does human analytics better than Micaforge does today. What differs, sourced from Plausible's own README and documentation."
 >
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <SiteHeader />
 
   <main id="main">

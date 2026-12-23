@@ -62,7 +62,7 @@ const sources = data.tools.flatMap((id) => COMPETITORS[id].sources.map((url) => 
             {data.picks.map((p) => (
               <>
                 <h2>
-                  {p.tool === "micaforge" ? "Micaforge" : COMPETITORS[p.tool].name}: {p.when}
+                  {p.tool === "micaforge" ? "Micaforge" : COMPETITORS[p.tool].name}, {p.when}
                 </h2>
                 <p>{fill(p.text)}</p>
               </>

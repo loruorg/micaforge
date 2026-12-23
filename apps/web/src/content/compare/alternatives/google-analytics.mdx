@@ -8,16 +8,16 @@ updated: 2026-12-24
 tools: [google-analytics, plausible, matomo, posthog]
 picks:
   - tool: plausible
-    when: "you want one page of numbers"
+    when: "if you want one page of numbers"
     text: "Plausible shows visitors, sources, pages and goals on one screen, without cookies. It costs {plausible.price}. You give up user-level exploration, which most small teams never opened."
   - tool: matomo
-    when: "you need the old reports"
+    when: "if you need the old reports"
     text: "Matomo is the nearest thing to Universal Analytics: segments, goals, ecommerce, custom reports. You can host it yourself, so no third party gets the data. Cookies are on until you disable them."
   - tool: posthog
-    when: "you measure an app"
+    when: "if you measure an app"
     text: "PostHog connects page views to what signed-in users do next. Its free tier is {posthog.free}. By default it stores an identifier in a cookie and localStorage, so check that against your consent rules."
   - tool: micaforge
-    when: "AI answers are part of your traffic"
+    when: "if AI answers are part of your traffic"
     text: "Google Analytics removes known bots and does not show how many it removed. Micaforge counts the crawlers in a separate report, checks them against published IP ranges, and puts them next to the visits that AI answers send."
 faq:
   - q: "Is there a free alternative to Google Analytics?"

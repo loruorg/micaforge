@@ -1,0 +1,12 @@
+{
+  "name": "micaforge-uptime",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  // Reach micaforge.com the way a visitor does.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "kv_namespaces": [{ "binding": "STATE", "id": "e9bd7c2af52f4dd7937db46a6dab1d8b" }],
+  "send_email": [{ "name": "MAIL" }],
+  "observability": { "enabled": true }
+}

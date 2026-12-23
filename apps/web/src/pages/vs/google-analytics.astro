@@ -10,6 +10,7 @@
  * check it.
  */
 import Base from "../../layouts/Base.astro";
+import { articleNode, breadcrumbNode, graph } from "../../lib/schema";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import Prose from "../../components/Prose.astro";
@@ -122,12 +123,21 @@ const sections = [
   { id: "cmp-h", label: "Row by row" },
   { id: "move-h", label: "How to move" },
 ];
+
+const jsonLd = graph(
+  articleNode({ path: "/vs/google-analytics/", headline: "Micaforge vs Google Analytics", description: "Micaforge and Google Analytics, row by row.", published: "2026-10-08" }),
+  breadcrumbNode("/vs/google-analytics/", [
+    { name: "Compare", href: "/compare/" },
+    { name: "Micaforge vs Google Analytics", href: "/vs/google-analytics/" },
+  ]),
+);
 ---
 
 <Base
   title="Micaforge vs Google Analytics 4"
   description="Micaforge compared with GA4: why the numbers will disagree, what you give up by leaving, and the one measurement a JavaScript tag cannot make."
 >
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <SiteHeader />
 
   <main id="main">

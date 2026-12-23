@@ -69,7 +69,7 @@ export const breadcrumbNode = (path: string, trail: { name: string; href: string
   })),
 });
 
-export const articleNode = (a: { path: string; headline: string; description: string; published: string; updated: string }) => ({
+export const articleNode = (a: { path: string; headline: string; description: string; published: string; updated?: string }) => ({
   "@type": "Article",
   "@id": `${abs(a.path)}#article`,
   headline: a.headline,
@@ -78,7 +78,7 @@ export const articleNode = (a: { path: string; headline: string; description: st
   image: abs("/og/default.png"),
   inLanguage: "en",
   datePublished: a.published,
-  dateModified: a.updated,
+  ...(a.updated && { dateModified: a.updated }),
   author: ref(ORG_ID),
   publisher: ref(ORG_ID),
   isPartOf: ref(SITE_ID),

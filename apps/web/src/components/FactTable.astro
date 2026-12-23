@@ -11,7 +11,7 @@ const oldest = tools.map((t) => t.checked).sort()[0]!;
 ---
 
 <div class="mf-sheet-wrap" tabindex="0" role="region" aria-label="Comparison table">
-  <table class="mf-cmp" style={`min-width:${190 + tools.length * 190}px`}>
+  <table class="mf-cmp facts" style={`min-width:${190 + tools.length * 190}px`}>
     <caption>Prices and features as of {monthOf(oldest)}. "Not listed" means the vendor's site does not name it.</caption>
     <thead>
       <tr>
@@ -31,3 +31,7 @@ const oldest = tools.map((t) => t.checked).sort()[0]!;
     </tbody>
   </table>
 </div>
+
+<style>
+  .facts thead th:first-child { width: 190px; }
+</style>

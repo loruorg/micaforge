@@ -8,16 +8,16 @@ updated: 2026-12-24
 tools: [umami, plausible, posthog, simple-analytics]
 picks:
   - tool: plausible
-    when: "you want someone else to run it, in the EU"
+    when: "if you want someone else to run it, in the EU"
     text: "Plausible Cloud is made and hosted in the EU and costs {plausible.price}. If you self-host today for the privacy story only, a small monthly fee removes the server from your list."
   - tool: posthog
-    when: "you started to ask product questions"
+    when: "if you started to ask product questions"
     text: "Cohorts, experiments and feature flags are PostHog's home ground. The free tier is {posthog.free}, ten times Umami's hosted free plan. It is a much bigger tool to learn."
   - tool: simple-analytics
-    when: "you want even less data"
+    when: "if you want even less data"
     text: "Simple Analytics collects no IP address and builds no visitor hash. The free plan has {simple-analytics.free}."
   - tool: micaforge
-    when: "you want bots recorded, not dropped"
+    when: "if you want bots recorded, not dropped"
     text: "Umami drops a request when the user agent belongs to a known bot. Micaforge stores it in a table of its own with the crawler's name and purpose. The cost is a heavier stack: five containers, ClickHouse among them."
 faq:
   - q: "Why do people leave Umami?"
