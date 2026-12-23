@@ -131,13 +131,14 @@ const sections = [
 
         <h2 id="transfers">8. International transfers</h2>
         <p>
-          Personal data is stored in Germany, and daily backups are stored in the Netherlands. Requests to micaforge.com and api.micaforge.com pass
-          through Cloudflare's global network; where that is a transfer outside the EEA, it relies
-          on the Standard Contractual Clauses in Cloudflare's data processing addendum.
+          Personal data is stored in Germany, and daily backups are stored in the Netherlands.
+          Backblaze, which holds the backups, is a US company. Requests to micaforge.com and
+          api.micaforge.com pass through Cloudflare's global network. Where either of these is a
+          transfer outside the EEA, it relies on the Standard Contractual Clauses in that
+          company's data processing addendum.
         </p>
         <p>
-          Micaforge itself transfers nothing: geolocation reads a database on disk, so
-          that resolving an address does not become an international transfer.
+          Geolocation reads a database on disk, so resolving an address is not a transfer.
         </p>
 
         <h2 id="rights">9. Helping with data subject requests</h2>
@@ -175,7 +176,8 @@ const sections = [
         <h2 id="end">12. Deletion and return</h2>
         <p>
           When the account ends, the processor deletes the personal data within 30 days, except
-          where law requires it to be kept. Before that, the controller can export its reports as
+          where law requires it to be kept. Copies in the daily backups are gone at most 30 days
+          later. Before the account ends, the controller can export its reports as
           CSV, or move to a self-hosted install, which runs the same software.
         </p>
 
@@ -208,12 +210,14 @@ const sections = [
           <dd>Continuous, for as long as the tracking script is installed.</dd>
           <dt>Retention</dt>
           <dd>
-            Until the controller deletes the site or the account. The daily secret
+            Until the controller deletes the site or the account. Daily backups are kept for at
+            most 30 days. The daily secret
             is never kept beyond forty-eight hours.
           </dd>
           <dt>Sub-processors</dt>
           <dd>
-            netcup GmbH, Germany (hosting). Backblaze, Inc. (daily backups, stored in the Netherlands). Cloudflare, Inc. (DNS, content delivery, network
+            netcup GmbH, Germany (hosting). Backblaze, Inc. (daily backups, stored in the
+            Netherlands, since 23 December 2026). Cloudflare, Inc. (DNS, content delivery, network
             protection and email delivery).
           </dd>
         </dl>
