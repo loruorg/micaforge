@@ -610,8 +610,8 @@ export function ShareScreen() {
                   getKey={(r) => r.key}
                   empty={
                     <Empty
-                      title="No arrivals over this interval"
-                      body="Nobody arrived at this site in the interval you have selected. Widen the interval to look further back."
+                      title="No visits in this period"
+                      body="Choose a longer period."
                     />
                   }
                 />
@@ -623,8 +623,8 @@ export function ShareScreen() {
         {can(SCOPE_AGENTS) ? (
           <Panel ruled>
             <PanelHead
-              title="Machines"
-              note="Named AI clients that fetched this site, checked against the address ranges their operators publish."
+              title="AI crawlers"
+              note="Crawlers that fetched this site, checked against the addresses their operators publish."
             />
             {agents.isError ? (
               <ErrorState
