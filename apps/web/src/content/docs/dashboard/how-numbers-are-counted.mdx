@@ -39,6 +39,8 @@ why the dashboard shows the middle one. The API has both, as `median_duration_s`
 Crawlers have their own view and are never added to people. **Crawler fetches** counts each
 request from a crawler that Micaforge can name, and **AI crawlers** counts the different
 names. They have no sessions, sources or devices, so filters on those do not apply to them.
+The citation gap uses **page fetches**, which leave out `robots.txt`, `llms.txt`, sitemaps and
+other files for machines, so they are a little lower.
 
 **Visits from AI answers** are people who came from ChatGPT, Perplexity, Gemini and similar
 tools. ChatGPT opens its links without a referrer and tags them `utm_source=chatgpt.com`.

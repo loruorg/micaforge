@@ -538,7 +538,7 @@ export function ShareScreen() {
                   channels={[
                     {
                       key: "taken",
-                      label: "Crawler fetches",
+                      label: "Page fetches",
                       value: gap.isPending ? "–" : num(gap.data?.agent_fetches ?? 0),
                       note: "by AI crawlers",
                     },

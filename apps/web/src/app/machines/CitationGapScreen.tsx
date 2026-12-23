@@ -171,7 +171,7 @@ function GapTotals({ summary }: { summary: ReturnType<typeof useGapSummary> }) {
           <>
             <Readout
               channels={[
-                { key: "taken", label: "AI crawler fetches", value: num(d.agent_fetches), note: "pages taken" },
+                { key: "taken", label: "Page fetches", value: num(d.agent_fetches), note: "by AI crawlers" },
                 { key: "back", label: "Visits from AI answers", value: num(d.answer_arrivals), note: "people sent back" },
                 {
                   key: "ratio",
