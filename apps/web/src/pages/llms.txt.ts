@@ -51,6 +51,7 @@ export const GET: APIRoute = async () => {
     link("AI traffic analytics", "/why-agent-analytics"),
     link("Self-host", "/self-host"),
     link("Privacy policy", "/privacy"),
+    "- [Blog](https://blog.micaforge.com/)",
     "",
     "## Comparisons",
     "",
