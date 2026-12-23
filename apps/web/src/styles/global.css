@@ -257,7 +257,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--mf-3) var(--mf-4);
-    max-width: 1320px;
+    max-width: var(--mf-shell-max);
     margin: 0 auto var(--mf-5);
     min-width: 0;
   }

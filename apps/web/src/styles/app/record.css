@@ -13,7 +13,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--mf-5);
   min-width: 0;
-  max-width: 1320px;
+  max-width: var(--mf-shell-max);
   margin-inline: auto;
 }
 

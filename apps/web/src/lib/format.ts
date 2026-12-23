@@ -24,11 +24,12 @@ export function compact(n: number | null | undefined): string {
   return nf.format(Math.round(n));
 }
 
-/** A fraction (0..1) as a percentage. */
+/** A fraction (0..1) as a percentage. Something is never written as nothing. */
 export function pct(x: number | null | undefined, digits?: number): string {
   if (x == null || !Number.isFinite(x)) return "–";
   const v = x * 100;
   const d = digits ?? (Math.abs(v) < 1 && v !== 0 ? 1 : 0);
+  if (v > 0 && v < 0.5 * 10 ** -d) return `<${(10 ** -d).toFixed(d)}%`;
   return `${v.toFixed(d)}%`;
 }
 
