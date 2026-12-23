@@ -141,13 +141,11 @@ query the analytics it is helping to produce.
 - Cookieless and no persistent identifier by default. Visitor identity is a daily-rotating
   salted hash; the raw IP is never stored on a human event row.
 - AGPL-3.0. The tracker script and the SDK package are the parts a customer embeds, and
-  must be licensed so that embedding them does not implicate the customer's own code
-  **[assumed: SDK under MIT/Apache-2.0, server under AGPL-3.0 — this is the standard
-  split and needs the user's confirmation]**.
+  are MIT, so embedding them does not implicate the customer's own code.
 - The tracker must stay under 3 KB gzipped for the core build.
 - Ingest must never block the page: `sendBeacon` first, `fetch` with `keepalive` second.
-- Self-hosted installs must run without any outbound network call, including for
-  geolocation (bundled MaxMind-compatible database) and for updates.
+- A self-hosted install sends no visitor data out. Geolocation reads a bundled database,
+  and the docs list every outbound call the server makes.
 
 **Hosted service (beta 2026-10-08, paid plans 2026-12-18):** micaforge.com runs the
 hosted service with open sign-up by emailed code, operated by Internet Technology
