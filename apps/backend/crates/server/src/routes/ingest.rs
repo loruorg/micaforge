@@ -2173,8 +2173,8 @@ fn ip_digest(salt: &[u8], site_id: u16, ip_text: &str) -> String {
 /// The split exists so the enrichment crate never depends on the agent catalog.
 /// This is the one line that joins them, and it is the line that makes
 /// `answer_engine` a channel rather than a kind of referral.
-fn answer_engine_lookup(host: &str) -> Option<&'static str> {
-    micaforge_agents::classify_referrer_host(host).map(|engine| engine.slug)
+fn answer_engine_lookup(origin: &str) -> Option<&'static str> {
+    micaforge_agents::classify_origin(origin).map(|engine| engine.slug)
 }
 
 // ---------------------------------------------------------------------------

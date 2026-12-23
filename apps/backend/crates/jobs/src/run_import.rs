@@ -1116,10 +1116,7 @@ fn to_events(
             Some(referrer.as_str()).filter(|r| !r.is_empty()),
             url,
             &[site_host],
-            &|host| {
-                micaforge_agents::answer_engines::classify_referrer_host(host)
-                    .map(|engine| engine.slug)
-            },
+            &|origin| micaforge_agents::classify_origin(origin).map(|engine| engine.slug),
         )
     });
     let utm = url

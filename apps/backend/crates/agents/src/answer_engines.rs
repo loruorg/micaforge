@@ -91,6 +91,10 @@ pub static ANSWER_ENGINES: &[AnswerEngine] = &[
         &["chat.deepseek.com", "deepseek.com"],
     ),
     AnswerEngine::new("meta-ai", "Meta AI", &["meta.ai"]),
+    AnswerEngine::new("doubao", "Doubao", &["doubao.com"]),
+    AnswerEngine::new("qwen", "Qwen", &["chat.qwen.ai", "qwen.ai"]),
+    AnswerEngine::new("kimi", "Kimi", &["kimi.com", "kimi.moonshot.cn"]),
+    AnswerEngine::new("duck-ai", "Duck.ai", &["duck.ai"]),
     // Le Chat lives on its own host, so it needs no path qualification.
     AnswerEngine::new("le-chat", "Le Chat", &["chat.mistral.ai"]),
     // The three below share a host with a search page or a hub. They are in the
@@ -125,6 +129,16 @@ pub fn classify_referrer_host(host: &str) -> Option<&'static AnswerEngine> {
     ANSWER_ENGINES.iter().find(|engine| {
         !engine.needs_path() && engine.hosts.iter().any(|h| crate::host_matches(&host, h))
     })
+}
+
+/// Attribute what a visit says about its origin, a referrer host or a
+/// `utm_source`, to an answer surface: by host, then by slug.
+///
+/// ChatGPT opens its links without a referrer and tags them
+/// `utm_source=chatgpt.com`, and some surfaces tag with their bare name, so a
+/// host is not the only spelling an arrival comes in.
+pub fn classify_origin(origin: &str) -> Option<&'static AnswerEngine> {
+    classify_referrer_host(origin).or_else(|| find_by_slug(origin))
 }
 
 /// Attribute a full referrer URL to an answer surface.
@@ -193,6 +207,20 @@ mod tests {
                 "host: {host}"
             );
         }
+    }
+
+    #[test]
+    fn a_tag_resolves_by_host_or_by_name() {
+        assert_eq!(
+            classify_origin("chatgpt.com").map(|e| e.slug),
+            Some("chatgpt")
+        );
+        assert_eq!(
+            classify_origin("perplexity").map(|e| e.slug),
+            Some("perplexity")
+        );
+        assert!(classify_origin("google").is_none());
+        assert!(classify_origin("duckduckgo").is_none());
     }
 
     #[test]

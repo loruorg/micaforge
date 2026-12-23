@@ -20,9 +20,12 @@
 //! 9. **Nothing at all** → `direct`.
 //!
 //! One documented refinement to step 9: a hit with no referrer but a
-//! `utm_source` is reported as `referral` with that source, not as `direct`.
-//! Somebody tagged that link on purpose, and burying a tagged campaign in the
-//! direct bucket is the failure mode this whole module exists to avoid.
+//! `utm_source` is not `direct`. When the tag names a place the tables know, by
+//! host or by name, the hit gets that place's channel: ChatGPT opens its links
+//! without a referrer and marks them `utm_source=chatgpt.com`, so the tag is the
+//! only sign that the reader came from an AI answer. A tag nothing knows is
+//! reported as `referral` with that source, because somebody tagged that link on
+//! purpose.
 //!
 //! ## Why the answer-engine lookup is a callback
 //!
@@ -160,6 +163,8 @@ const SEARCH_HOSTS: &[(&str, &str)] = &[
     ("seznam.cz", "seznam"),
     ("sogou.com", "sogou"),
     ("so.com", "360-search"),
+    ("ya.ru", "yandex"),
+    ("coccoc.com", "coc-coc"),
     ("ask.com", "ask"),
     ("aol.com", "aol"),
     ("mojeek.com", "mojeek"),
@@ -228,11 +233,14 @@ const SOCIAL_HOSTS: &[(&str, &str)] = &[
     ("t.me", "telegram"),
     ("telegram.me", "telegram"),
     ("web.telegram.org", "telegram"),
+    ("org.telegram.messenger", "telegram"),
     ("wa.me", "whatsapp"),
     ("whatsapp.com", "whatsapp"),
     ("com.whatsapp", "whatsapp"),
     ("slack.com", "slack"),
     ("vk.com", "vk"),
+    ("vk.ru", "vk"),
+    ("zalo.me", "zalo"),
     ("weibo.com", "weibo"),
     ("quora.com", "quora"),
     ("tumblr.com", "tumblr"),
@@ -241,6 +249,20 @@ const SOCIAL_HOSTS: &[(&str, &str)] = &[
     ("xing.com", "xing"),
     ("line.me", "line"),
     ("producthunt.com", "product-hunt"),
+];
+
+/// Spellings of a `utm_source` that differ from the slug its place is filed
+/// under. Everything else is matched on the slug or on the host.
+const TAG_ALIASES: &[(&str, &str)] = &[
+    ("openai", "chatgpt.com"),
+    ("chat-gpt", "chatgpt.com"),
+    ("twitter", "x.com"),
+    ("fb", "facebook.com"),
+    ("ig", "instagram.com"),
+    ("hackernews", "news.ycombinator.com"),
+    ("hn", "news.ycombinator.com"),
+    ("producthunt", "producthunt.com"),
+    ("yt", "youtube.com"),
 ];
 
 /// Hosts, and app package names, that are webmail clients.
@@ -494,9 +516,11 @@ pub fn attribute(
     // No referrer. A tagged link is still not direct traffic: see the module
     // docs for why this deviates from a strict reading of the order.
     if !utm.source.is_empty() {
+        let (channel, source) = tagged_source(&utm.source, answer_engine_lookup)
+            .unwrap_or((Channel::Referral, utm.source.as_str()));
         return Attribution {
-            channel: Channel::Referral,
-            source: utm.source,
+            channel,
+            source: source.to_string(),
             referrer_host,
         };
     }
@@ -506,6 +530,51 @@ pub fn attribute(
         source: String::new(),
         referrer_host,
     }
+}
+
+/// The place a `utm_source` names, when a table knows it.
+///
+/// Read as a host first (`chatgpt.com`), then as a name (`perplexity`). The
+/// order of the tables is the order [`attribute`] checks a referrer in.
+fn tagged_source(
+    tag: &str,
+    answer_engine_lookup: &dyn Fn(&str) -> Option<&'static str>,
+) -> Option<(Channel, &'static str)> {
+    // Links copied out of a chat keep what followed them: `chatgpt.com\`.
+    let tag = tag
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .to_ascii_lowercase();
+    let tag = TAG_ALIASES
+        .iter()
+        .find(|(alias, _)| *alias == tag)
+        .map_or(tag.as_str(), |(_, host)| *host);
+    let host = referrer_host(tag)?;
+
+    if let Some(slug) = answer_engine_lookup(&host) {
+        return Some((Channel::AnswerEngine, slug));
+    }
+    if let Some(slug) = search_source(&host).or_else(|| named(SEARCH_HOSTS, SEARCH_BRANDS, &host)) {
+        return Some((Channel::Search, slug));
+    }
+    if let Some(slug) = table_source(&SOCIAL, &host).or_else(|| named(SOCIAL_HOSTS, &[], &host)) {
+        return Some((Channel::Social, slug));
+    }
+    table_source(&EMAIL, &host)
+        .or_else(|| named(EMAIL_HOSTS, &[], &host))
+        .map(|slug| (Channel::Email, slug))
+}
+
+/// A slug of these tables, written as itself.
+fn named(
+    hosts: &'static [(&'static str, &'static str)],
+    brands: &'static [(&'static str, &'static str)],
+    name: &str,
+) -> Option<&'static str> {
+    hosts
+        .iter()
+        .chain(brands)
+        .map(|(_, slug)| *slug)
+        .find(|slug| *slug == name)
 }
 
 /// Navigation inside the site, or back to it from a checkout or sign-in. It
@@ -696,6 +765,19 @@ fn click_id_network(url: &Url) -> Option<&'static str> {
 /// client — is the loudest example.
 const SEARCH_SUBDOMAINS: &[&str] = &["search", "m", "news", "images", "cse", "encrypted", "lite"];
 
+/// Is this the subdomain of a results page: one of [`SEARCH_SUBDOMAINS`], alone
+/// or behind a country (`es.search.yahoo.com`), or a country alone
+/// (`cn.bing.com`). `my.yahoo.com` is a home page, not Malaysia.
+fn is_results_subdomain(sub: &str) -> bool {
+    match sub.rsplit_once('.') {
+        Some((country, last)) => country.len() <= 2 && SEARCH_SUBDOMAINS.contains(&last),
+        None => {
+            SEARCH_SUBDOMAINS.contains(&sub)
+                || (sub.len() == 2 && sub != "my" && sub.bytes().all(|b| b.is_ascii_lowercase()))
+        }
+    }
+}
+
 /// A search engine's slug, by exact host, then by registrable domain, then by
 /// brand (which is what covers `google.co.uk` and its sixty siblings).
 ///
@@ -714,7 +796,7 @@ fn search_source(host: &str) -> Option<&'static str> {
         || host
             .strip_suffix(domain)
             .and_then(|prefix| prefix.strip_suffix('.'))
-            .is_some_and(|sub| SEARCH_SUBDOMAINS.contains(&sub));
+            .is_some_and(is_results_subdomain);
     if !is_search_host {
         return None;
     }
@@ -792,7 +874,7 @@ mod tests {
     /// Stand-in for the catalogue `micaforge-agents` owns.
     fn answer_engines(host: &str) -> Option<&'static str> {
         match host {
-            "chatgpt.com" | "chat.openai.com" => Some("chatgpt"),
+            "chatgpt.com" | "chat.openai.com" | "chatgpt" => Some("chatgpt"),
             "perplexity.ai" => Some("perplexity"),
             "claude.ai" => Some("claude"),
             "gemini.google.com" => Some("gemini"),
@@ -835,6 +917,55 @@ mod tests {
         assert_eq!(a.channel, Channel::AnswerEngine);
         assert_eq!(a.source, "chatgpt");
         assert_eq!(a.referrer_host, "chatgpt.com");
+    }
+
+    #[test]
+    fn a_link_chatgpt_tagged_is_an_answer_engine_without_a_referrer() {
+        for tag in ["chatgpt.com", "ChatGPT.com", "chatgpt.com%5C", "openai"] {
+            let a = attribute_for(None, &format!("https://example.com/?utm_source={tag}"));
+            assert_eq!(a.channel, Channel::AnswerEngine, "{tag}");
+            assert_eq!(a.source, "chatgpt", "{tag}");
+        }
+    }
+
+    #[test]
+    fn a_tag_that_names_a_known_place_takes_its_channel() {
+        for (tag, channel, source) in [
+            ("google", Channel::Search, "google"),
+            ("bing.com", Channel::Search, "bing"),
+            ("producthunt", Channel::Social, "product-hunt"),
+            ("twitter", Channel::Social, "x"),
+            ("reddit.com", Channel::Social, "reddit"),
+            ("gmail", Channel::Email, "gmail"),
+            // Nothing knows it, so the tag is kept as it was written.
+            (
+                "Partner Newsletter",
+                Channel::Referral,
+                "Partner Newsletter",
+            ),
+        ] {
+            let url = format!("https://example.com/?utm_source={}", tag.replace(' ', "+"));
+            let a = attribute_for(None, &url);
+            assert_eq!((a.channel, a.source.as_str()), (channel, source), "{tag}");
+        }
+    }
+
+    #[test]
+    fn a_country_edition_of_a_search_engine_is_that_search_engine() {
+        for (host, source) in [
+            ("cn.bing.com", "bing"),
+            ("es.search.yahoo.com", "yahoo"),
+            ("r.search.yahoo.com", "yahoo"),
+            ("ya.ru", "yandex"),
+        ] {
+            let a = attribute_for(Some(&format!("https://{host}/")), "https://example.com/");
+            assert_eq!(a.channel, Channel::Search, "{host}");
+            assert_eq!(a.source, source, "{host}");
+        }
+        for host in ["my.yahoo.com", "docs.google.com"] {
+            let a = attribute_for(Some(&format!("https://{host}/")), "https://example.com/");
+            assert_eq!(a.channel, Channel::Referral, "{host}");
+        }
     }
 
     #[test]

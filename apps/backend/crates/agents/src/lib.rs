@@ -49,7 +49,7 @@ pub mod policy;
 pub mod robots;
 pub mod verify;
 
-pub use answer_engines::{classify_referrer_host, AnswerEngine, ANSWER_ENGINES};
+pub use answer_engines::{classify_origin, classify_referrer_host, AnswerEngine, ANSWER_ENGINES};
 pub use catalog::{find_by_ua, AgentDef, Purpose, SearchEngine, CATALOG, SEARCH_ENGINES};
 pub use classify::{ai_browser_agent, classify, BotClass, BotSignals, Classification, HeaderView};
 pub use llms_txt::LlmsTxt;
