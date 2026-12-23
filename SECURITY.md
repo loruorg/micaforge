@@ -46,8 +46,9 @@ Anything that breaks one of the guarantees the product makes:
   dashboard as script.
 - **The tracker.** Anything in `mf.js` that can affect the page it is embedded in. The
   tracker must never throw into its host page. If you can make it throw, report it.
-- **The self-hosted build phoning home.** It is documented as making no outbound call at
-  runtime. Report any call you find.
+- **The self-hosted build phoning home.** The calls it makes are [listed in the
+  docs](https://micaforge.com/docs/privacy/gdpr#processors-and-transfers), and none of the
+  default ones carries visitor data. Report any other call you find.
 
 ## What is out of scope
 

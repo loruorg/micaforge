@@ -1,8 +1,8 @@
 # Micaforge
 
 > Open-source, cookieless web and product analytics that counts AI crawlers and
-> answer-engine referrals instead of filtering them out. AGPL-3.0, self-hostable, free
-> while the project is young.
+> answer-engine referrals instead of filtering them out. AGPL-3.0 and free to
+> self-host. The hosted service has a free plan and paid plans.
 
 Micaforge holds two counts against every URL: how much AI agents fetched it, and how many
 people arrived at it from an answer engine. The ratio between them is the Citation Gap,

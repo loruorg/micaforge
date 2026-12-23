@@ -81,8 +81,8 @@ const verdicts = [
         <h1 class="mf-doc__title">The readers you are not counting</h1>
         <p class="mf-doc__lede">
           An AI crawler fetches your page, and your analytics drops it as a bot. Later a person
-          arrives from an answer written from that page, and your analytics files the visit under
-          referrals.
+          arrives from an answer written from that page, and nothing connects that visit to the
+          crawl.
         </p>
         <div class="mf-doc__meta">
           <span>Describes the build in this repository</span>
@@ -117,7 +117,7 @@ const verdicts = [
             </dd>
           </dl>
           <p>
-            Almost every analytics tool counts the first and discards the other two. That was
+            Most analytics tools count the first and discard the other two. That was
             reasonable when most crawlers were search crawlers. A crawler took a page, a results
             list linked to it, and some readers followed the link into the same dashboard.
           </p>
@@ -200,9 +200,8 @@ const verdicts = [
             <p>
               An answer rendered inside a search results page cannot be counted. A reader who clicks
               a citation in one arrives with the search engine as the
-              referrer, indistinguishable from an ordinary click. So the returned count is at
-              best a floor. Your real gap is no better than the one on the screen, and may be
-              worse.
+              referrer, indistinguishable from an ordinary click. So the returned count is a
+              floor. Your real gap is at most as wide as the one on the screen.
             </p>
           </div>
         </Prose>
@@ -232,8 +231,8 @@ const verdicts = [
             <dt>Proof of who fetched</dt>
             <dd>
               Anyone can type a user-agent string. Where an operator
-              publishes address ranges or reverse-DNS suffixes, Micaforge checks the source
-              against them and marks the row verified, unverified or failed. A spoofed crawler
+              publishes address ranges, Micaforge checks the source against them and marks the row
+              verified or not verified. A spoofed crawler
               reported as the company it named would be worse than not reporting it at all.
             </dd>
           </dl>

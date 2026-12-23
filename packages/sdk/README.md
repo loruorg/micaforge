@@ -14,7 +14,7 @@ typed npm package, wrappers for React, Next, Vue and Svelte, and a feature-flag 
 - The licence is MIT. The server is AGPL-3.0, but that licence does not reach the code you
   embed this package in.
 
-**Status: pre-release.** There is no tagged release yet. The hosted service at
+Version 1.0.0 is the first release. The hosted service at
 [micaforge.com](https://micaforge.com) runs the main branch. The payload and the option
 names below are settled in `docs/CONTRACT.md` and are what the server is built against.
 

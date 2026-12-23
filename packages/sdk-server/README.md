@@ -587,8 +587,7 @@ not exclude content types.
   address itself. No raw IP is persisted on a human event row.
 - It sets no cookies and stores nothing on the client.
 - `identifiedId` is opt-in and is only ever an id you already own.
-- The self-hosted build makes no outbound call at runtime. This package talks only to your
-  Micaforge.
+- This package talks only to your Micaforge.
 
 ## Development
 

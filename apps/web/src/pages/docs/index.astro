@@ -27,7 +27,7 @@ const pages = register.reduce((n, s) => n + s.docs.length, 0) + guides.length;
 
 <Docs
   title="Documentation · Micaforge"
-  description="How to install Micaforge, what it records, how agent traffic and the Citation Gap are measured, and how to run the whole thing yourself."
+  description="How to install Micaforge, what it records, how agent traffic and the Citation Gap are measured, and how to self-host."
   section="docs"
   rail={false}
   prose={false}
@@ -36,9 +36,8 @@ const pages = register.reduce((n, s) => n + s.docs.length, 0) + guides.length;
     <header class="doc-open__head">
       <h1 class="doc-open__title">Documentation</h1>
       <p class="doc-open__lead">
-        {pages} pages: installing the tracker, everything it reports, how AI crawlers and AI
-        referrals are counted, and how to self-host. Where a capability is not built yet, the
-        page says so instead of describing it.
+        {pages} pages: how to install the tracker, what it reports, how AI crawlers and AI
+        referrals are counted, and how to self-host.
       </p>
     </header>
 
@@ -47,8 +46,8 @@ const pages = register.reduce((n, s) => n + s.docs.length, 0) + guides.length;
         <code class="language-html" set:text={snippet} />
       </CodeBlock>
       <p class="doc-open__snippet-note">
-        That line counts people. AI crawlers never run it, so they are read from your server
-        log or your edge middleware instead.
+        That line counts people. AI crawlers do not run it, so Micaforge counts them from your
+        server log or a middleware.
       </p>
     </div>
 

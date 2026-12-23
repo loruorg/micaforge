@@ -30,7 +30,7 @@ const rows: { q: string; cells: [Cell, Cell] }[] = [
   {
     q: "Where the data lives",
     cells: [
-      { s: "yes", w: "Your machine", n: "Your ClickHouse, your Postgres. The build makes no outbound call at runtime, including for geolocation." },
+      { s: "yes", w: "Your machine, if you self-host", n: "Your ClickHouse, your Postgres. By default no visitor data leaves the machine. On the hosted service, the data is on our server." },
       { s: "no", w: "Google's", n: "Under Google's terms, in Google's account, subject to Google's retention controls." },
     ],
   },
@@ -44,15 +44,15 @@ const rows: { q: string; cells: [Cell, Cell] }[] = [
   {
     q: "Cookies and consent",
     cells: [
-      { s: "yes", w: "None set, none read", n: "A daily-rotating salted hash, no raw IP at rest, so there is nothing to ask consent for." },
-      { s: "no", w: "First-party cookies", n: "They need a consent banner, and your totals depend on who accepted it." },
+      { s: "yes", w: "None set, none read", n: "A daily-rotating salted hash, no raw IP on a human event row." },
+      { s: "no", w: "First-party cookies", n: "Analytics cookies generally need consent in the EU, so your totals can depend on who accepts." },
     ],
   },
   {
     q: "How a session ends",
     cells: [
-      { s: "yes", w: "Thirty minutes idle", n: "There is no other rule." },
-      { s: "partial", w: "Idle, midnight, campaign", n: "GA4 also restarts a session at midnight and on a campaign change, so it usually reports more sessions than this will." },
+      { s: "yes", w: "Thirty minutes idle", n: "You cannot change it. The visitor hash changes at midnight in the site's timezone, so a visit across midnight counts as two." },
+      { s: "yes", w: "Thirty minutes idle", n: "That is the default, and you can change it. A new campaign does not start a new session." },
     ],
   },
   {
@@ -79,15 +79,15 @@ const rows: { q: string; cells: [Cell, Cell] }[] = [
   {
     q: "Sampling, thresholding and modelling",
     cells: [
-      { s: "yes", w: "None", n: "Every number is a count of stored rows. When something cannot be known, the screen says so instead of estimating. If you choose to sample visitors in the tracker, the screens say the figures are a sample and never scale them up." },
-      { s: "no", w: "All three", n: "Rows can be withheld for privacy, and some reported figures are modelled rather than observed. What was withheld does not come across in an export." },
+      { s: "yes", w: "None in the reports", n: "Reports read every stored row, withhold none and model nothing. Visitors over more than one day are an estimate, because the hash changes daily. If you choose to sample visitors in the tracker, the screens say the figures are a sample and never scale them up." },
+      { s: "no", w: "All three", n: "Queries over 10 million events can be sampled on a standard property. Rows can be withheld for privacy. With consent mode, some figures can be modelled." },
     ],
   },
   {
     q: "History kept",
     cells: [
       { s: "yes", w: "Forever, by default", n: "Retention is a setting, and its default is to keep everything." },
-      { s: "partial", w: "Capped by a setting", n: "Event-level retention on the standard tier is measured in months. Check your property's data retention setting before assuming last year is still there." },
+      { s: "partial", w: "Capped by a setting", n: "A standard property keeps event data for 2 or 14 months. The limit affects explorations and funnel reports, not the standard aggregated reports." },
     ],
   },
   {
@@ -153,9 +153,9 @@ const sections = [
         <dl>
           <dt>Sessions</dt>
           <dd>
-            GA4 restarts a session at midnight and on a campaign change, as well as after
-            inactivity. Micaforge uses a thirty-minute inactivity gap and nothing else, so it
-            will usually report fewer sessions.
+            Both end a session after thirty minutes without activity by default. GA4 lets you change
+            that limit. In Micaforge the visitor hash also changes at midnight in the site's
+            timezone, so a visit that runs past midnight counts as two sessions.
           </dd>
           <dt>Users</dt>
           <dd>
@@ -171,8 +171,9 @@ const sections = [
           </dd>
           <dt>Answer engines</dt>
           <dd>
-            Micaforge gives AI answers their own channel. Your referral number falls and a new
-            channel appears beside search.
+            Both have a channel for visits from AI assistants. Each uses its own list of assistants,
+            so the counts can differ. GA4 files Google's AI Overviews and AI Mode under Organic
+            Search.
           </dd>
         </dl>
 
@@ -317,8 +318,8 @@ const sections = [
         <div class="mf-pick__col">
           <h2 class="mf-pick__title">Move to Micaforge if</h2>
           <ul>
-            <li>You want measurement without a consent banner.</li>
-            <li>You want exact counts rather than modelled ones.</li>
+            <li>You want analytics that sets no cookie.</li>
+            <li>You want reports with no sampled or modelled figures.</li>
             <li>You want the data on a machine you control.</li>
             <li>AI systems read your docs, blog or other content.</li>
             <li>You can ship a web server access log.</li>

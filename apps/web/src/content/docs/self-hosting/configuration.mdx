@@ -98,8 +98,7 @@ ClickHouse is away, for a restart or an upgrade. The server keeps retrying and l
 until the buffer is full; then it drops the oldest rows and logs how many. Six tables, so the
 worst case is six times the value.
 
-`MICAFORGE_SELF_HOSTED` does not turn any feature off. It selects the admin surface and
-guarantees no outbound call at runtime.
+`MICAFORGE_SELF_HOSTED` does not turn any feature off. It selects the admin surface.
 
 `MICAFORGE_WORKER_CONCURRENCY` is how many background jobs run at once: crawls, imports,
 scheduled reports, alert evaluation. Two is right for a 4 GB VPS, where the ingest path must

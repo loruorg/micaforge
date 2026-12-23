@@ -43,8 +43,8 @@ const sections = [
       <header class="mf-doc__head">
         <h1 class="mf-doc__title">One command, one machine</h1>
         <p class="mf-doc__lede">
-          The self-hosted build has every feature of the hosted service. It makes no outbound
-          call at runtime for anything, including geolocation.
+          The self-hosted build has every feature of the hosted service. By default it sends no
+          visitor data outside your machine.
         </p>
         <div class="mf-doc__meta">
           <span><strong>4 GB</strong> of RAM, two vCPUs</span>
@@ -220,8 +220,15 @@ cd micaforge
           </li>
         </ul>
         <p>
-          You need no account and no licence key. The server makes no outbound request at
-          runtime, so locations need a MaxMind-compatible database on disk.
+          You need no account and no licence key. Locations need a MaxMind-compatible database on
+          disk, because the server never sends an address to a lookup service.
+        </p>
+        <p>
+          On its own, the server reads the <code>robots.txt</code>, <code>llms.txt</code>, sitemap
+          and pages of the sites you add, and downloads the address ranges that crawler operators
+          publish. Mail, AI, chat apps, webhooks, uptime checks and Search Console make calls only
+          after you set them up. <a href="/docs/privacy/gdpr#processors-and-transfers">Every
+          outbound call</a>
         </p>
 
         <h2 id="memory-h">Where the memory goes</h2>
@@ -264,9 +271,11 @@ cd micaforge
             from <code>micaforge-server sign-in-code</code>, and scheduled reports do not run.
             Nothing else changes.
           </dd>
-          <dt>The store images are not pinned for you</dt>
+          <dt>The store images follow a release line</dt>
           <dd>
-            The defaults use <code>latest-alpine</code>, which is not a fixed version. Pin them in <code>.env</code> before you depend on the install.
+            The defaults are <code>postgres:17-alpine</code>,{" "}
+            <code>clickhouse-server:26.8-alpine</code> and <code>valkey:9-alpine</code>, so a pull
+            can bring a new minor or patch version. To fix an exact one, set it in <code>.env</code>.
           </dd>
           <dt>Backups are yours</dt>
           <dd>

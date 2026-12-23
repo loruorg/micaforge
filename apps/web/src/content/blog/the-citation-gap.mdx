@@ -16,11 +16,9 @@ ratio = agent_fetches / answer_arrivals
 A page with two thousand fetches and four arrivals is taken and not returned. A page with two
 hundred fetches and ninety arrivals gets readers back.
 
-No other analytics tool reports this ratio, because the two halves live in different places.
-The fetches are in your web server's access log. Analytics tools do not read that log, and
-crawlers do not run their JavaScript. The arrivals are in the referrer of an ordinary
-pageview. Analytics tools read that, but file it under "referral", next to a link from
-someone's newsletter.
+A script tag alone cannot produce this ratio, because the two halves live in different places.
+The fetches are in your web server's access log, because crawlers do not run JavaScript. The
+arrivals are in the referrer of an ordinary pageview, which a script can read.
 
 Micaforge puts both in the same store, keyed by URL.
 

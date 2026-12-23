@@ -49,9 +49,9 @@ payment settled. See [custom events](/docs/tracking/custom-events).
 GET /api/stats/goals?site=1&range=30d
 ```
 
-Each goal comes back with conversions, conversion rate and revenue for the window. The rate
-is conversions over sessions in the same window with the same filters, so filtering the
-screen to one channel gives you that channel's rate.
+Each goal comes back with conversions, converting visitors, conversion rate and revenue for
+the window. The rate is the share of visitors who converted at least once, in the same window
+with the same filters, so filtering the screen to one channel gives you that channel's rate.
 
 `goal` is also a filter dimension. Filtering everything else by a goal (the pages, the
 sources, the countries of the sessions that converted) is usually more useful than the

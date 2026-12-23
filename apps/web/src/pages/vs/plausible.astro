@@ -28,7 +28,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
     cells: [
       { s: "yes", w: "AGPL-3.0", n: "Tracker and SDK under MIT, so embedding them does not reach your code." },
       { s: "yes", w: "AGPL-3.0", n: "Tracker under MIT, for the same reason." },
-      { s: "yes", w: "Same code, hosted" },
+      { s: "yes", w: "Hosted service", n: "It includes the premium features that CE leaves out." },
     ],
   },
   {
@@ -44,7 +44,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
     cells: [
       { s: "yes", w: "None", n: "What a hosted build would run is what docker compose up runs." },
       { s: "no", w: "Four", n: "Their README lists marketing funnels, ecommerce revenue goals, SSO and the sites API as unavailable in CE." },
-      { s: "yes", w: "None", n: "Everything in their pricing plans." },
+      { s: "yes", w: "None", n: "All are on sale, on different plans: funnels and revenue on Business, SSO and the sites API on Enterprise or as add-ons." },
     ],
   },
   {
@@ -74,8 +74,8 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
   {
     q: "Where non-human traffic is counted from",
     cells: [
-      { s: "yes", w: "The server access log", n: "A shipper reads the log your web server already writes. Crawlers never run JavaScript, so this is the only place they can be counted." },
-      { s: "no", w: "The tracking script", n: "A client that does not execute JavaScript never reaches the endpoint, so it can be neither counted nor filtered there. Their events API accepts server-side hits, but those land as pageviews in the same table." },
+      { s: "yes", w: "Your server", n: "A shipper reads the log your web server already writes, or a middleware reports each request. Crawlers do not run JavaScript, so a script cannot count them." },
+      { s: "no", w: "The tracking script", n: "A client that does not execute JavaScript never reaches the endpoint, so it can be neither counted nor filtered there. Their documentation says events sent through the Events API pass the same user-agent filter." },
       { s: "no", w: "The tracking script" },
     ],
   },
@@ -84,7 +84,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
     cells: [
       { s: "yes", w: "Kept and named", n: "Its own table, with operator, purpose, robots verdict and a verification result. Excluded from the human report by default, never deleted." },
       { s: "no", w: "Excluded", n: "Recognised crawlers, GPTBot among them, are filtered out of the stats. The classification is not kept." },
-      { s: "no", w: "Excluded", n: "Their README: non-human traffic patterns plus roughly 32,000 data-centre IP ranges." },
+      { s: "no", w: "Excluded", n: "Their documentation: user-agent, referrer-spam and traffic-pattern filters, plus about 40,800 data-centre IP ranges." },
     ],
   },
   {
@@ -98,7 +98,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
   {
     q: "Agent verified against published address ranges",
     cells: [
-      { s: "yes", w: "Yes", n: "Anyone can send any user agent. Where an operator publishes ranges or reverse-DNS suffixes, the row says verified, unverified or failed." },
+      { s: "yes", w: "Yes", n: "Anyone can send any user agent. Where an operator publishes address ranges, the row says whether the source is inside them." },
       { s: "no", w: "No" },
       { s: "no", w: "No" },
     ],
@@ -132,7 +132,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
     cells: [
       { s: "yes", w: "Yes" },
       { s: "no", w: "Not in CE", n: "Listed among the premium features in their README." },
-      { s: "yes", w: "Yes" },
+      { s: "yes", w: "Yes", n: "On the Business plan." },
     ],
   },
   {
@@ -154,7 +154,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
   {
     q: "Support",
     cells: [
-      { s: "no", w: "Issues, and nothing else", n: "No company, no inbox, no promise." },
+      { s: "partial", w: "Email and issues", n: "contact@micaforge.com, run by Internet Technology Services LLC. No promised response time." },
       { s: "partial", w: "Community forum", n: "Their README says CE is community supported only." },
       { s: "yes", w: "The people who build it" },
     ],
@@ -174,7 +174,7 @@ const sections = [
 
 <Base
   title="Micaforge vs Plausible"
-  description="Micaforge compared with Plausible. Plausible has been shipping since 2018 and does human analytics better than Micaforge does today. What differs, sourced from Plausible's own README and documentation."
+  description="Micaforge compared with Plausible. Plausible started in 2018 and does human analytics better than Micaforge does today. What differs, sourced from Plausible's own README and documentation."
 >
   <SiteHeader />
 
@@ -185,7 +185,7 @@ const sections = [
       <header class="mf-doc__head">
         <h1 class="mf-doc__title">Micaforge vs Plausible</h1>
         <p class="mf-doc__lede">
-          Plausible has shipped since 2018, its users pay for it, and it is the more finished
+          Plausible started in 2018, its users pay for it, and it is the more finished
           product for human analytics. It does not count AI crawlers. If you do not need that,
           stay with Plausible.
         </p>
@@ -205,10 +205,11 @@ const sections = [
             Micaforge reached 1.0.0 in December 2026 and has no public benchmark. Plausible
             has had years to find and fix edge cases.
           </dd>
-          <dt>Somebody is accountable for it</dt>
+          <dt>Support is established</dt>
           <dd>
-            A company, an inbox, a managed service on EU infrastructure, and support from the
-            people who wrote the code. Micaforge offers an issue tracker.
+            Plausible Cloud runs on EU-owned infrastructure and includes support from the people
+            who build it. Micaforge has an email address and an issue tracker, and promises no
+            response time.
           </dd>
           <dt>The dashboard is simpler</dt>
           <dd>
@@ -217,7 +218,7 @@ const sections = [
           </dd>
           <dt>Their bot filter is stronger</dt>
           <dd>
-            The cloud build excludes roughly 32,000 data-centre ranges on top of user-agent and
+            The cloud service excludes about 40,800 data-centre ranges on top of user-agent and
             referrer-spam rules. If you only want a clean human number, that is the easier choice.
           </dd>
         </dl>
@@ -325,8 +326,9 @@ const sections = [
         <h2 id="move-h">Moving between them</h2>
         <p>
           Micaforge imports Plausible's CSV exports. Both count a session on a thirty-minute
-          inactivity gap and neither has ever stored a personal identifier, so the human numbers
-          should land close together. Two things are new: crawler traffic gets its own numbers, and next to your visits from AI
+          inactivity gap and neither uses a cookie or a persistent identifier by default, so the human
+          numbers should land close together. Micaforge stores an id only if you send one with{" "}
+          <code>identify()</code>. Two things are new: crawler traffic gets its own numbers, and next to your visits from AI
           assistants you see what those assistants crawled.
         </p>
         <p>
@@ -337,7 +339,7 @@ const sections = [
           <div class="mf-note__head"><IconInfo size={18} />About these claims</div>
           <p>
             Plausible's rows restate their README and their public documentation, and
-            describe how their product behaves, as of August 2026. Micaforge's rows describe
+            describe how their product behaves, as of December 2026. Micaforge's rows describe
             the code in this repository. We have benchmarked neither product.
           </p>
         </div>

@@ -43,8 +43,9 @@ aggregated, do not read the hour-of-day chart for the imported period.
 
 ## What will not match, and why
 
-**Sessions.** GA4 restarts a session at midnight and on a campaign change. Micaforge uses a
-30-minute inactivity gap and nothing else. Micaforge will usually show fewer sessions.
+**Sessions.** Both end a session after 30 minutes without activity by default. GA4 lets you
+change that limit, and Micaforge does not. The Micaforge visitor hash also changes at midnight
+in the site's timezone, so a visit that runs past midnight counts as two sessions.
 
 **Users.** GA4 has a cookie. Micaforge has a daily-rotating hash, so a returning reader
 tomorrow is a new visitor. Daily uniques are comparable; anything longer is not, and
@@ -53,9 +54,8 @@ Micaforge will read higher over a month.
 **Bots.** GA4 drops "known bots" silently. Micaforge names them, counts them and keeps them
 out of the human numbers unless you ask for them. Your human pageviews may go down.
 
-**Answer engines.** GA4 files ChatGPT and Perplexity referrals as `referral`. Micaforge
-makes them a top-level channel. Your referral number will drop and a new one will appear
-beside search.
+**Answer engines.** Both have a channel for visits from AI assistants: AI Assistant in GA4,
+`answer_engine` in Micaforge. Each uses its own list of assistants, so the counts can differ.
 
 ## After the import
 

@@ -11,8 +11,8 @@ For every URL, Micaforge holds two numbers side by side:
 - agent fetches: how often named non-human clients took the page
 - answer arrivals: how many sessions arrived at it from an answer engine
 
-The ratio between them is the Citation Gap. No other analytics tool reports it, because none
-of them stores both facts in the same place.
+The ratio between them is the Citation Gap. A script tag alone cannot produce it, because
+crawlers do not run JavaScript.
 
 ```http
 GET /api/citation-gap            per URL: agent_fetches, answer_arrivals, ratio, verdict

@@ -21,17 +21,18 @@ wrote it are not your lawyers. Ask your regulator or your counsel what you have 
   country/region/city/ASN, folded into a rotating hash and dropped.
 - No persistent identifier: the visitor hash rotates daily on a salt kept for at most 48
   hours. See [cookieless identification](/docs/privacy/cookieless-identification).
-- No data leaves your install. On a self-hosted deployment the build makes no outbound
-  call at runtime, including for geolocation, unless you turn on one of the optional paths
-  listed under [processors and transfers](#processors-and-transfers).
+- By default, no visitor data leaves a self-hosted install. Locations come from a database on
+  disk. The features that send data out are listed under [processors and
+  transfers](#processors-and-transfers).
 - No third party: there is no ad network, no data broker and no enrichment service in
   the path.
 
 ## Consent
 
 Cookie consent rules (the ePrivacy Directive in the EU, PECR in the UK) are about storing
-or accessing information on a reader's device. Micaforge does neither: there is no cookie,
-and nothing is read from the device.
+or accessing information on a reader's device. Micaforge sets and reads no cookie. The tracker
+does read one localStorage key, `mf-opt-out`, to see whether the reader opted out. It writes
+that key only when a reader opts out.
 
 Whether that means you need no banner is a question about your jurisdiction, your other
 tooling and your regulator's current position, and only you can answer it. Many operators
@@ -78,13 +79,18 @@ daily hash an `identify()` call linked to them. It cannot be undone.
 
 ## Processors and transfers
 
-A self-hosted install has no processor: you run it. There is no transfer, because nothing
-leaves the machine.
+A self-hosted install has no processor by default: you run it, and no visitor data leaves the
+machine. The server makes these calls on its own, and none of them carries visitor data:
+
+- It reads the `robots.txt`, `llms.txt`, sitemap and pages of the sites you add, once a day.
+- It downloads the IP ranges that crawler operators publish, every 12 hours, to [verify
+  agents](/docs/agents/verifying-agents).
+- With a domain set, Caddy orders the TLS certificate.
 
 If you send mail (sign-in codes, invitations and reports) through an SMTP relay or through
 Cloudflare Email Sending, that provider is a processor for those emails.
 
-Three more outbound paths exist, and each is off until you configure it:
+These features make calls too, and each is off until you configure it:
 
 - An AI model: with `MICAFORGE_LLM_BASE_URL` set to a hosted API, its provider receives
   each question, the site's domain and name, the aggregate query results the model asks for,
@@ -95,8 +101,9 @@ Three more outbound paths exist, and each is off until you configure it:
   answers, the daily numbers and the investigations posted to the channels a member linked.
   See [integrations](/docs/integrations/slack).
 - Webhooks for alerts and for feedback go to the addresses you enter.
-
-Mail, a model and the chat apps are each off by default.
+- Uptime checks request the URLs you monitor.
+- Google Search Console, Google and GitHub sign-in, the GitHub App, Stripe billing and imports
+  by URL or API call the service you connect.
 
 ## Retention
 

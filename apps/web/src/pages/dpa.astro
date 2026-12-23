@@ -67,7 +67,7 @@ const sections = [
           </li>
           <li>
             <strong>You self-host and measure your own sites.</strong> You are the controller and
-            there is no processor: a self-hosted build makes no outbound call at runtime, so no data
+            there is no processor: a self-hosted build sends us nothing, so no data
             reaches us. Your hosting provider's DPA covers the server you rent.
           </li>
           <li>
@@ -242,10 +242,10 @@ const sections = [
             Organisations, teams, roles and per-site access, with API keys that are scoped and
             expirable, and share links that can carry a password and an expiry.
           </dd>
-          <dt>No external egress</dt>
+          <dt>No visitor data sent out by default</dt>
           <dd>
-            A self-hosted build makes no outbound network call at runtime, including for
-            geolocation and for update checks.
+            By default, a self-hosted build sends no visitor data outside the machine. Locations
+            are resolved from a local database, and there is no update check.
           </dd>
           <dt>Transport security</dt>
           <dd>

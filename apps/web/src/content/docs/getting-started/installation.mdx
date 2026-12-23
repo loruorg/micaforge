@@ -80,8 +80,8 @@ the log entirely. Both paths, the log formats they expect, and the ingest key ar
 | AI crawler fetches  | Never      | Yes |
 | Status codes and bytes served | No | Yes |
 
-Run both. They do not double-count each other, because the middleware defaults to
-reporting agent hits only when the browser tracker is already on the page.
+Run both. The shipper reports only agents by default. The middleware also reports people, so
+set `humans: false` when the tracker is on the page, or each pageview counts twice.
 
 ## Then check it
 

@@ -9,38 +9,32 @@ updated: 2026-08-22
 Anyone can send any user agent. A scraper that wants to pass a rate limiter can call itself
 `Mozilla/5.0 (compatible; GPTBot/1.2)`.
 
-So the agent report separates named from verified. `verified` is a column with three values.
+So the agent report separates named from verified. A check has three results. The `verified`
+column stores `1` for the first and `0` for the other two.
 
 | Value | Meaning |
 | --- | --- |
-| `verified` | The source address is inside a range the operator publishes, or its hostname matches a suffix they document. |
+| `verified` | The source address is inside a range the operator publishes. |
 | `failed` | The operator publishes ranges, and this address is not in them. Someone is using the name without the addresses. |
 | `unknown` | Nothing to check against: the operator publishes nothing, or the ranges have not been fetched. |
 
 `unknown` does not mean failed. Most operators publish nothing, so their traffic cannot be
 checked.
 
-## The two proofs
+## The proof
 
 Several operators serve a machine-readable document listing the CIDRs their crawlers fetch
 from: OpenAI, Anthropic, Google, Microsoft and others do. A source address inside one of
 those ranges is proof. The catalog carries the URL of each document, so you can read it.
 
-Where an operator documents a hostname suffix instead, the address is resolved and the
-suffix checked. This only counts with the forward-confirmation step: the hostname is
-resolved back, and the original address has to be in the answer. A PTR record is set by
-whoever controls the address, so an unconfirmed suffix match proves nothing.
+Some operators document a hostname suffix instead. Micaforge does not look up hostnames, so
+those fetches stay `unknown`.
 
-## Turning it on
+## Where the ranges come from
 
-Verification is off by default. A self-hosted install makes no outbound call at runtime, and
-fetching an operator's range document is an outbound call. So the fetch is in a job that you
-turn on, never in the ingest path. With the job off, every fetch is recorded as `unknown`.
-
-Turn the range refresh job on if outbound calls are acceptable in your deployment. It
-fetches each operator's published document on a schedule and keeps the CIDR sets in memory.
-Nothing about your traffic leaves the machine. The requests go to the operators' own
-documentation endpoints and carry no data.
+A background job downloads each operator's document about ten minutes after the first start,
+then every 12 hours. Until it has run, every fetch is `unknown`. The requests go to the
+operators' own servers and carry nothing about your traffic.
 
 ## Reading it
 

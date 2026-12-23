@@ -14,19 +14,19 @@ steps.
   "name": "Docs to install",
   "window_hours": 24,
   "steps": [
-    { "kind": "path", "op": "starts_with", "value": "/docs" },
-    { "kind": "path", "op": "is", "value": "/docs/getting-started/installation" },
-    { "kind": "event", "op": "is", "value": "install_verified" }
+    { "label": "Docs", "conditions": [{ "dimension": "pathname", "op": "starts_with", "value": "/docs" }] },
+    { "label": "Install page", "conditions": [{ "dimension": "pathname", "op": "is", "value": "/docs/getting-started/installation" }] },
+    { "label": "Installed", "conditions": [{ "dimension": "event_name", "op": "is", "value": "install_verified" }] }
   ]
 }
 ```
 
-Steps use the same kinds and operators as [goals](/docs/dashboard/goals), and an existing
-goal can be dropped in as a step.
+Each step needs a label and at least one condition. Conditions use the same dimensions and
+operators as [filters](/docs/dashboard/filters-and-segments).
 
 ## The window
 
-`window_hours` is how long a session has to get from the first step to the last. 24 hours is
+`window_hours` is how long a visitor has to get from the first step to the last. 24 hours is
 the default. Set it to what you measure: a checkout takes minutes, an evaluation takes days.
 
 ## Reading it
@@ -35,14 +35,15 @@ the default. Set it to what you measure: a checkout takes minutes, an evaluation
 GET /api/stats/funnel/:id?site=1&range=30d
 ```
 
-Each step comes back with the count that reached it, the drop from the step before, and the
-sessions that made it, so you can open the sessions that stopped there.
+Each step comes back with the number of visitors who reached it, the drop from the step
+before, and the median time since that step. Add `sessions=1&step=2` to list the sessions
+that match the second step's conditions.
 
 ## How steps are counted
 
 - Order matters. Steps are matched in sequence. Someone who did step three before step
   two has not completed the funnel.
-- One entry per session: a session that loops back to step one does not enter twice.
+- One entry per visitor: a visitor who loops back to step one does not enter twice.
 - The filters apply to the whole funnel. Filtering to one country filters every step.
 - Steps do not have to be adjacent. Other events can happen between two steps, as long
   as both steps happen in order inside the window.

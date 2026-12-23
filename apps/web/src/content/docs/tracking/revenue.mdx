@@ -110,22 +110,11 @@ tracker is not initialised or the request fails.
 
 ### With the script tag
 
-The script tag has no function for it. A plain `fetch` does the same job:
-
 ```js
-async function checkoutRef() {
-  try {
-    const res = await fetch("https://analytics.example.com/api/revenue/ref?s=1");
-    if (!res.ok) return null;
-    const { data } = await res.json();
-    return data.ref;
-  } catch {
-    return null;
-  }
-}
+const ref = await micaforge.checkoutRef(); // "mfr_…", or undefined
 ```
 
-A `null` reference is not an error. Start the checkout without it: the payment is still
+Call it in an async function, after the tracker has loaded. A missing reference is not an error. Start the checkout without it: the payment is still
 counted, and Micaforge falls back to the next method.
 
 ### Stripe Checkout, in Node
@@ -192,19 +181,8 @@ Paddle.js opens the checkout in the browser, so the reference goes straight into
 <script>
   Paddle.Initialize({ token: "live_…" });
 
-  async function checkoutRef() {
-    try {
-      const res = await fetch("https://analytics.example.com/api/revenue/ref?s=1");
-      if (!res.ok) return null;
-      const { data } = await res.json();
-      return data.ref;
-    } catch {
-      return null;
-    }
-  }
-
   document.querySelector("#buy").addEventListener("click", async () => {
-    const ref = await checkoutRef();
+    const ref = await window.micaforge?.checkoutRef?.();
     Paddle.Checkout.open({
       items: [{ priceId: "pri_…", quantity: 1 }],
       customData: ref ? { mf_ref: ref } : undefined,
@@ -213,7 +191,7 @@ Paddle.js opens the checkout in the browser, so the reference goes straight into
 </script>
 ```
 
-With the npm package, use its `checkoutRef()` in place of the `fetch`.
+With the npm package, use its `checkoutRef()` instead.
 
 ## Without the checkout reference
 

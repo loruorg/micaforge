@@ -20,8 +20,9 @@ script tag on your pages.
 
 ## 1. Mark the page your server shows for a miss
 
-A 404 page is an ordinary page to a script, so the tracker cannot know the page is a miss
-until you tell it. Put the `data-mf-404` attribute on any element of that page. The
+The tracker knows a page is a miss when your server answered with status `404` and the browser
+reports that status. Some browsers do not report it, and some sites answer a miss with `200`.
+The marker covers both. Put the `data-mf-404` attribute on any element of that page. The
 `body` is the usual place:
 
 ```html
@@ -51,13 +52,13 @@ Or in the dashboard: open **Settings**, **Tracking setup**, tick **Not-found pag
 again. The boxes on that screen are attributes on the tag, so a saved box does nothing
 until the new tag is on your pages.
 
-With `data-404` set, the tracker loads a small plugin. When the page has the marker, it
-sends one `error` event named `404` for the page's address. The pageview is sent as well,
+With `data-404` set, the tracker loads a small plugin. When the page has the marker
+or was answered with status `404`, it sends one `error` event named `404` for the page's address. The pageview is sent as well,
 so the visit still counts.
 
 <aside class="doc-annot">
 
-The plugin reads the marker once, when it loads. A single-page app that draws its
+The plugin checks the page once, when it loads. A single-page app that draws its
 not-found view after a client-side navigation does not send a `404`. A broken link from
 another site always loads the page in full, so those are recorded.
 
@@ -155,8 +156,8 @@ Old occurrences stay in the period you are looking at.
 
 | What you see | Cause and fix |
 | --- | --- |
-| No `404` row on **Errors** | The tag has no `data-404`, the page has no `data-mf-404`, or the 404 page does not load the script tag. View the source of a missing URL on your site to check all three. |
-| Each miss counts as a normal page and nothing else | The marker is missing. Only a page with `data-mf-404` sends the `404` event. |
+| No `404` row on **Errors** | The tag has no `data-404`, the 404 page does not load the script tag, or the page has no `data-mf-404` and the browser did not report status `404`. View the source of a missing URL on your site to check the tag and the marker. |
+| Each miss counts as a normal page and nothing else | The marker is missing, and the server answered with `200` or the browser did not report the status. Add `data-mf-404`. |
 | A known broken link does not appear | The visit was on `localhost`, where the tracker sends nothing, or it was a client-side navigation in a single-page app. |
 | **Status** shows no `404` on **AI crawlers** | No server-side crawls arrive yet, or your log format has no status field. The `combined` format has it. |
 

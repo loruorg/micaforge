@@ -6,7 +6,7 @@ next to your human visitors.
 A growing share of the traffic to a documentation site, a changelog or a developer blog is
 AI. Some of it is crawlers that collect training or retrieval data. Some is people who
 arrive already knowing what the page said, because an AI answer summarised it for them.
-Existing tools either throw the crawlers away as "bots" or count them as human. Micaforge
+Most analytics tools throw the crawlers away as "bots". Micaforge
 names the agent, records what it fetched, and puts that next to the human numbers.
 
 ## The Citation Gap
@@ -62,8 +62,9 @@ server analytics.
 
 No cookies, and no persistent identifier. A visitor is a daily-rotating salted hash, the
 salt is discarded after 48 hours, and no raw IP address is ever stored on a human event row.
-The self-hosted build makes no outbound call at runtime, for anything, including
-geolocation.
+By default, a self-hosted install sends no visitor data outside the machine, and locations come
+from a database on disk. [Every outbound
+call](https://micaforge.com/docs/privacy/gdpr#processors-and-transfers) is listed in the docs.
 
 ## Self-hosting
 

@@ -48,7 +48,7 @@ export const DOC_GROUPS: DocGroup[] = [
   {
     key: "self-hosting",
     label: "Self-hosting",
-    gloss: "One machine, five containers, no outbound call.",
+    gloss: "One machine, five containers, every feature.",
   },
   {
     key: "migrating",

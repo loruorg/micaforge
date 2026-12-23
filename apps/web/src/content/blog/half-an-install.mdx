@@ -40,15 +40,12 @@ npx --package=@micaforge/sdk-server micaforge-shipper /var/log/nginx/access.log
 
 or a middleware in your Node app, which does not need the log file.
 
-## What you find on day one
+## What to look at first
 
-Usually two things.
+Look at the scale: how many fetches came from named agents, next to your human pageviews. We
+have no typical figure to give you, because we have not measured one.
 
-The first is scale. On a documentation site the machine half is frequently comparable to the
-human half, and occasionally larger.
-
-The second is distribution. Crawlers rarely spread across a site the way your readers do. They
-fetch a handful of pages constantly, and some of your best writing has never been crawled at
-all. You can fix that, but you cannot see it from a browser.
+Then look at the distribution: which pages the crawlers fetch most, and which of your best
+pages they have never fetched. You cannot see either from a browser.
 
 Install the second half the same day as the first.

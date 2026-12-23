@@ -14,9 +14,8 @@ Then `docker compose up -d micaforge`.
 
 ## Why the file is not shipped
 
-Micaforge makes no outbound call at runtime, for anything, including this
-(PRODUCT.md). A lookup service would break that promise and would also hand a
-third party the addresses of your readers. So the data has to be local, and the
+A lookup service would hand a third party the addresses of your readers. So the
+data has to be local, and the
 databases that carry it are licensed by their publishers rather than by us. You
 download the one you are entitled to; we do not redistribute it.
 

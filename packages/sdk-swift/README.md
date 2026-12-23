@@ -16,8 +16,8 @@ apps, reporting to your Micaforge server.
 
 Platforms: iOS 15, macOS 12, tvOS 15, watchOS 8, visionOS 1 and later.
 
-This is a pre-release. The wire format is the one in `docs/CONTRACT.md`, and the SDK has not
-run in a shipped app yet.
+Version 1.0.0 is the first release. The wire format is the one in `docs/CONTRACT.md`. The SDK
+has not run in a shipped app yet.
 
 ## Install
 

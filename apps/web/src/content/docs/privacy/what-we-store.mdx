@@ -95,9 +95,9 @@ Three plugins record more, and each is off until its attribute is on the script 
 ## Where it lives
 
 On a self-hosted install: on your machine, in your ClickHouse and your Postgres, and nowhere
-else. The build makes no outbound call at runtime, for anything, including geolocation.
-Locations therefore need a database on disk. The exceptions are the ones you configure:
-mail, an AI model, chat apps and webhooks. See [processors and
+else by default. Locations come from a database on disk, so no address goes to a lookup
+service. Features you set up, such as mail, an AI model, chat apps and webhooks, send data to
+the service you choose. See [processors and
 transfers](/docs/privacy/gdpr#processors-and-transfers).
 
 ## How long
