@@ -111,7 +111,7 @@ export function GoalEditor({
     mutationFn: async (body: Record<string, unknown>) => {
       const res = goal
         ? await api.patch<Goal>(`/api/goals/${goal.id}`, body)
-        : await api.post<Goal>("/api/goals", body);
+        : await api.post<Goal>(`/api/goals?site=${encodeURIComponent(String(siteId))}`, body);
       return res.data;
     },
     onSuccess: (saved) => {
@@ -120,9 +120,11 @@ export function GoalEditor({
       onDone(saved);
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.field) {
-        const field = err.field.replace(/^conditions\./, "");
-        setErrors((e) => ({ ...e, [field]: err.message }));
+      const field = err instanceof ApiError ? (err.field ?? "").replace(/^conditions\./, "") : "";
+      // Only a field on this form can carry its own message. Any other problem
+      // is said under the form, never swallowed.
+      if (field && document.getElementById(`${uid}-${field}`)) {
+        setErrors((e) => ({ ...e, [field]: (err as Error).message }));
         setFormError(null);
         return;
       }
@@ -159,7 +161,6 @@ export function GoalEditor({
           : { op, value: value.trim() };
 
     save.mutate({
-      site: siteId,
       name: name.trim(),
       kind,
       conditions: writeConditions(kind, form),

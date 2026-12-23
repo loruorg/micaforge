@@ -96,7 +96,7 @@ export function FunnelEditor({
     mutationFn: async (body: Record<string, unknown>) => {
       const res = funnel
         ? await api.patch<Funnel>(`/api/funnels/${funnel.id}`, body)
-        : await api.post<Funnel>("/api/funnels", body);
+        : await api.post<Funnel>(`/api/funnels?site=${encodeURIComponent(String(siteId))}`, body);
       return res.data;
     },
     onSuccess: (saved) => {
@@ -105,16 +105,15 @@ export function FunnelEditor({
       onDone(saved);
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.field) {
-        // The server names a step as steps.<index>.<field>; show it on that step.
-        const m = /^steps\.(\d+)/.exec(err.field);
-        setErrors((e) => ({
-          ...e,
-          [m ? `step-${m[1]}` : err.field!]: err.message,
-        }));
+      // The server names a step as steps.<index>.<field>; show it on that step.
+      const step = err instanceof ApiError ? /^steps\.(\d+)/.exec(err.field ?? "")?.[1] : undefined;
+      const place = step ? `step-${step}` : err instanceof ApiError ? err.field : undefined;
+      if (place && (step || place === "name" || place === "steps")) {
+        setErrors((e) => ({ ...e, [place]: (err as Error).message }));
         setFormError(null);
         return;
       }
+      // A field this form does not show still has to be said somewhere.
       setFormError(
         err instanceof ApiError && err.code === "network"
           ? "Could not reach the Micaforge server. The funnel was not saved. Try again once it answers."
@@ -158,7 +157,6 @@ export function FunnelEditor({
     }
 
     save.mutate({
-      site: siteId,
       name: name.trim(),
       window_hours: Number(windowHours),
       steps: steps.map(writeStep),

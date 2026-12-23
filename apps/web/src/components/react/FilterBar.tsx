@@ -525,14 +525,17 @@ function Segments({
         site: siteId as number,
       });
       const rows = Array.isArray(res.data) ? res.data : (res.data?.rows ?? []);
-      return rows.map((s) => ({ ...s, filters: Array.isArray(s.filters) ? s.filters : [] }));
+      // Stored as a group, `{ logic, filters }`; the app works with the list.
+      return rows.map((s) => {
+        const held = s.filters as Filter[] | { filters?: Filter[] } | null;
+        return { ...s, filters: Array.isArray(held) ? held : (held?.filters ?? []) };
+      });
     },
   });
 
   const save = useMutation({
     mutationFn: () =>
-      api.post<Segment>("/api/segments", {
-        site_id: siteId,
+      api.post<Segment>(`/api/segments?site=${encodeURIComponent(String(siteId))}`, {
         name: name.trim(),
         filters,
         shared: false,
