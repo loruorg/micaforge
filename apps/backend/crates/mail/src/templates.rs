@@ -423,7 +423,7 @@ pub fn insight_digest(base_url: &str, site: &str, d: &DigestPayload) -> Rendered
     if d.items.is_empty() {
         blocks.push(Block::Paragraph(escape(
             "The detector found no change this week that was large enough to open an \
-             investigation. That is a result, not a failure.",
+             investigation.",
         )));
     }
     for item in &d.items {
@@ -435,8 +435,8 @@ pub fn insight_digest(base_url: &str, site: &str, d: &DigestPayload) -> Rendered
     }
     if !d.ai_configured {
         blocks.push(Block::Paragraph(escape(
-            "Explanations of likely causes need an AI model configured on this server; these \
-             are the statistical findings alone.",
+            "Explanations of likely causes need an AI model configured on this server. \
+             This digest shows only the statistical findings.",
         )));
     }
 
@@ -753,7 +753,7 @@ pub fn payment_failed(base_url: &str, p: &PaymentFailed) -> Rendered {
     let context = format!("Billing · {}", p.org);
     let sentence = format!(
         "Stripe could not take the payment for the {} plan. Micaforge keeps recording your \
-         data. Update the payment method from the Billing screen to keep the plan; Stripe tries \
+         data. Update the payment method from the Billing screen to keep the plan. Stripe tries \
          the payment again on its own schedule.",
         p.plan
     );
