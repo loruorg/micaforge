@@ -23,8 +23,9 @@ import { useAppState } from "../state";
 import { useSite } from "../providers";
 import { Button, Empty, ErrorState, Panel, PanelHead, Readout } from "../../components/react/ui";
 import { IconChevron } from "../../components/react/icons";
-import { ago, num, pct, shortPath } from "../../lib/format";
+import { num, pct, shortPath } from "../../lib/format";
 import { agentName, titleCase } from "../display";
+import { LOCALE } from "../../lib/time";
 
 /* ── what the API returns ────────────────────────────────────────────────── */
 
@@ -421,7 +422,7 @@ function LiveTape() {
 const rowKey = (r: TapeRow) => r.event_id ?? `${r.t}-${r.kind}-${r.path}-${r.agent ?? ""}`;
 
 const clock = (t: number) =>
-  new Date(t).toLocaleTimeString(undefined, {
+  new Date(t).toLocaleTimeString(LOCALE, {
     hour12: false,
     hour: "2-digit",
     minute: "2-digit",

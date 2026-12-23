@@ -18,6 +18,7 @@ export { Sankey } from "./Sankey";
 export { CohortGrid } from "./CohortGrid";
 
 export type { Goal, GoalKind, GoalConditions, MatchOp, PropCondition } from "./GoalEditor";
-export type { Funnel, FunnelStep, StepKind } from "./FunnelEditor";
+export type { Funnel } from "./FunnelEditor";
+export type { FunnelStep } from "./funnelStep";
 export type { SankeyNode, SankeyLink, SankeyProps } from "./Sankey";
 export type { Cohort, CohortMode, CohortUnit, CohortGridProps } from "./CohortGrid";

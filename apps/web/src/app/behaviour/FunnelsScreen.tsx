@@ -30,7 +30,6 @@ import { IconOut, IconPlus } from "../../components/react/icons";
 import { ago, duration, num, pct, shortPath } from "../../lib/format";
 import { FunnelEditor, type Funnel } from "./FunnelEditor";
 import { Select } from "./GoalEditor";
-import type { Goal } from "./GoalEditor";
 import { errorText } from "./EventsScreen";
 
 interface FunnelStepStat {
@@ -98,13 +97,6 @@ export function FunnelsScreen() {
     enabled: siteId != null,
   });
 
-  /* Goals are offered as funnel steps. Failing to read them is not fatal. */
-  const goals = useQuery({
-    queryKey: ["goals", siteId],
-    queryFn: () => api.get<Goal[]>("/api/goals", { site: siteId as number }),
-    enabled: siteId != null,
-  });
-
   const list = funnels.data?.data ?? [];
   const current = list.find((f) => f.id === selected) ?? list[0] ?? null;
 
@@ -145,8 +137,6 @@ export function FunnelsScreen() {
       <div className="mfb-stack">
         <FunnelEditor
           funnel={editing.mode === "edit" ? editing.funnel : undefined}
-          goals={goals.data?.data ?? []}
-          goalsUnavailable={goals.isError}
           onDone={(saved) => {
             setSelected(saved.id);
             setEditing(null);
@@ -211,7 +201,7 @@ export function FunnelsScreen() {
         ) : list.length === 0 ? (
           <Empty
             title="No funnels built"
-            body="A funnel is an ordered run of steps (a page, an event, a goal) and how many visitors made it from one step to the next. Create one and the drop-off appears here."
+            body="A funnel is an ordered run of steps (a page or an event) and how many visitors made it from one step to the next. Create one and the drop-off appears here."
             action={
               <Button tone="primary" onClick={() => setEditing({ mode: "new" })}>
                 Create a funnel

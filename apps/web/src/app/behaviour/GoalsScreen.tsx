@@ -20,6 +20,7 @@ import { num, pct } from "../../lib/format";
 import { GoalEditor, type Goal, type GoalKind, type MatchOp } from "./GoalEditor";
 import { readConditions } from "./goalRule";
 import { errorText } from "./EventsScreen";
+import { LOCALE } from "../../lib/time";
 
 interface GoalStat {
   id: string;
@@ -173,7 +174,7 @@ export function GoalsScreen() {
               <p className="mfb-note" role="alert">
                 The goals are listed, but their figures could not be loaded:{" "}
                 {errorText(stats.error)}{" "}
-                <button type="button" className="mf-drum__clear" onClick={() => void stats.refetch()}>
+                <button type="button" className="mf-ann-retry" onClick={() => void stats.refetch()}>
                   Try again
                 </button>
               </p>
@@ -412,7 +413,7 @@ function money(v: number | null | undefined, currency?: string | null): string {
   const amount = Object.is(Math.round(v), -0) ? 0 : v;
   if (!currency) return num(amount);
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(LOCALE, {
       style: "currency",
       currency,
       maximumFractionDigits: amount >= 1000 ? 0 : 2,

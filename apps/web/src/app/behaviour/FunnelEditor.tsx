@@ -16,18 +16,9 @@ import { ApiError, api } from "../../lib/api";
 import { useSite } from "../providers";
 import { Button, Panel, PanelHead } from "../../components/react/ui";
 import { IconAlert, IconChevron, IconClose, IconPlus } from "../../components/react/icons";
-import { Field, Select, type Goal, type MatchOp } from "./GoalEditor";
-
-export type StepKind = "page" | "event" | "goal";
-
-export interface FunnelStep {
-  kind: StepKind;
-  op: MatchOp;
-  /** A path, an event name, or a goal id, depending on `kind`. */
-  value: string;
-  /** What to call the step in the report. Falls back to the value. */
-  label?: string;
-}
+import { Field, Select, type MatchOp } from "./GoalEditor";
+import { PATH_OPS, emptyStep, readStep, writeStep } from "./funnelStep";
+import type { FunnelStep, StepDraft } from "./funnelStep";
 
 export interface Funnel {
   id: string;
@@ -36,17 +27,9 @@ export interface Funnel {
   window_hours: number;
 }
 
-const STEP_KINDS: { value: StepKind; label: string }[] = [
+const STEP_KINDS: { value: StepDraft["kind"]; label: string }[] = [
   { value: "page", label: "Page reached" },
-  { value: "event", label: "Event fired" },
-  { value: "goal", label: "Goal converted" },
-];
-
-const PATH_OPS: { value: MatchOp; label: string }[] = [
-  { value: "is", label: "is exactly" },
-  { value: "starts_with", label: "starts with" },
-  { value: "contains", label: "contains" },
-  { value: "matches", label: "matches" },
+  { value: "event", label: "Event sent" },
 ];
 
 const WINDOWS: { value: string; label: string }[] = [
@@ -58,22 +41,14 @@ const WINDOWS: { value: string; label: string }[] = [
   { value: "720", label: "30 days" },
 ];
 
-const emptyStep = (): FunnelStep => ({ kind: "page", op: "is", value: "", label: "" });
-
 type Errors = Record<string, string>;
 
 export function FunnelEditor({
   funnel,
-  goals,
-  goalsUnavailable,
   onDone,
   onCancel,
 }: {
   funnel?: Funnel;
-  /** Existing goals, offered as steps. Empty is a normal state, not an error. */
-  goals: Goal[];
-  /** True when the goals could not be read, so that step kind is not offered. */
-  goalsUnavailable?: boolean;
   onDone: (saved: Funnel) => void;
   onCancel: () => void;
 }) {
@@ -83,17 +58,13 @@ export function FunnelEditor({
 
   const [name, setName] = useState(funnel?.name ?? "");
   const [windowHours, setWindowHours] = useState(String(funnel?.window_hours ?? 24));
-  const [steps, setSteps] = useState<FunnelStep[]>(
-    funnel?.steps?.length ? funnel.steps.map((s) => ({ ...s })) : [emptyStep(), emptyStep()],
+  const [steps, setSteps] = useState<StepDraft[]>(
+    funnel?.steps?.length ? funnel.steps.map(readStep) : [emptyStep(), emptyStep()],
   );
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  const kindOptions = goalsUnavailable
-    ? STEP_KINDS.filter((k) => k.value !== "goal")
-    : STEP_KINDS;
-
-  const patch = (i: number, next: Partial<FunnelStep>) => {
+  const patch = (i: number, next: Partial<StepDraft>) => {
     setSteps((s) => s.map((st, k) => (k === i ? { ...st, ...next } : st)));
     setErrors((e) => (e[`step-${i}`] ? { ...e, [`step-${i}`]: "" } : e));
   };
@@ -163,9 +134,9 @@ export function FunnelEditor({
     if (steps.length < 2) found.steps = "A funnel needs at least two steps to have a drop between them.";
 
     steps.forEach((s, i) => {
+      if (s.kind === "other") return;
       if (!s.value.trim()) {
-        found[`step-${i}`] =
-          s.kind === "goal" ? "Choose which goal this step is." : "State what this step matches.";
+        found[`step-${i}`] = s.kind === "page" ? "Write the page's path." : "Write the event's name.";
       } else if (s.kind === "page" && (s.op === "is" || s.op === "starts_with") && !s.value.trim().startsWith("/")) {
         found[`step-${i}`] = "A path starts with a slash, for example /pricing.";
       } else if (s.kind === "page" && s.op === "matches") {
@@ -190,12 +161,7 @@ export function FunnelEditor({
       site: siteId,
       name: name.trim(),
       window_hours: Number(windowHours),
-      steps: steps.map((s) => ({
-        kind: s.kind,
-        op: s.kind === "page" ? s.op : "is",
-        value: s.value.trim(),
-        label: s.label?.trim() || undefined,
-      })),
+      steps: steps.map(writeStep),
     });
   };
 
@@ -203,7 +169,7 @@ export function FunnelEditor({
     <Panel>
       <PanelHead
         title={funnel ? "Edit funnel" : "New funnel"}
-        note="Steps are counted in the order they are listed. A session must reach each one within the window to be carried to the next."
+        note="A visitor must reach the steps in this order, within the time you set."
       />
 
       <form className="mfb-form" onSubmit={submit} noValidate>
@@ -227,7 +193,7 @@ export function FunnelEditor({
             <Field
               id={`${uid}-window`}
               label="Completion window"
-              hint="How long a session has to finish the whole funnel."
+              hint="The time a visitor has to finish the whole funnel."
             >
               <Select
                 id={`${uid}-window`}
@@ -256,7 +222,7 @@ export function FunnelEditor({
             {steps.map((s, i) => (
               <div className="mfb-estep" key={i}>
                 <span className="mfb-estep__ord" aria-hidden="true">
-                  {String(i + 1).padStart(2, "0")}
+                  {i + 1}
                 </span>
 
                 <div className="mfb-estep__fields">
@@ -267,8 +233,8 @@ export function FunnelEditor({
                     /* Changing what a step matches clears what it matched:
                        an event name is not a path and must not survive the
                        switch as one. */
-                    onChange={(v) => patch(i, { kind: v as StepKind, value: "", op: "is" })}
-                    options={kindOptions}
+                    onChange={(v) => patch(i, { ...emptyStep(), kind: v as StepDraft["kind"], label: s.label })}
+                    options={s.kind === "other" ? [...STEP_KINDS, { value: "other", label: "Own conditions" }] : STEP_KINDS}
                   />
 
                   {s.kind === "page" ? (
@@ -281,23 +247,8 @@ export function FunnelEditor({
                     />
                   ) : null}
 
-                  {s.kind === "goal" ? (
-                    <Select
-                      id={`${uid}-value-${i}`}
-                      ariaLabel={`Step ${i + 1} goal`}
-                      value={s.value}
-                      invalid={Boolean(errors[`step-${i}`])}
-                      onChange={(v) =>
-                        patch(i, {
-                          value: v,
-                          label: goals.find((g) => g.id === v)?.name ?? "",
-                        })
-                      }
-                      options={[
-                        { value: "", label: goals.length ? "Choose a goal…" : "No goals set yet" },
-                        ...goals.map((g) => ({ value: g.id, label: g.name })),
-                      ]}
-                    />
+                  {s.kind === "other" ? (
+                    <p className="mfb-field__hint">Set over the API. Saved as it is.</p>
                   ) : (
                     <input
                       id={`${uid}-value-${i}`}
@@ -312,7 +263,7 @@ export function FunnelEditor({
 
                   <input
                     className="mfb-input"
-                    value={s.label ?? ""}
+                    value={s.label}
                     aria-label={`Step ${i + 1} name in the report`}
                     placeholder="Name in the report (optional)"
                     onChange={(e) => patch(i, { label: e.target.value })}
@@ -365,11 +316,6 @@ export function FunnelEditor({
             >
               Add a step
             </Button>
-            {goalsUnavailable ? (
-              <p className="mfb-field__hint mfb-form__addhint">
-                Goal steps are unavailable because the goals could not be read.
-              </p>
-            ) : null}
           </div>
         </div>
 
