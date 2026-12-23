@@ -1,6 +1,6 @@
 ---
 title: "Retention"
-description: "Cohorts by week or month, and what a cookieless tool can honestly claim about them."
+description: "Cohorts by week or month, and how exact they are without cookies."
 group: "dashboard"
 order: 5
 updated: 2026-08-22
@@ -22,27 +22,20 @@ Micaforge is cookieless. A visitor is a daily-rotating salted hash of a per-site
 site id, the address and the user agent. The salt rotates at midnight in the site's own
 timezone and is never kept beyond 48 hours.
 
-The consequence is unavoidable and worth stating plainly: **a returning visitor tomorrow
-is a new visitor.** Daily uniques are exact. Anything measured across days (retention
-above all) is an estimate built from a hash that was designed not to persist.
+So a visitor who returns tomorrow is a new visitor. Daily uniques are exact. Anything
+measured across days, such as retention, is an estimate.
 
-So the grid is honest about what it is:
-
-- **Signed-in products should use `identify()`.** With an id attached, cohorts join across
-  days and devices properly, and the grid becomes a real measurement. See
+- If people sign in to your product, use `identify()`. With an id attached, cohorts join
+  across days and devices, and the grid is a real measurement. See
   [identify()](/docs/tracking/identify).
-- **Anonymous sites should read shape, not level.** Whether cohort-over-cohort retention
-  is improving is a fair question. "17% of March came back in week four" is not a number to
-  put in a board pack.
-
-A tool that hid this would show you a prettier grid. It would be the same grid.
+- On an anonymous site, look at whether retention improves from cohort to cohort. Do not
+  quote a figure such as "17% of March came back in week four".
 
 ## Retention and agents
 
-Switch the audience and the grid answers a different question: does a crawler that found
-your site keep coming back? Crawl retention is a real thing to want: an operator whose
-agent visited once in March and never again has a stale copy of your documentation, and
-[crawl coverage](/docs/agents/the-citation-gap) tells you the same story per URL.
+Switch the audience to see whether a crawler that found your site keeps coming back. An
+operator whose agent visited once in March and never again has a stale copy of your
+documentation. [Crawl coverage](/docs/agents/the-citation-gap) shows the same per URL.
 
-Agent identity is not a hash of an address, it is a named agent from the catalog, so the
-cohort question is sound in a way the human one is not.
+An agent is identified by its name in the catalog, not by a daily hash, so its cohorts are
+exact.

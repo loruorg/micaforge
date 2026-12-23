@@ -21,18 +21,18 @@ the source.
 
 Choose **Simple Analytics' API** instead of a file, and give:
 
-- **Website**: as Simple Analytics lists it. Empty means this site's own domain.
-- **API key**: it starts with `sa_api_key_`.
-- **User id**: it starts with `sa_user_id_`, on the same account settings page. The export
+- Website: as Simple Analytics lists it. Empty means this site's own domain.
+- API key: it starts with `sa_api_key_`.
+- User id: it starts with `sa_user_id_`, on the same account settings page. The export
   API needs both.
-- **Days**: the first and last day to import, in UTC.
+- Days: the first and last day to import, in UTC.
 
 The import asks for page views and then events, in UTC, with robots left out at the source.
 
-**Where the key goes.** The key and the user id are sealed on the Micaforge server the
-moment the form is sent, bound to that one import, and never shown again, never logged, and
-never in the job queue. They are deleted when the import finishes or is given up. This is
-the one outbound call an import makes, and it happens only because you typed the key.
+The key and the user id are sealed on the Micaforge server the moment the form is sent,
+bound to that one import, and never shown again, never logged, and never in the job queue.
+They are deleted when the import finishes or is given up. This is the one outbound call an
+import makes, and it happens only because you typed the key.
 
 ## What maps
 

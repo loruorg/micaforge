@@ -6,8 +6,8 @@ order: 6
 updated: 2026-10-08
 ---
 
-On by default. No library, no polyfill: the `vitals` plugin reads `PerformanceObserver`
-directly, which is why the whole feature costs a few hundred bytes.
+Web Vitals are on by default. The `vitals` plugin reads `PerformanceObserver` directly,
+without a library or a polyfill, so it is a few hundred bytes.
 
 The plugin is a separate small file, `/api/track/p/vitals.js`, that the tracker loads
 after the page. It reads the browser's buffered entries, so the largest paint and the
@@ -25,9 +25,8 @@ does not count towards INP.
 
 ## When they are sent
 
-Once per document, on the way out: the first time the page is hidden or unloaded. That
-is the only honest moment: LCP is not final until the page stops loading, and INP is not
-final until the reader stops interacting.
+Once per document, on the way out: the first time the page is hidden or unloaded. LCP is not
+final until the page stops loading, and INP is not final until the reader stops interacting.
 
 They travel as a `web_vitals` event with the values under `e`:
 
@@ -35,19 +34,19 @@ They travel as a `web_vitals` event with the values under `e`:
 { "s": 1, "t": "web_vitals", "u": "https://example.com/docs/x", "e": { "lcp": 1180, "cls": 0.04, "inp": 96 } }
 ```
 
-A metric the browser did not report is simply absent. Nothing is estimated and nothing is
-filled in with a zero, so a p75 is computed over the pages that actually measured it.
+A metric the browser did not report is absent. Nothing is estimated or filled in with a
+zero, so a p75 is computed over the pages that measured it.
 
 ## How each is measured
 
-- **LCP** is the last `largest-contentful-paint` entry, using `renderTime` where the
-  browser gives one.
-- **CLS** is the worst 5-second session window, the way the metric is defined: shifts
-  within a second of each other and inside five seconds of the window's start accumulate,
-  and a shift after user input is ignored.
-- **INP** is the longest interaction over 40 ms, read from the `event` timing entries.
-- **FCP** and **TTFB** need no observer at all: both are already on the navigation
-  timeline when the page hides.
+- LCP is the last `largest-contentful-paint` entry, using `renderTime` where the browser
+  gives one.
+- CLS is the worst 5-second session window, the way the metric is defined: shifts within a
+  second of each other and inside five seconds of the window's start accumulate, and a shift
+  after user input is ignored.
+- INP is the longest interaction over 40 ms, read from the `event` timing entries.
+- FCP and TTFB need no observer: both are already on the navigation timeline when the page
+  hides.
 
 Browsers that do not implement an entry type report nothing for it. Safari has no INP
 today, so an INP p75 is a Chromium-and-Firefox figure, and the report says how many
@@ -62,14 +61,11 @@ samples it is built on.
 ## Where they surface
 
 `GET /api/stats/performance` returns p50, p75 and p95 for each metric, and it takes the
-standard [query envelope](/docs/api/stats-api), so every one of them can be cut by any
-dimension: by page, by country, by device type, by browser.
+standard [query envelope](/docs/api/stats-api), so you can split each one by any dimension,
+such as page, country, device type or browser. Start with LCP on mobile for your five
+most-read pages.
 
-That last part is the useful bit. A site-wide LCP is a number to feel bad about; LCP on
-your five most-read pages, on mobile, is a number you can act on.
+## Field data only
 
-## What it does not do
-
-There is no synthetic run, no lab measurement and no scheduled audit. These are field
-metrics from real readers only. A page nobody visited has no Vitals, and Micaforge will
-show it as absent rather than as zero.
+These metrics come from real readers. Micaforge runs no synthetic or lab tests. A page
+nobody visited has no Vitals, and Micaforge shows it as absent, not as zero.

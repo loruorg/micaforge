@@ -7,10 +7,10 @@ updated: 2026-10-09
 ---
 
 The GitHub App puts what you ship next to what happened to your traffic. Each successful
-deployment, published release or push to the default branch of a site's repository becomes an
-annotation on the site's charts, with a link to the release or commit on GitHub. The
-[AI analyst](/docs/dashboard/ask-ai) and agents over [MCP](/docs/api/mcp-server) can read the same
-list, so they can answer "did traffic change after Tuesday's deploy?" from facts.
+deployment, published release or push to the default branch of a site's repository becomes
+an annotation on the site's charts, with a link to the release or commit on GitHub. The [AI
+analyst](/docs/dashboard/ask-ai) and agents over [MCP](/docs/api/mcp-server) can read the
+same list, so they can answer "did traffic change after Tuesday's deploy?".
 
 One GitHub App serves the whole install: the operator creates it once. An organisation admin
 then connects it to a GitHub account, and a site admin picks the site's repository.
@@ -24,16 +24,16 @@ Sign-in uses an OAuth app and `MICAFORGE_GITHUB_CLIENT_ID`; this uses a GitHub A
 
 ## What it does
 
-- **Annotates deploys.** A deployment status of `success` becomes a note such as
+- Annotates deploys. A deployment status of `success` becomes a note such as
   "Deployed 0d1a26e to production (acme/site)". Only the environments the site names are
   recorded, `production` by default, matched without regard to case. Vercel, Netlify,
   GitHub Actions environments and most other hosts report deployments to GitHub this way.
-- **Annotates releases.** A published release becomes "Released v2.4.0: Pricing and docs
+- Annotates releases. A published release becomes "Released v2.4.0: Pricing and docs
   search". Drafts are skipped; pre-releases say so.
-- **Records pushes.** A push to the default branch is recorded with its last twenty commits.
+- Records pushes. A push to the default branch is recorded with its last twenty commits.
   It becomes an annotation only when the site asks for it, because a busy branch can mean
   dozens of notes a day.
-- **Opens issues from feedback.** A [feedback](/docs/api/feedback) report about a site with a
+- Opens issues from feedback. A [feedback](/docs/api/feedback) report about a site with a
   linked repository can be opened as an issue there. See
   [feedback to GitHub issues](#feedback-to-github-issues).
 
@@ -43,8 +43,8 @@ Deleting a note on the chart keeps it deleted when GitHub sends the event again.
 
 ## Before you start
 
-- **The install must be reachable from the internet over HTTPS**, because GitHub calls it.
-- **`MICAFORGE_PUBLIC_URL` must be the public address.** The callback and webhook addresses
+- The install must be reachable from the internet over HTTPS, because GitHub calls it.
+- `MICAFORGE_PUBLIC_URL` must be the public address. The callback and webhook addresses
   are built from it, and Site setup → GitHub shows both ready to copy.
 
 ## Create the GitHub App
@@ -132,9 +132,9 @@ report, and pressing the button again answers with the same issue.
 
 Who may:
 
-- **A person, signed in**: someone who may read the report (the instance admin reads every
+- A person, signed in: someone who may read the report (the instance admin reads every
   report) and holds the **admin** role on the site whose repository receives it.
-- **An agent**, with an API key or an MCP connection: only for a report it sent itself, only
+- An agent, with an API key or an MCP connection: only for a report it sent itself, only
   with the `manage:write` scope, and only when a site admin has turned on
   **Issues from agents** for the site's repository. The MCP tool is
   `create_github_issue_from_feedback`.
@@ -166,13 +166,13 @@ The HTTP routes under `/api/github/` are for the dashboard and refuse API keys.
 
 ## Troubleshooting
 
-- **"GitHub does not list that installation for your GitHub account"**: the GitHub account
+- "GitHub does not list that installation for your GitHub account": the GitHub account
   you authorised on the way back is not one that can manage the installation. Sign in to GitHub
   as an owner of the account, then press **Connect** again.
-- **Nothing appears after a deploy**: open **Recent deliveries**. No delivery means GitHub did
+- Nothing appears after a deploy: open **Recent deliveries**. No delivery means GitHub did
   not send one: check the webhook address and that the App subscribes to Deployment status.
   A delivery marked **Ignored** says why, such as an environment the site does not record.
   A **Failed** one can be sent again with **Redeliver** in the App's advanced settings on
   GitHub.
-- **A signature error in the server log**: `MICAFORGE_GITHUB_APP_WEBHOOK_SECRET` does not
+- A signature error in the server log: `MICAFORGE_GITHUB_APP_WEBHOOK_SECRET` does not
   match the webhook secret on GitHub.

@@ -6,10 +6,8 @@ order: 4
 updated: 2026-12-18
 ---
 
-You write `robots.txt`. You may now also write `llms.txt`. Neither file tells you whether
-any of it was honoured, and your server log has held the answer the whole time.
-
-Micaforge reads both files, parses them, and joins them against the fetches it recorded.
+Micaforge reads your `robots.txt` and `llms.txt`, parses them, and joins them against the
+fetches it recorded, so you can see which agents obeyed.
 
 ## What each file is for
 
@@ -17,8 +15,8 @@ Micaforge reads both files, parses them, and joins them against the fetches it r
 path.
 
 `llms.txt` says what a site contains and where the good version of it lives. It is plain
-Markdown with a fixed skeleton, and it is a convention rather than a standard, so the
-parser is forgiving on purpose:
+Markdown with a fixed skeleton, and it is a convention, not a standard, so the parser is
+forgiving:
 
 ```markdown
 # Micaforge
@@ -35,9 +33,8 @@ parser is forgiving on purpose:
 - [Changelog](https://example.com/changelog)
 ```
 
-Micaforge reads it for one reason: to put your stated intent next to observed behaviour. A
-page listed there and never fetched, and a page fetched constantly that you never listed,
-are both findings worth having.
+With your `llms.txt`, Micaforge can show pages you listed that no agent fetched, and pages agents fetch
+constantly that you never listed.
 
 ## The reports
 
@@ -52,8 +49,8 @@ Policy screen shows, per agent: what your file said, whether the page is listed 
 `llms.txt`, how many fetches were observed, and how many of those hit a path that agent
 was disallowed from.
 
-Every agent row also carries the position at the time of the fetch, so it survives a later
-edit to your `robots.txt`:
+Every agent row also stores the rule at the time of the fetch, so a later edit to your
+`robots.txt` does not change it:
 
 - `robots_allowed`: `1` allowed, `0` disallowed, `-1` no rule reached this agent
 - `llms_listed`: `1` listed, `0` absent, `-1` no `llms.txt`
@@ -80,22 +77,16 @@ to filter every panel to that format. The same grouping is the `format` dimensio
 API: `GET /api/agents/breakdown?dimension=format`, or a filter such as
 `{ "dimension": "format", "op": "is", "value": "markdown" }`.
 
-## Two restraints on the violation report
+## What counts as a violation
 
-This is the part of the product most capable of being unfair, so it is deliberately
-narrow.
+A violation is a fetch of a path your site disallowed. An unverified fetch is not one, and
+neither is an operator who does not say whether they obey `robots.txt`.
 
-**A violation is a fetch of a path your site disallowed, and nothing more.** Not an
-unverified fetch. Not a fetch by an operator you dislike. Not an operator who declines to
-say whether they obey robots. One rule, one observation, both shown side by side.
+A site with no `robots.txt`, or one whose file never mentions this agent and has no `*`
+group, has no policy for it. Micaforge reports that as `-1`, not as allowed.
 
-**Unknown is a real answer.** A site with no `robots.txt`, or one whose file never
-mentions this agent and has no `*` group, has expressed no policy. Reporting that as
-"allowed" would put words in your mouth, so it is reported as `-1`.
-
-The catalog also records whether each operator *states* that their agent obeys
-`robots.txt`. That is the claim, never the behaviour. The claim and the measurement are
-shown next to each other, and you draw your own conclusion.
+The catalog also records whether each operator states that their agent obeys `robots.txt`.
+The screen shows that claim next to what was measured.
 
 ## Blocking, and what it costs
 
@@ -109,19 +100,14 @@ User-agent: Google-Extended
 Disallow: /
 ```
 
-Two things worth knowing before you paste that.
+`Google-Extended` and `Applebot-Extended` never appear in a request. They control what may
+be done with content another crawler already fetched, so they are in the catalog with no
+user-agent token.
 
-`Google-Extended` and `Applebot-Extended` never appear in a request. They are controls
-over what may be done with content another crawler already fetched, which is why they are
-in the catalog with no user-agent token: the only place they can ever be seen is your own
-`robots.txt`.
+`GPTBot` is a training crawl. `ChatGPT-User` fetches a page for a person who is asking
+something right now, and that person may click through to your page. If you block the second
+one, you also leave the answers. Look at the [Citation Gap](/docs/agents/the-citation-gap)
+before you decide. Micaforge reports the two agents separately.
 
-And blocking the corpus crawler is not the same as blocking the fetch that answers a
-question. `GPTBot` is a training crawl; `ChatGPT-User` is a person asking something right
-now, whose next click could be a reader arriving on your page. Blocking the second one
-removes you from answers as well as from the corpus. That is a decision you should make
-with the [Citation Gap](/docs/agents/the-citation-gap) in front of you, and Micaforge
-reports those agents separately so that you can.
-
-`robots.txt` is not enforcement, either. It is a request. The violations report is how you
-find out whether it was granted.
+`robots.txt` is a request, and a crawler can ignore it. The violations report shows which
+ones did.

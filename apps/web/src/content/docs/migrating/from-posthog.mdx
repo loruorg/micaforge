@@ -23,17 +23,17 @@ site's **Imports** settings screen with **PostHog** as the source.
 
 Choose **PostHog's API** instead of a file, and give:
 
-- **PostHog address**: `https://us.posthog.com`, `https://eu.posthog.com`, or the address of
+- PostHog address: `https://us.posthog.com`, `https://eu.posthog.com`, or the address of
   your own PostHog. Empty means the US cloud.
-- **Project id**: the number in `/project/12345` in PostHog's address bar.
-- **Personal API key**: it starts with `phx_` and needs the **Query Read** permission.
+- Project id: the number in `/project/12345` in PostHog's address bar.
+- Personal API key: it starts with `phx_` and needs the **Query Read** permission.
   The project token (`phc_`) only sends events and cannot read them, so it is refused.
-- **Days**: the first and last day to import, in UTC.
+- Days: the first and last day to import, in UTC.
 
 The import reads the days through PostHog's query API, a page of 5,000 events at a time,
 ordered by time so a retry resumes where it stopped.
 
-**Where the key goes.** The key is sealed on the Micaforge server the moment the form is
+The key is sealed on the Micaforge server the moment the form is
 sent (XChaCha20-Poly1305, under a key derived from `MICAFORGE_SECRET_KEY_BASE`, bound to
 that one import), and is never shown again, never logged, and never in the job queue. The
 import is the only thing that opens it, and it is deleted when the import finishes or is
@@ -58,16 +58,16 @@ typed the key; a file import calls nobody.
 
 ## What is skipped
 
-- **PostHog's own events.** `$autocapture`, `$pageleave`, `$identify`, `$set`,
+- PostHog's own events: `$autocapture`, `$pageleave`, `$identify`, `$set`,
   `$feature_flag_called` and every other `$` event except the two above. Micaforge has no
-  event that means the same, and importing them as custom events would bury yours.
-- **People.** `distinct_id` is very often an email address or your own user id. It is
+  event that means the same.
+- People: `distinct_id` is very often an email address or your own user id. It is
   replaced, before it is even staged, by a keyed digest that only tells one person from
   another inside this import. Person properties, `$set` payloads, the autocapture element
   chain, the IP address and the user agent are dropped. An imported row is never an
   identified row; call [`identify()`](/docs/tracking/identify) from now on if you want
   profiles.
-- **Session recordings, feature flag and experiment results.** Neither is an event.
+- Session recordings, feature flag and experiment results. Neither is an event.
 
 ## After the import
 

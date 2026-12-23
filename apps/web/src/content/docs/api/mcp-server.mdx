@@ -6,7 +6,7 @@ order: 4
 updated: 2026-12-12
 ---
 
-The agents this product counts on one screen can, through this endpoint, read the count.
+Through this endpoint, an AI agent can read your analytics and make a few changes.
 
 ```http
 POST /api/mcp
@@ -15,7 +15,7 @@ Authorization: Bearer mfg_…    an API key, or an OAuth access token: mfo_…
 
 JSON-RPC 2.0 over a single HTTP POST. Nearly every tool is one of the read endpoints,
 answered by the same query functions, over the same [query envelope](/docs/api/stats-api). A
-few tools write, and they are small: a goal, an annotation, a feedback report.
+few tools write, for example a goal, an annotation or a feedback report.
 
 ## Protocol revisions
 
@@ -73,10 +73,8 @@ Any MCP client that can send a header will do:
 }
 ```
 
-A key, not a session. The caller is a program: a session cookie belongs to a browser, and an
-agent holding one is an agent running inside somebody's dashboard tab. A key is a credential
-an operator minted deliberately, can name, can scope to one site, and can revoke without
-logging anybody out. See [authentication](/docs/api/authentication).
+The endpoint does not accept a session cookie. You can name a key, limit it to one site, and
+revoke it without logging anybody out. See [authentication](/docs/api/authentication).
 
 ### From a client with only stdio
 
@@ -147,9 +145,8 @@ keep a secret, which then also receives a `client_secret`. A redirect URI must b
 - an `http` address on a loopback host, such as `http://127.0.0.1:33418/callback`
 - a private-use scheme, such as `com.example.editor:/callback`
 
-Registration is open, so a registered client is only a name and some addresses. What makes a
-token trustworthy is the consent a signed-in person gives, which is why the consent screen
-shows both.
+Registration is open, so a registered client is only a name and some addresses. The consent
+screen shows both to the signed-in person who approves the client.
 
 **3. Authorization.** Send the person's browser to the authorization endpoint, with PKCE.
 Shown here one parameter per line and unencoded; send each value URL-encoded:
@@ -370,14 +367,13 @@ made reads in the [audit log](/docs/dashboard/audit-log) as the key or the perso
 | `update_link` | `site`, `link` (the id from `list_links`), then only the fields to change; `null` clears an optional field | `manage:write` and `member` |
 | `delete_link` | `site`, `link`, `confirm: true` | `manage:write` and `member` |
 
-The two deletes are refused unless the call carries `confirm: true`. A deleted flag takes its
-history with it and every SDK falls back to its default; a deleted link answers not-found to
-everyone who still has the address. An agent should ask the person first, and the argument is
-where it says it did. An argument a tool does not take is refused with its name, so a
-misspelt `rollout` does not leave a flag silently unchanged. The flag fields are described in
-[feature flags](/docs/tracking/feature-flags), the link fields in
-[short links](/docs/dashboard/short-links). The link tools act on a site's links; a link that
-belongs to the whole organisation is managed in the dashboard.
+The two deletes are refused unless the call carries `confirm: true`. A deleted flag takes
+its history with it and every SDK falls back to its default; a deleted link answers
+not-found to everyone who still has the address. An agent should ask the person first. An
+argument a tool does not take is refused with its name, so you notice a misspelt `rollout`.
+The flag fields are described in [feature flags](/docs/tracking/feature-flags), the link
+fields in [short links](/docs/dashboard/short-links). The link tools act on a site's links;
+a link that belongs to the whole organisation is managed in the dashboard.
 
 ```json
 {
@@ -450,19 +446,18 @@ optional filters `server`, `method` and `client`, and need `stats:read`.
 Neither returns an argument value or an error message, because neither is recorded unless
 the server's owner opted in, and stored arguments are never returned by a tool.
 
-## Two things a caller should know
+## Errors and row limits
 
-**A call the model can fix fails as a tool result.** A bad dimension or metric, a malformed
+A call the model can fix fails as a tool result. A bad dimension or metric, a malformed
 filter, a site this caller may not read, a missing scope: the result has `isError: true` and
-a sentence that says how to fix the call, with the error code. A program reads the code
-and the field from `_meta["micaforge.com/error"]`. An unknown tool is a JSON-RPC
-error (`-32602`, `data.code` `unknown_tool`), and so is a failure of the server itself, with
-HTTP 200 and the stable `snake_case` code in `error.data.code`. The one exception is
-authentication, which is a property of the transport and answers with the ordinary `401`.
+a sentence that says how to fix the call, with the error code. A program reads the code and
+the field from `_meta["micaforge.com/error"]`. An unknown tool is a JSON-RPC error
+(`-32602`, `data.code` `unknown_tool`), and so is a failure of the server itself, with HTTP
+200 and the stable `snake_case` code in `error.data.code`. The one exception is
+authentication, which answers with the ordinary `401`.
 
-**Rows are capped at 1,000 per call**, lower than the HTTP ceiling. The consumer is a
-context window, and ten thousand breakdown rows is not an answer to any question an agent
-can usefully ask. For a whole table, use the CSV export.
+Rows are capped at 1,000 per call, lower than the HTTP ceiling, because an agent's context
+window is small. For a whole table, use the CSV export.
 
 ## Measuring this server
 
@@ -473,9 +468,7 @@ results.
 
 ## What it cannot do
 
-The writes are few on purpose: create a goal, create or delete an annotation, manage feature
-flags and short links, send feedback. No tool edits or deletes a site, edits or deletes a
-goal, changes a site's settings, connects an integration, manages people or keys, or reads a
-single visitor's sessions. An agent should be able to read the record it is helping to write,
-to leave a note on it, and to operate the switches and links it ships with, and not to alter
-the record itself.
+The write tools create a goal, create or delete an annotation, manage feature flags and
+short links, and send feedback. No tool edits or deletes a site, edits or deletes a goal,
+changes a site's settings, connects an integration, manages people or keys, or reads a
+single visitor's sessions.

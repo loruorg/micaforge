@@ -9,13 +9,13 @@ updated: 2026-08-22
 The tracker follows client-side navigation out of the box. It patches `pushState` and
 `replaceState`, and listens for `popstate` and `hashchange`.
 
-Three details make that reliable rather than merely present:
+It handles three cases for you:
 
-- **Bursts are collapsed.** Routers commonly call `replaceState` two or three times in
+- Bursts are collapsed. Routers commonly call `replaceState` two or three times in
   one navigation. The tracker defers to the end of the task and reports once.
-- **A repeat is never sent.** If the URL after a history call is the one already
+- A repeat is never sent. If the URL after a history call is the one already
   reported, nothing goes out.
-- **Engagement rides along.** The time and scroll depth for the page you are leaving are
+- Engagement rides along. The time and scroll depth for the page you are leaving are
   attached to the pageview for the page you are arriving at.
 
 ## Hash routers
@@ -31,8 +31,8 @@ Now `/#/settings` and `/#/billing` are two pages.
 
 ## Driving it yourself
 
-Turn the listener off and report from your router when you want exact control over the
-moment: after a data fetch settles, say, rather than when the URL changes.
+To choose the moment yourself, for example after a data fetch settles, turn the listener off
+and report from your router.
 
 ```html
 <script defer data-site="1" data-spa="false" src="/mf.js"></script>
@@ -67,9 +67,9 @@ export function Pageviews() {
 }
 ```
 
-By default this hook and the tracker's own listener would both fire on a route change,
-and the tracker would drop the second as a repeat. Pass `spa: false` to `init()` if you
-would rather there be only one source of truth.
+By default this hook and the tracker's own listener would both fire on a route change, and
+the tracker would drop the second as a repeat. Pass `spa: false` to `init()` to use only the
+hook.
 
 ### Vue Router
 
@@ -90,9 +90,9 @@ changes.
 
 ## Astro, and other multi-page frameworks
 
-A full page load needs nothing. If you use view transitions or a client-side router that
-swaps the document, the history patch covers it, because those routers push state like
-any other.
+A full page load needs no setup. If you use view transitions or a client-side router that
+swaps the document, the history patch covers it, because those routers push state like any
+other.
 
 ## What to check
 

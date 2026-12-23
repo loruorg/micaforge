@@ -18,13 +18,12 @@ them at **Site setup → Ingest guards**. Changing them needs the **admin** role
 3. A hit that names a **hostname** which is not the site's domain, one of its subdomains, or
    one of its extra hostnames is not recorded.
 
-The same check runs on every way in: the tracker, batches, the pixel, server-side events
-and agent visits sent from server logs. One function decides, so no route can disagree with
-another.
+The same check runs on every way in: the tracker, batches, the pixel, server-side events and
+agent visits sent from server logs.
 
-A blocked request is answered **as if it was accepted**. The tracker sees no error, a
-visitor's page never breaks, and a scraper learns nothing from the answer. The only trace is
-the count below.
+A blocked request is answered as if it was accepted. The tracker sees no error, a visitor's
+page never breaks, and a scraper learns nothing from the answer. Micaforge only counts it,
+as described below.
 
 ## Addresses and ranges
 

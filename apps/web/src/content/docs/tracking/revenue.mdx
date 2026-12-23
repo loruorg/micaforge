@@ -41,12 +41,12 @@ The steps for each provider:
 Every payment is one row in the ClickHouse table `revenue`. A row is a sale, a subscription
 payment or a refund. A refund is negative revenue.
 
-- **Amounts are in minor units** (cents), with the ISO 4217 currency. Currencies are never
+- Amounts are in minor units (cents), with the ISO 4217 currency. Currencies are never
   added together: a site that sells in USD and EUR gets two totals, not one.
-- **The customer** is the provider's customer id, such as `cus_…` or `ctm_…`. Without
+- The customer is the provider's customer id, such as `cus_…` or `ctm_…`. Without
   one, it is a keyed hash of the customer's email, written `email:<hash>`. The email itself
   is never stored.
-- **The attribution** is copied from the visit the payment is matched to: the channel, the
+- The attribution is copied from the visit the payment is matched to: the channel, the
   source, the referrer host, the UTM source, medium and campaign, the country, the device
   type, the browser and the first page. The row also stores how the match was made.
 
@@ -59,7 +59,7 @@ Micaforge tries three things, in this order, and stops at the first that works:
 2. **The customer's email**, Stripe only. It is matched against ids sent with
    [`identify()`](/docs/tracking/identify) that are that email address, ignoring case. The
    payment takes the attribution of that id's first visit in the last 90 days.
-3. **None.** The payment is still counted, as unattributed.
+3. None: the payment is still counted, as unattributed.
 
 | Method | Where the match came from |
 | --- | --- |

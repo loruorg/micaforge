@@ -35,9 +35,9 @@ was recorded from the browser alone.
 
 </aside>
 
-There are two honest ways to run a test today.
+There are two ways to run a test today.
 
-### From the server, which fills the real columns
+### From the server, which fills the columns
 
 ```ts
 micaforge.track({
@@ -51,8 +51,7 @@ micaforge.track({
 ```
 
 Now `experiment is checkout-copy` and `variant is b` are filters on every report, the
-experiment screen can compare the arms against the goal, and there is one row per event
-rather than a property to group by.
+experiment screen can compare the arms against the goal, and there is one row per event.
 
 ### From the browser, as a property
 
@@ -60,9 +59,8 @@ rather than a property to group by.
 micaforge.setProps({ exp_checkout_copy: variant });
 ```
 
-Every event afterwards carries it, and `props.exp_checkout_copy` is a filter. What you
-lose is the dedicated experiment report: you are comparing two filtered views by hand,
-which works, and says exactly what it is.
+Every event afterwards carries it, and `props.exp_checkout_copy` is a filter. You do not get
+the experiment report, so you compare two filtered views by hand.
 
 ## Reading the result
 
@@ -70,15 +68,12 @@ Point the experiment at a [goal](/docs/dashboard/goals): a path, an event, an ou
 click, a file, or revenue. The comparison is conversion rate per arm over the same window
 with the same filters.
 
-Two rules the product holds to and you should too:
+With too few conversions to say anything, the screen says so and names no winner.
 
-- **No number is invented.** With too few conversions to say anything, the screen says
-  so instead of printing a winner.
-- **Decide the window before you start.** Stopping a test the first morning one arm is
-  ahead is how a coin flip becomes a decision.
+Decide the window before you start. If you stop a test on the first morning one arm is
+ahead, the result may be chance.
 
 ## Ending one
 
 Set the experiment's status and stop assigning. Past rows keep their `experiment` and
-`variant` values, because history is not rewritten when a test ends, which is what makes
-a result checkable a month later.
+`variant` values, so you can check the result later.

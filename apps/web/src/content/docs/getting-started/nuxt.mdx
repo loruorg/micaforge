@@ -79,10 +79,10 @@ replayed when it starts.
 
 `useFlag(key, fallback)` returns read-only refs: `enabled`, `variant`, `payload` and the
 whole `record`. On the server it answers from `flags.bootstrap`, the client hydrates with
-the same value, and the evaluated answer from
-[`GET /api/flags/evaluate`](/docs/tracking/feature-flags) replaces it once the app is
-ready. That order is what keeps the page free of hydration mismatches. `identify()` moves
-the flags to the identified id, so a percentage rollout stays with the person.
+the same value, and the evaluated answer from [`GET
+/api/flags/evaluate`](/docs/tracking/feature-flags) replaces it once the app is ready. This
+order prevents hydration mismatches. `identify()` moves the flags to the identified id, so a
+percentage rollout stays with the person.
 
 ## In Nitro
 

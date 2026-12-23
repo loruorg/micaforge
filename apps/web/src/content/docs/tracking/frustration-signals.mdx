@@ -37,19 +37,17 @@ only on a page where `data-frustration` is set.
 ## Abandoned forms
 
 A form somebody typed into or changed, then left without sending: the page was closed, or
-the visitor navigated to another path. A focus alone does not start a form; tabbing
-through a page is not filling it in.
+the visitor navigated to another path. A focus alone does not start a form.
 
-The report names the form by its `id`, its `name`, or a short selector, and the **last
-field touched** by its `name` or `id`. Never a value: nothing in the plugin reads what
-was typed.
+The report names the form by its `id`, its `name`, or a short selector, and the **last field
+touched** by its `name` or `id`. The plugin never reads what was typed.
 
 ## How an element is named
 
 By a short CSS selector built from tag names, stable ids and class names, at most three
 levels deep: `section#pricing > div.card > button.buy`. Generated names (CSS-module hashes,
 framework ids) are left out, because they change between builds. The page's text is never
-used. Give an element an `id` or a `data-track` name and its selector becomes exactly that.
+used. Give an element an `id` or a `data-track` name and that becomes its selector.
 
 ## Limits
 

@@ -6,19 +6,14 @@ order: 1
 updated: 2026-08-22
 ---
 
-A Micaforge install has two halves, and the second one is the reason this product
-exists.
+A Micaforge install has two halves.
 
 The first half is a script on your pages. It reports the people: pageviews, sessions,
-engagement, referrers, custom events. Every analytics tool has this half.
+engagement, referrers, custom events. It takes about a minute to install.
 
 The second half is your web server's access log. AI crawlers do not run JavaScript, so
-GPTBot, ClaudeBot and PerplexityBot will never execute the script above, below, or
-anywhere else. The only machine that saw those requests is the one that answered them.
-Ship its log and the agent side of the record fills in.
-
-Install the first half in a minute. Install the second half the same day, or the agent
-screens stay honestly empty.
+GPTBot, ClaudeBot and PerplexityBot never run the script. Only the server that answered them
+has a record. Until you send that log to Micaforge, the agent screens stay empty.
 
 ## What you need first
 
@@ -46,10 +41,10 @@ page.
 ></script>
 ```
 
-Out of the box that sends a pageview on load, follows client-side navigation, records
-engagement time and scroll depth, reports outbound link clicks and file downloads, and
-collects Core Web Vitals. Every one of those is an attribute you can turn off: see
-[the script tag](/docs/getting-started/script-tag).
+By default it sends a pageview on load, follows client-side navigation, records engagement
+time and scroll depth, reports outbound link clicks and file downloads, and collects Core
+Web Vitals. You can turn off each of these with an attribute: see [the script
+tag](/docs/getting-started/script-tag).
 
 If you would rather install from npm, or you are in React, Next, Vue or Svelte, use
 [the package](/docs/getting-started/npm) instead. Do not do both on one page: the SDK
@@ -90,8 +85,7 @@ reporting agent hits only when the browser tracker is already on the page.
 
 ## Then check it
 
-Load a page of your own site and open
-[verify it works](/docs/getting-started/verify-it-works). It takes about thirty seconds,
-and it is worth doing before you close the tab, because the two most common install
-faults (a wrong `data-host` and a tracker suppressed on localhost) both look exactly
+Load a page of your own site and open [verify it
+works](/docs/getting-started/verify-it-works). It takes about thirty seconds. The two most
+common install faults, a wrong `data-host` and a tracker suppressed on localhost, both look
 like "no traffic yet".

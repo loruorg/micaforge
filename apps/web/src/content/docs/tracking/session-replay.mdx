@@ -15,9 +15,9 @@ belongs to. Nothing is sent anywhere to play it.
 
 Replay is off for every site. Two things turn it on, and both are needed:
 
-1. **The switch.** In **Settings → Tracking setup**, under **Session replay**, turn on **Record
+1. The switch: in **Settings → Tracking setup**, under **Session replay**, turn on **Record
    sessions** and save.
-2. **The attribute.** Add `data-replay` to the script tag. The snippet on the same screen
+2. The attribute: add `data-replay` to the script tag. The snippet on the same screen
    includes it while the switch is on.
 
 ```html
@@ -36,13 +36,13 @@ attribute too.
 
 ## Who is recorded
 
-- **People only.** A visit the bot check does not call human is never recorded. This is the
+- People only: a visit the bot check does not call human is never recorded. This is the
   same check that files hits: once one hit of the visit is filed as a bot, the rest of the
   visit is not recorded for 30 minutes.
-- **A share of visitors.** **Visitors recorded** is a percent, 100 by default. The server
+- A share of visitors: **Visitors recorded** is a percent, 100 by default. The server
   draws it from the visitor hash, so it holds for every page a visitor opens that day and is
   drawn again the next day. Nothing is stored to make it.
-- **The tracker's own gates.** Opt-out, `data-sample`, `data-exclude` and
+- The tracker's own gates: Opt-out, `data-sample`, `data-exclude` and
   `data-respect-dnt` apply as they do to a pageview. A page the tracker does not report is
   not recorded. When a single-page app goes to such a page, the recording pauses, and it
   starts again with a new snapshot on the next page the tracker reports.
@@ -51,14 +51,14 @@ attribute too.
 
 These rules apply in the browser, before anything is sent. No setting turns them off.
 
-- **Field values.** A text field or a text area is recorded as `*`, one per character, and
+- Field values: a text field or a text area is recorded as `*`, one per character, and
   typing is recorded as its length only. A password field and a hidden field have no value
   at all. For a checkbox, a radio button, a select and a file field, the choice is not
   recorded.
-- **Scripts.** A `<script>` or `<noscript>` element is recorded as an empty comment. Its
+- Scripts: a `<script>` or `<noscript>` element is recorded as an empty comment. Its
   content and its attributes are not kept.
-- **Inline event handlers** (`onclick` and the rest) and `javascript:` links.
-- **Embedded pages.** An `iframe`, `frame`, `object` or `embed` is recorded as an empty box
+- Inline event handlers (`onclick` and the rest) and `javascript:` links.
+- Embedded pages: an `iframe`, `frame`, `object` or `embed` is recorded as an empty box
   of the same size.
 
 ### Blocking and masking your own elements
@@ -68,9 +68,9 @@ These rules apply in the browser, before anything is sent. No setting turns them
 <div data-mf-mask>…</div>    <!-- the text becomes *, the layout stays -->
 ```
 
-- **Blocked** elements are recorded as an empty box. Nothing inside them is recorded:
+- Blocked elements are recorded as an empty box. Nothing inside them is recorded:
   no text, no changes, no typing. A click inside one is recorded as a click on the box.
-- **Masked** elements keep their layout, and each character of their text but white space
+- Masked elements keep their layout, and each character of their text but white space
   becomes `*`. The `title`, `alt`, `placeholder` and `aria-*` label attributes are masked
   too. Anything a visitor can edit (`contenteditable`, a text area) is always masked.
 
@@ -129,7 +129,7 @@ The plugin is a separate file of about 4 KB gzipped. The 3 KB core does not grow
 ## Retention
 
 Recordings expire on their own clock, 30 days by default, set with
-`MICAFORGE_REPLAY_RETENTION_DAYS`. It is separate from the event retention on purpose: one
+`MICAFORGE_REPLAY_RETENTION_DAYS`. It is separate from the event retention, because one
 recorded session outweighs a month of events on disk. An admin can erase one recording from
 the player, and erasing a visitor erases their recordings.
 

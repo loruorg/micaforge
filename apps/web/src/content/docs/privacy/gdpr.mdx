@@ -9,25 +9,23 @@ updated: 2026-10-08
 <aside class="doc-annot">
 
 This page describes how the software behaves. It is not legal advice, and the people who
-wrote it are not your lawyers. Your regulator, your counsel and your own risk appetite
-decide what you have to do; what we can do is tell you exactly what happens, so that the
-decision is made against facts.
+wrote it are not your lawyers. Ask your regulator or your counsel what you have to do.
 
 </aside>
 
 ## What the software does
 
-- **No cookie is set, and none is read.** The only browser storage is one localStorage key,
+- No cookie is set, and none is read. The only browser storage is one localStorage key,
   written only when a reader opts out.
-- **No raw IP is stored on a human event row.** The address is read, resolved to
+- No raw IP is stored on a human event row. The address is read, resolved to
   country/region/city/ASN, folded into a rotating hash and dropped.
-- **No persistent identifier.** The visitor hash rotates daily on a salt kept for at most
-  48 hours. See [cookieless identification](/docs/privacy/cookieless-identification).
-- **No data leaves your install.** On a self-hosted deployment the build makes no outbound
+- No persistent identifier: the visitor hash rotates daily on a salt kept for at most 48
+  hours. See [cookieless identification](/docs/privacy/cookieless-identification).
+- No data leaves your install. On a self-hosted deployment the build makes no outbound
   call at runtime, including for geolocation, unless you turn on one of the optional paths
   listed under [processors and transfers](#processors-and-transfers).
-- **No third party.** There is no ad network, no data broker and no enrichment service in
-  the path, because there is no path out.
+- No third party: there is no ad network, no data broker and no enrichment service in
+  the path.
 
 ## Consent
 
@@ -36,9 +34,8 @@ or accessing information on a reader's device. Micaforge does neither: there is 
 and nothing is read from the device.
 
 Whether that means you need no banner is a question about your jurisdiction, your other
-tooling and your regulator's current position, and it is genuinely yours to answer. Many
-operators run cookieless analytics without a banner. That is a decision they made, not a
-guarantee this page can give you.
+tooling and your regulator's current position, and only you can answer it. Many operators
+run cookieless analytics without a banner, but this page cannot guarantee that you may.
 
 Two switches exist for a stricter posture:
 
@@ -46,8 +43,8 @@ Two switches exist for a stricter posture:
 <script defer data-site="1" data-respect-dnt src="/mf.js"></script>
 ```
 
-`data-respect-dnt` sends nothing at all when the browser sets `doNotTrack`. And any reader
-can opt out for themselves:
+`data-respect-dnt` sends nothing when the browser sets `doNotTrack`. And any reader can opt
+out for themselves:
 
 ```js
 micaforge.optOut();   // survives reloads, until optIn()
@@ -55,30 +52,29 @@ micaforge.optOut();   // survives reloads, until optIn()
 
 ## Personal data
 
-Out of the box, the intent is that no row identifies a person. Three things can change that,
-and all three are yours:
+By default, the intent is that no row identifies a person. Three things that you control can
+change that:
 
-1. **`identify()` and `setTraits()`.** An id you attach makes those rows personal data, and
+1. `identify()` and `setTraits()`: an id you attach makes those rows personal data, and
    so do the traits you send with it; an email address in a trait is stored on the profile,
    with its history. The call also links that day's anonymous activity to the id. Send an
    opaque id, send only the traits you need, and say so in your privacy notice.
-2. **Properties.** They are stored verbatim. An email address in a property is personal data
+2. Properties: they are stored verbatim. An email address in a property is personal data
    in your store.
-3. **URLs.** A path can carry a name or a token. `data-exclude` drops paths, and
+3. URLs: a path can carry a name or a token. `data-exclude` drops paths, and
    `data-mask` and `data-strip-query` replace identifiers and drop parameters, before
    anything is sent.
 
 ## Data subject requests
 
-**Without `identify()`**, there is nothing to look up. The visitor hash cannot be recomputed
-after 48 hours, because the salt it needs no longer exists. That is a real answer, and it is
-a consequence of the design rather than a refusal.
+Without `identify()`, there is nothing to look up. The visitor hash cannot be recomputed
+after 48 hours, because the salt it needs no longer exists.
 
-**With `identify()`**, the person can be found by their id, or by a trait such as an email
-address, on the Visitors screen. **Erase this visitor** on their profile (or
-`DELETE /api/stats/visitors/:id`, which needs the `admin` role) deletes their identified
-events, their trait history, their error reports and recordings, and the anonymous activity
-of every daily hash an `identify()` call linked to them. It cannot be undone.
+With `identify()`, the person can be found by their id, or by a trait such as an email
+address, on the Visitors screen. **Erase this visitor** on their profile (or `DELETE
+/api/stats/visitors/:id`, which needs the `admin` role) deletes their identified events,
+their trait history, their error reports and recordings, and the anonymous activity of every
+daily hash an `identify()` call linked to them. It cannot be undone.
 
 ## Processors and transfers
 
@@ -90,26 +86,25 @@ Cloudflare Email Sending, that provider is a processor for those emails.
 
 Three more outbound paths exist, and each is off until you configure it:
 
-- **An AI model.** With `MICAFORGE_LLM_BASE_URL` set to a hosted API, its provider receives
+- An AI model: with `MICAFORGE_LLM_BASE_URL` set to a hosted API, its provider receives
   each question, the site's domain and name, the aggregate query results the model asks for,
   and the earlier messages of the conversation. Visitor ids and identified ids are never sent. Point it at a model
   you run yourself and nothing leaves your network. See
   [Ask AI](/docs/dashboard/ask-ai#what-is-sent-to-the-provider).
-- **Chat apps.** With Slack, Discord or Telegram configured, that platform receives the
+- Chat apps: with Slack, Discord or Telegram configured, that platform receives the
   answers, the daily numbers and the investigations posted to the channels a member linked.
   See [integrations](/docs/integrations/slack).
-- **Webhooks** for alerts and for feedback go to the addresses you enter.
+- Webhooks for alerts and for feedback go to the addresses you enter.
 
 Mail, a model and the chat apps are each off by default.
 
 ## Retention
 
 Set one that matches your policy. `MICAFORGE_RETENTION_DAYS=0` means forever and is the
-default. See [data retention](/docs/privacy/data-retention), and remember that your backup
-rotation has to match it, or the policy is theatre.
+default. See [data retention](/docs/privacy/data-retention), and make your backup rotation
+match it.
 
 ## What we will not do
 
-Invent a compliance claim. There is no certification badge on this page, no "GDPR compliant"
-stamp and no template privacy notice, because compliance is a property of how **you** run
-the software, not of the software.
+We do not claim that the software is "GDPR compliant", and we offer no certification badge
+and no template privacy notice. Compliance depends on how you run the software.

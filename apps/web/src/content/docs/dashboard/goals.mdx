@@ -16,9 +16,8 @@ A goal names something worth counting. Pick what counts, then state the conditio
 | `file` | A download of a matching file. |
 | `revenue` | An event carrying an amount. |
 
-The kind is not decoration: it decides which rows are even looked at, which is why a
-"page reached" goal cannot accidentally match an outbound click to a URL of the same
-shape.
+The kind decides which rows are checked, so a "page reached" goal never matches an outbound
+click to a similar URL.
 
 ## Conditions
 
@@ -34,14 +33,12 @@ File downloaded   url ends_with .pdf
 Revenue booked    any event with revenue, optionally over a minimum
 ```
 
-An `event` goal can also require properties, so "signup on the pro plan" is one goal
-rather than a filter you remember to apply.
+An `event` goal can also require properties, so "signup on the pro plan" can be one goal.
 
 ## Value
 
-A goal can carry a fixed worth. That is the honest way to price a conversion whose value
-you know but whose amount is not in the event: a newsletter signup is worth what you say
-it is worth.
+A goal can carry a fixed worth. Use this when you know what a conversion is worth but the
+event carries no amount, such as a newsletter signup.
 
 Real money belongs in `revenue` on the event itself, sent from your server after the
 payment settled. See [custom events](/docs/tracking/custom-events).
@@ -52,10 +49,9 @@ payment settled. See [custom events](/docs/tracking/custom-events).
 GET /api/stats/goals?site=1&range=30d
 ```
 
-Each goal comes back with conversions, conversion rate and revenue for the window. The
-rate is conversions over sessions in the same window with the same filters, so filtering
-the screen to one channel gives you that channel's rate rather than a site-wide number
-next to a filtered count.
+Each goal comes back with conversions, conversion rate and revenue for the window. The rate
+is conversions over sessions in the same window with the same filters, so filtering the
+screen to one channel gives you that channel's rate.
 
 `goal` is also a filter dimension. Filtering everything else by a goal (the pages, the
 sources, the countries of the sessions that converted) is usually more useful than the
@@ -63,9 +59,6 @@ goal's own row.
 
 ## Goals and agents
 
-Goals are measured on human events. A crawler cannot convert, and the goals screen does
-not pretend otherwise: switch the audience to agents and the goal report has nothing to
-say.
-
-The equivalent question for machines is [the Citation Gap](/docs/agents/the-citation-gap):
-not "did this fetch convert", but "did any of this crawling ever send a reader back".
+Goals are measured on human events, so the goal report is empty when you switch the audience
+to agents. For crawlers, use [the Citation Gap](/docs/agents/the-citation-gap): it shows
+whether the crawling ever sent a reader back.

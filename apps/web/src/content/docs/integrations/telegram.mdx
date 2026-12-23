@@ -15,13 +15,13 @@ nothing Telegram sends is acted on.
 
 ## What it does
 
-- **Answers questions.** A question goes to the [AI analyst](/docs/dashboard/ask-ai), which
+- Answers questions. A question goes to the [AI analyst](/docs/dashboard/ask-ai), which
   runs the dashboard's own queries against the linked site and answers in the chat.
-- **Reports today.** `/stats` replies with today's visitors, pageviews, AI crawler fetches
+- Reports today. `/stats` replies with today's visitors, pageviews, AI crawler fetches
   and AI-answer visits, straight from the store, with no model involved.
-- **Posts what changed.** Every new [investigation](/docs/dashboard/insights) on the site is
+- Posts what changed. Every new [investigation](/docs/dashboard/insights) on the site is
   posted to each linked chat, and each update to it is a reply to that first message.
-- **Takes feedback.** `/feedback` files a report with the people who run this install. See
+- Takes feedback. `/feedback` files a report with the people who run this install. See
   [feedback](/docs/api/feedback).
 
 ## Commands
@@ -44,12 +44,12 @@ The commands are the same on [Slack](/docs/integrations/slack) and
 
 ## Before you start
 
-- **The install must be reachable from the internet over HTTPS**, because Telegram calls it.
+- The install must be reachable from the internet over HTTPS, because Telegram calls it.
   Telegram delivers webhooks only over HTTPS and only to ports 443, 80, 88 and 8443, so the
   shipped Caddy on 443 works and a laptop on `MICAFORGE_DOMAIN=:80` does not.
-- **`MICAFORGE_PUBLIC_URL` must be the public address.** The webhook URL the server gives
+- `MICAFORGE_PUBLIC_URL` must be the public address. The webhook URL the server gives
   Telegram is built from it.
-- **Questions need the AI analyst.** Without `MICAFORGE_LLM_BASE_URL` and
+- Questions need the AI analyst. Without `MICAFORGE_LLM_BASE_URL` and
   `MICAFORGE_LLM_MODEL`, the bot still links chats, reports `/stats` and posts
   investigations, but it cannot answer a question. See
   [configuring a model](/docs/dashboard/ask-ai#configuring-a-model).
@@ -59,9 +59,9 @@ The commands are the same on [Slack](/docs/integrations/slack) and
 1. In Telegram, open a chat with [@BotFather](https://t.me/BotFather) and send `/newbot`.
    Give the bot a name, then a username that ends in `bot`. BotFather replies with a token
    such as `123456789:AA…`. It goes in `MICAFORGE_TELEGRAM_BOT_TOKEN`.
-2. Choose a webhook secret. Telegram will send it back with every update, and it is the
-   whole proof that an update came from Telegram, so make it long and random. It must be 1
-   to 256 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, and hex fits:
+2. Choose a webhook secret. Telegram will send it back with every update, and it is the only
+   proof that an update came from Telegram, so make it long and random. It must be 1 to 256
+   characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, and hex fits:
 
    ```sh
    openssl rand -hex 32
@@ -177,13 +177,13 @@ The instance bot can also receive new feedback for the whole install. See
 
 ## What leaves the server
 
-- **To the model provider:** the question, the site's domain and name, the aggregate query
+- To the model provider: the question, the site's domain and name, the aggregate query
   results the model asked for (visitors per source, fetches per page and the like), and the
   answer it writes.
   Visitor ids and identified ids are never sent to the model.
-- **To Telegram:** answers, `/stats` replies, confirmations, and the investigation messages
+- To Telegram: answers, `/stats` replies, confirmations, and the investigation messages
   for linked chats.
-- **From Telegram:** the updates Telegram delivers to the bot: commands, and plain messages
+- From Telegram: the updates Telegram delivers to the bot: commands, and plain messages
   where the bot can see them (a private chat always, a group only with privacy mode off).
 
 ## Troubleshooting

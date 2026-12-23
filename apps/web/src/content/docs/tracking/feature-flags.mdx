@@ -6,11 +6,10 @@ order: 9
 updated: 2026-10-09
 ---
 
-A flag is on or off for a visitor, or it picks one of its variants. Micaforge decides it
-with one rule, and that rule runs in four places: on the Micaforge server, in the browser
-SDK, in the Node SDK and in the [Swift SDK](/docs/getting-started/swift). The four copies
-are held together by one file of test vectors, so a page your server renders and the
-browser that reads it afterwards agree on every visitor. In Nuxt, `useFlag()` wraps the
+A flag is on or off for a visitor, or it picks one of its variants. The same rule runs on
+the Micaforge server, in the browser SDK, in the Node SDK and in the [Swift
+SDK](/docs/getting-started/swift). One file of test vectors checks all four, so a page your
+server renders and the browser agree on every visitor. In Nuxt, `useFlag()` wraps the
 browser client; see [the Nuxt module](/docs/getting-started/nuxt).
 
 ```ts
@@ -39,7 +38,7 @@ bundle if you import it.
 | Environments | Per-environment overrides of on/off and rollout, such as staging at 100%. |
 
 Each check runs in this order, and the first one that fails decides the answer. The reason
-comes back with every decision, so "why is this off for me" has an answer.
+comes back with every decision.
 
 1. The environment's override replaces the flag's own on/off and rollout, when there is one.
 2. Off: `disabled`.
@@ -81,8 +80,8 @@ the client; a flag without an override for it uses its own settings.
 ## Bucketing
 
 Pass a `visitor`: a user id, an account id, anything durable. An `identity` wins over the
-visitor when both are given. Without either, bucketing is stable for the page load and no
-longer, because there is no cookie to make it stable and Micaforge is not going to set one.
+visitor when both are given. Without either, bucketing is stable only for the page load,
+because Micaforge sets no cookie.
 
 The bucket is the first eight bytes of `BLAKE3(key, 1f 00 00 1f, subject, 1f)`, read as a
 big-endian integer, modulo 10,000. A 25% rollout admits buckets 0 to 2,499. Variants use a
@@ -118,10 +117,10 @@ Reads are **synchronous** and never throw. They answer in this order:
 3. the `bootstrap` payload your server rendered into the page
 4. a local fallback rule, decided with the same function
 
-The client reads `GET /api/flags/evaluate` and caches the answer in memory for 60 seconds
-by default. The context goes along with it, so the server decides conditions on the same
-attributes. It writes nothing to storage: the tracker's one storage key is the opt-out key,
-and that is all this SDK will ever write.
+The client reads `GET /api/flags/evaluate` and caches the answer in memory for 60 seconds by
+default. The context goes along with it, so the server decides conditions on the same
+attributes. It writes nothing to storage. The only storage key this SDK uses is the
+tracker's opt-out key.
 
 ### No flicker on first paint
 
@@ -143,8 +142,8 @@ and gets the answer the server would give.
 
 ### When the network never answers
 
-Give the keys you care about a local rule. It is used before the first response and
-instead of it if the request fails.
+Give important keys a local rule. The client uses it before the first response, and also if
+the request fails.
 
 ```ts
 const f = flags({
@@ -191,12 +190,12 @@ ruleset. The key travels only in the `Authorization` header.
 
 ## Evaluation counts
 
-Both clients count how often each flag was decided (evaluations) and how often each
-subject actually read it (exposures), per variant, and send the counts in batches to
-`POST /api/flags/events`: the browser on a ten-second timer and when the page is hidden,
-the server every ten seconds and on `close()`. Only counts are sent, never the subject.
-The flag's screen draws them per variant over 24 hours to 90 days. `stats: false` turns
-this off.
+Both clients count how often each flag was decided (evaluations) and how often each subject
+read it (exposures), per variant, and send the counts in batches to `POST
+/api/flags/events`: the browser on a ten-second timer and when the page is hidden, the
+server every ten seconds and on `close()`. Only counts are sent, never the subject. The
+flag's screen draws them per variant over 24 hours to 90 days. `stats: false` turns this
+off.
 
 Counts are what an SDK reports, so they are not a substitute for an event. To analyse a
 flag against your goals, record the exposure as part of an event:
@@ -222,14 +221,14 @@ Flags are edited on the Flags screen or through `/api/flags/*` with an API key
 (`manage:read` to read, `manage:write` to change). Viewers of a site can read its flags;
 members can change them.
 
-- **Templates.** A new flag can start from *Gradual rollout*, *Beta users*, *Kill switch* or
+- Templates: a new flag can start from *Gradual rollout*, *Beta users*, *Kill switch* or
   *A/B test*. The template fills only what you did not set.
-- **Target groups.** Saved on the site and shared by every flag that lists them. Editing a
+- Target groups: saved on the site and shared by every flag that lists them. Editing a
   group changes every flag using it at once. Deleting one detaches it from those flags, and
   the screen says which.
-- **The on/off switch** in the list changes only on/off, so turning a flag off in an
+- The on/off switch in the list changes only on/off, so turning a flag off in an
   incident never sends back a stale rollout.
-- **History.** Every change is kept with who made it and the fields before and after. Any
+- History: every change is kept with who made it and the fields before and after. Any
   change but the creation can be reverted, and the revert is itself a change you can revert.
   Flag changes also appear in the organisation's [audit log](/docs/dashboard/audit-log).
 

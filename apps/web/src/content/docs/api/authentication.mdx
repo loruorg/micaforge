@@ -39,8 +39,7 @@ GET    /api/keys/:id/usage     when it was last used, and how much
 
 ### Scopes
 
-Five values, deliberately coarse. A scope list nobody can hold in their head is a scope
-list everybody sets to "all".
+Five values:
 
 | Scope | Opens |
 | --- | --- |
@@ -51,9 +50,7 @@ list everybody sets to "all".
 | `audit:read` | The organisation's [audit log](/docs/dashboard/audit-log), for a security tool. Needs a key granted on the organisation, not bound to one site. |
 | `export:read` | `GET /api/export/raw`, every recorded row of a site as a ZIP. Not implied by `stats:read`. |
 
-A key with no scopes given gets `stats:read`, because the overwhelmingly common reason to
-mint one is to pull numbers into somebody else's dashboard, and a default that could also
-delete a site would be the wrong default.
+A key with no scopes given gets `stats:read`.
 
 A key belongs to one organisation, and optionally to one site, and it never reaches past
 them: a site in another organisation, or any other site when the key is bound to one, reads
@@ -65,12 +62,12 @@ ownership routes, whatever its scopes. Keys can carry an expiry.
 
 ### Handling one
 
-- Read it from the environment. Never from a file in the repository, and never from a
-  browser bundle: a key in client-side JavaScript is a key you have published.
-- One key per consumer, named for what it is. Revoking then costs one integration rather
-  than all of them.
-- Rotate by minting the new one, moving the consumer, then revoking the old. There is no
-  grace period on a revoke, which is the point.
+- Read it from the environment. Never put it in a file in the repository or in a browser
+  bundle, where anyone can read it.
+- Use one key per consumer, named for what it is. Then you can revoke one without breaking
+  the others.
+- Rotate by minting the new one, moving the consumer, then revoking the old. A revoke takes
+  effect at once.
 
 ## OAuth tokens
 
@@ -97,22 +94,21 @@ the operator then prints a code on the host with
 `micaforge-server sign-in-code <email>`. `name` and `org_name` are optional and only used
 if the code ends up creating the account.
 
-The second call answers `{ "status": "ok", "user": {…}, "expires_at": "…", "created": false }`
-and sets `mf_session`: HttpOnly, `SameSite=Lax`, and `Secure` whenever the install is
-served over HTTPS. When the account has two-factor on and no `totp` was sent, it answers
-`{ "status": "totp_required" }` instead and the code stays good: send the same code again
-with the authenticator code in `totp`. The cookie is a session credential for a browser and
-nothing else: do not try to drive the API with one from a script.
+The second call answers `{ "status": "ok", "user": {…}, "expires_at": "…", "created": false
+}` and sets `mf_session`: HttpOnly, `SameSite=Lax`, and `Secure` whenever the install is
+served over HTTPS. When the account has two-factor on and no `totp` was sent, it answers `{
+"status": "totp_required" }` instead and the code stays good: send the same code again with
+the authenticator code in `totp`. The cookie is for a browser. In a script, use an API key.
 
 A code works once, lives ten minutes, and is replaced by the next one asked for. Five wrong
 guesses at one code, a wrong authenticator code included, delete it. Every refusal is the
 same `401` with the same sentence, whether the code was wrong, expired, used or never sent.
 
-Who is sent a code: an address with an account; any address while the install has no
-account yet (the first one owns it); any address while registration is open; and an address
-an invitation is waiting for. Registration can be closed on a self-hosted install with
-`MICAFORGE_DISABLE_REGISTRATION=true`, which is what you want the moment your own account
-exists; invitations still work.
+Who is sent a code: an address with an account; any address while the install has no account
+yet (the first one owns it); any address while registration is open; and an address an
+invitation is waiting for. Registration can be closed on a self-hosted install with
+`MICAFORGE_DISABLE_REGISTRATION=true`, which you should set once your own account exists.
+Invitations still work.
 
 Two-factor is available on an account (`/api/auth/totp/*`). Turning it off asks for a
 current authenticator code, not just the session.
@@ -128,12 +124,11 @@ recordings, or another site.
 
 ## Ingest
 
-`POST /api/track` takes no credential at all. It is called from a browser, CORS is `*`, and
-a site id is not a secret: it is in your page source. What protects it is that a hit is
-only accepted for a hostname belonging to that site.
+`POST /api/track` takes no credential. It is called from a browser, CORS is `*`, and the
+site id is public in your page source. A hit is only accepted for a hostname belonging to
+that site.
 
-`POST /api/log/edge` is the opposite: it is called by your server and it is signed with the
-site's ingest key.
+`POST /api/log/edge` is called by your server and is signed with the site's ingest key.
 
 ```http
 x-micaforge-signature: t=1787306400,v1=9f0c…

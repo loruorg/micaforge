@@ -6,18 +6,18 @@ order: 1
 updated: 2026-10-08
 ---
 
-The self-hosted build is the whole build. There is no feature gate, no community edition
-with parts removed, and no outbound call at runtime.
+The self-hosted build has every feature of the hosted service, and it makes no outbound call
+at runtime.
 
 ## What you need
 
-- A machine with Docker and the Compose v2 plugin, and `openssl`. Nothing else: the
-  server and the web app are built inside Docker, so the host needs no Node and no Rust.
-- **4 GB of RAM and two vCPUs**, which is the size the whole stack is tuned for.
+- A machine with Docker and the Compose v2 plugin, and `openssl`. The server and the web app
+  are built inside Docker, so the host needs no Node and no Rust.
+- 4 GB of RAM and two vCPUs, which is the size the whole stack is tuned for.
 - At least 5 GB of disk. The images alone are about 1.5 GB and the event store grows from
   there.
-- For HTTPS: a domain whose DNS already points at the machine, and port 80 reachable from
-  the internet, because that is how the certificate is ordered.
+- For HTTPS: a domain whose DNS already points at the machine, and port 80 open to the
+  internet. The certificate is ordered through that port.
 
 ## Install
 
@@ -27,7 +27,7 @@ cd micaforge
 ./install.sh --domain analytics.example.com --email you@example.com
 ```
 
-Run it with no arguments to be asked instead. On a laptop:
+With no arguments, it asks for the values. On a laptop:
 
 ```sh
 ./install.sh --no-tls --email you@example.com --yes
@@ -87,22 +87,21 @@ Five containers. The server is one Rust binary holding the HTTP API, the ingest 
 tracker file and the background workers. Caddy holds the certificate and the built web app,
 and is the only thing with published ports.
 
-ClickHouse holds the events, because an append-only column-shaped stream belongs in a
-column store. Postgres holds identity and configuration and is kept off the ingest path, so
-a Postgres stall degrades the dashboard without stopping collection. Valkey holds only what
-is allowed to disappear: the daily visitor salt, rate-limit counters and the live gauge.
+ClickHouse holds the events, because an append-only event stream suits a column store.
+Postgres holds identity and configuration and is kept off the ingest path, so a Postgres
+stall degrades the dashboard without stopping collection. Valkey holds only what is allowed
+to disappear: the daily visitor salt, rate-limit counters and the live gauge.
 
-## Migrations are not a step
+## Migrations
 
 The server carries its Postgres migrations inside the binary and converges the ClickHouse
-schema on boot. Starting the container is what applies them. There is nothing to run.
+schema on boot. You do not run anything.
 
 ## First things after it is up
 
-1. **Create your account.** The first account on an install is always allowed and
-   becomes its owner. Registration is closed to everyone after it by default
-   (`MICAFORGE_DISABLE_REGISTRATION=true`): invite people from the dashboard. An open
-   signup form on a public dashboard is how a self-hosted install acquires strangers.
+1. Create your account. The first account on an install is always allowed and becomes
+   its owner. Registration is closed to everyone after it by default
+   (`MICAFORGE_DISABLE_REGISTRATION=true`): invite people from the dashboard.
 
    There is no password. Enter your address and Micaforge sends you a six-digit code. With
    no mail transport configured yet, print the code on the host instead:
@@ -117,9 +116,9 @@ schema on boot. Starting the container is what applies them. There is nothing to
 3. **Ship a server log**, or the agent half stays empty. See
    [shipping server logs](/docs/agents/shipping-server-logs).
 
-4. **Save the secret key somewhere else.** `MICAFORGE_SECRET_KEY_BASE` is what sealed
-   values in your database can be read with. It belongs in a password manager, and
-   deliberately not in your backups: see [backups](/docs/self-hosting/backups).
+4. Save the secret key somewhere else. `MICAFORGE_SECRET_KEY_BASE` is what sealed values
+   in your database can be read with. Keep it in a password manager and not in your backups:
+   see [backups](/docs/self-hosting/backups).
 
 ## Day-to-day
 

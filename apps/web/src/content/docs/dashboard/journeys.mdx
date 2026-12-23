@@ -1,13 +1,12 @@
 ---
 title: "Journeys"
-description: "Where a page leads, as a flow rather than a list."
+description: "Where people go after a page, drawn as a flow."
 group: "dashboard"
 order: 4
 updated: 2026-08-22
 ---
 
-A funnel asks whether a path you chose was walked. A journey asks what people actually did,
-without you naming it first.
+A funnel checks a path you chose. Journeys show the paths people took.
 
 ```http
 GET /api/stats/journeys?site=1&range=30d&depth=4&start=/docs
@@ -18,28 +17,24 @@ ask for.
 
 ## The two controls
 
-**Start.** Anchor the flow to an entry page, chosen from your real entry paths. Leave it
-off to see every entry at once, which is a wider and usually noisier picture.
+**Start.** Anchor the flow to an entry page, chosen from your real entry paths. Leave it off
+to see every entry at once.
 
-**Depth.** How many steps forward to follow. Three or four is where it stays readable; ten
-is a diagram nobody can read, and the answer it gives is rarely different.
+**Depth.** How many steps forward to follow. The diagram stays readable up to three or four.
 
 ## Reading it
 
-Follow the widest link out of your busiest entry. That is what most readers do next, and
-it is frequently not what the page was designed to make them do.
+Follow the widest link out of your busiest entry. That is what most readers do next.
 
-Then look for the exits. A step where a large share leaves is either the end of a job
-finished (which is fine) or the point where the page ran out of what someone came for.
-The path list next to the flow tells you which, because a session that ended after
-converting looks different from one that ended after ten seconds.
+Then look for the exits. Where a large share leaves, people either finished what they came
+for or did not find it. The path list next to the flow tells you which: compare sessions
+that ended after converting with sessions that ended after ten seconds.
 
 ## Journeys and agents
 
-Switch the audience to agents and the flow becomes crawl order, which pages a crawler
-reaches from which, and how deep it goes. That is a genuinely different question from the
-human one, and worth asking on a documentation site: a crawler that never gets past your
-index is a crawler that never read the pages you wrote.
+Switch the audience to agents and the flow becomes crawl order: which pages a crawler
+reaches from which, and how deep it goes. On a documentation site, this shows you whether a
+crawler gets past your index.
 
 Crawl flow has no sessions in the human sense, so the numbers are fetches rather than
 people, and the screen says which it is showing.

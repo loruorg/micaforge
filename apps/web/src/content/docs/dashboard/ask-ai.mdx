@@ -7,8 +7,8 @@ updated: 2026-10-09
 ---
 
 Ask AI answers a question about the site you are on, in words, from the same queries the
-dashboard runs. Under every answer is the list of queries it was built from, so an answer
-can be checked rather than believed.
+dashboard runs. Under every answer is the list of queries it was built from, so you can
+check it.
 
 It is off until the server is configured with a model. With nothing configured, nothing
 leaves the server, and the screen says that AI is off and which variables turn it on.
@@ -43,9 +43,9 @@ the model made is listed with:
 - how many rows came back and how long it took
 - the error, when a call failed
 
-The request is the same one the [stats API](/docs/api/stats-api) answers. Copy it into `curl`
-with [an API key](/docs/api/authentication) and you get the same rows the model read. When an
-answer and its rows disagree, the rows are the record.
+The request is the same one the [stats API](/docs/api/stats-api) answers. Copy it into
+`curl` with [an API key](/docs/api/authentication) and you get the same rows the model read.
+When an answer and its rows disagree, trust the rows.
 
 ## What the model can call
 
@@ -95,8 +95,8 @@ Conversations are stored per user and per site. Yours are listed on the screen, 
 first; other members of the organisation cannot see them, and you cannot see theirs. Open
 one to read it again, with its queries, or delete it.
 
-A failed answer is kept in the conversation with its error, so a timeout or a refusal from
-the provider is visible rather than silent.
+A failed answer is kept in the conversation with its error, so you can see a timeout or a
+refusal from the provider.
 
 ## The daily limit
 
@@ -122,8 +122,8 @@ MICAFORGE_LLM_DAILY_LIMIT=0                        # questions per organisation 
 ```
 
 The base URL and the model turn it on together. The model must support tool calling: a model
-that cannot call tools cannot run a query, so it has nothing to answer from. Every variable
-is described in [configuration](/docs/self-hosting/configuration#ai-analyst-off-by-default).
+that cannot call tools cannot run a query. Every variable is described in
+[configuration](/docs/self-hosting/configuration#ai-analyst-off-by-default).
 
 ## What is sent to the provider
 

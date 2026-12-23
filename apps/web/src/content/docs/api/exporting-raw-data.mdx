@@ -6,10 +6,9 @@ order: 6
 updated: 2026-10-08
 ---
 
-The stats endpoints answer questions. The raw export hands over the rows every answer is
-computed from: each event, error and web vital the site recorded in a date range, one line
-per hit. Use it to check a number by hand, to load your data into a warehouse of your own,
-or to take it with you.
+The raw export contains each event, error and web vital the site recorded in a date range,
+one line per hit. Use it to check a number by hand, to load your data into a warehouse of
+your own, or to take it with you.
 
 ```http
 GET /api/export/raw?site=1&start=2026-09-01&end=2026-10-01&format=csv
@@ -27,8 +26,7 @@ JSON**. They use the site and the date range on screen.
 | `format` | `csv` | `csv`, or `json` for one JSON object per line. |
 | `tables` | all three | A comma-separated subset of `events`, `errors`, `vitals`. |
 
-Only the site and the window apply. Filters, a saved segment and the audience are not used:
-a raw export that quietly dropped rows would not be raw.
+Only the site and the window apply. Filters, a saved segment and the audience are not used.
 
 ## The archive
 
@@ -61,8 +59,7 @@ read it.
 ## Who may export
 
 A signed-in member of the site with any role. An API key needs the `export:read` scope,
-which `stats:read` does not include: a key minted to draw totals on a status page must not
-be able to carry off every row they were computed from.
+which `stats:read` does not include: a key made to show totals cannot download every row.
 
 ```sh
 curl -H "Authorization: Bearer $MICAFORGE_KEY" \

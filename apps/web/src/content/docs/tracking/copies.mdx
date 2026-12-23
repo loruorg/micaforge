@@ -18,8 +18,8 @@ many copies and how many visitors.
 
 ## What counts as a copy
 
-- **A selection** that someone copies with the keyboard or the menu.
-- **A copy button.** A button that writes through `navigator.clipboard.writeText` (or
+- A selection that someone copies with the keyboard or the menu.
+- A copy button: a button that writes through `navigator.clipboard.writeText` (or
   `write`) fires no browser event, so the plugin wraps those two calls. It reports, then
   calls the original with the same arguments. A button that copies with
   `document.execCommand("copy")` fires the normal event.

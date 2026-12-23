@@ -6,35 +6,35 @@ order: 4
 updated: 2026-10-09
 ---
 
-Micaforge counts the people who arrive from Google. Google Search Console knows the other
-half: what they typed, how often the site showed up in the results, and where it ranked.
-Connect a Search Console property to a site and the **Search** screen (under Growth) shows
-both, side by side.
+Micaforge counts the people who arrive from Google. Google Search Console knows what they
+typed, how often the site showed up in the results, and where it ranked. Connect a Search
+Console property to a site and the **Search** screen (under Growth) shows both, side by
+side.
 
 It is off until the operator configures it. With it off, no site can connect and Micaforge
 sends nothing to Google.
 
 ## What the Search screen shows
 
-- **Google Search totals**: clicks, impressions, click-through rate and average position,
-  each with its change against the period before, and a daily chart of any one of them.
-  These are Google's own totals for the property, the same figures Search Console shows.
-- **What people searched**: the search terms, with clicks, impressions, click-through rate
-  and position. Sort by impressions to find terms the site shows up for but rarely gets the
+- Google Search totals: clicks, impressions, click-through rate and average position, each
+  with its change against the period before, and a daily chart of any one of them. These are
+  Google's own totals for the property, the same figures Search Console shows.
+- What people searched: the search terms, with clicks, impressions, click-through rate and
+  position. Sort by impressions to find terms the site shows up for but rarely gets the
   click.
-- **Pages that showed up**: Google's figures per page, and beside them Micaforge's own count
-  for the same page over the same days: visitors, and visitors who came from Google Search.
-- **Where searchers were** and **what searchers used**: countries and devices.
+- Pages that showed up: Google's figures per page, and beside them Micaforge's own count for
+  the same page over the same days: visitors, and visitors who came from Google Search.
+- Where searchers were and what they used: countries and devices.
 
 Three things to know when reading it:
 
-- **The search terms add up to less than the totals.** Google leaves rare search terms out
+- The search terms add up to less than the totals. Google leaves rare search terms out
   of every answer grouped by term, to protect the people who searched. The totals, pages,
   countries and devices are each read the way Google counts them, so they are not reduced.
-- **Days are Google's days**, in Pacific time, and Google publishes each day a day or two
+- Days are Google's days, in Pacific time, and Google publishes each day a day or two
   late. The last three days are provisional: Google may still revise them, and Micaforge
   reads them again every day.
-- **Average position is weighted by impressions**, as Google computes it. 1 is the top of
+- Average position is weighted by impressions, as Google computes it. 1 is the top of
   the results; a lower number is better.
 
 ## Connect a site
@@ -73,11 +73,11 @@ the same property is connected again.
 
 ## What Micaforge stores
 
-- **The Google grant**: a refresh token, encrypted at rest (XChaCha20-Poly1305, with a key
+- The Google grant: a refresh token, encrypted at rest (XChaCha20-Poly1305, with a key
   derived from `MICAFORGE_SECRET_KEY_BASE` and bound to the site, so it is useless in any
   other row). Access tokens are made from it for each sync and never stored. It is not a
   sign-in: it is never used to identify a person, and no profile is asked for.
-- **The search data**: per day, search term, page, country and device, the clicks,
+- The search data: per day, search term, page, country and device, the clicks,
   impressions and position Google reports, in ClickHouse beside the site's events. Search
   Console data is aggregated by Google and holds no visitor. It follows the install's
   [retention](/docs/privacy/data-retention) setting like every other table.
@@ -117,9 +117,8 @@ it into both pairs and register both redirect addresses on it.
 
 ## From the API and from an agent
 
-The same figures are in the [stats API](/docs/api/stats-api) under `/api/stats/search/*`
-(an API key needs `stats:read`), and in the [MCP server](/docs/api/mcp-server) as
-`get_search_overview`, `get_search_queries` and `get_search_breakdown`. The
-[AI analyst](/docs/dashboard/ask-ai) reads them too, so "which search terms bring people to
-the pricing page?" is a question it can answer. Connecting a property is a person's act and
-is not open to API keys or agents.
+The same figures are in the [stats API](/docs/api/stats-api) under `/api/stats/search/*` (an
+API key needs `stats:read`), and in the [MCP server](/docs/api/mcp-server) as
+`get_search_overview`, `get_search_queries` and `get_search_breakdown`. The [AI
+analyst](/docs/dashboard/ask-ai) reads them too, so "which search terms bring people to the
+pricing page?" is a question it can answer. API keys and agents cannot connect a property.

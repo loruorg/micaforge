@@ -9,7 +9,7 @@ updated: 2026-10-09
 `@micaforge/scan` reads your codebase and lists every event it sends: the name, the
 properties with their types, and every file and line that sends it. It checks the names
 against the rules the server applies, looks for personal data in properties, and, given an
-API key, compares the list with what your site really received.
+API key, compares the list with what your site received.
 
 ```bash
 npx @micaforge/scan
@@ -64,9 +64,9 @@ npx @micaforge/scan --site 1 --host https://analytics.example.com --range 30d
 The scanner reads `GET /api/stats/events`, the same list the Events screen shows, and
 reports two lists:
 
-- **In the code, never received.** The event is not deployed yet, sits behind a flag, or the
+- In the code, never received: the event is not deployed yet, sits behind a flag, or the
   call never runs.
-- **Received, not in the code.** Old clients still send an event you renamed or removed, or
+- Received, not in the code: old clients still send an event you renamed or removed, or
   another codebase sends it.
 
 A computed name with a pattern accounts for every received name it matches. The key travels

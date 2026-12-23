@@ -6,15 +6,14 @@ order: 2
 updated: 2026-10-08
 ---
 
-Crawlers do not run JavaScript. Your script tag will never see GPTBot, and no amount of
-work on the tracker will change that. The only machine that observed those requests is the
-one that answered them.
+Crawlers do not run JavaScript, so your script tag will never see GPTBot. Only the server
+that answered those requests has a record of them.
 
 There are two ways to get them to Micaforge, and you only need one.
 
-- **The log shipper**, if your site is served by nginx, Caddy, Apache or anything else
-  that writes an access log.
-- **A middleware**, if your site is a Node application.
+- The log shipper, if your site is served by nginx, Caddy, Apache or anything else that
+  writes an access log.
+- A middleware, if your site is a Node application.
 
 Both send to `POST /api/log/edge`, signed with the site's ingest key.
 
@@ -23,11 +22,10 @@ sends Vercel's own request log to Micaforge, with no change to the site's code.
 
 ## The ingest key
 
-Find it on the site's Tracking settings screen, or read it from
-`GET /api/sites/:site/tracking`, which also returns the snippet, the script URL and the
-edge endpoint. It is a server-side secret: it signs every batch, it is not the site id,
-and a build that ships it to a browser bundle should be treated as a leak. Read it from
-the environment.
+Find it on the site's Tracking settings screen, or read it from `GET
+/api/sites/:site/tracking`, which also returns the snippet, the script URL and the edge
+endpoint. It is a server-side secret that signs every batch. If a browser bundle contains
+it, treat it as leaked. Read it from the environment.
 
 `POST /api/sites/:site/rotate-key` replaces it. Rotating invalidates the old key
 immediately, so restart your shippers straight after.
@@ -47,10 +45,9 @@ npx --package=@micaforge/sdk-server micaforge-shipper \
 npx --package=@micaforge/sdk-server micaforge-shipper /var/log/nginx/access.log
 ```
 
-Start with the dry run. It parses, classifies and counts by agent without sending
-anything, and it tells you how many lines it could not read, which is how you find out
-that your log format is missing the user agent before you find out from an empty
-dashboard.
+Start with the dry run. It parses, classifies and counts by agent without sending anything.
+It also tells you how many lines it could not read, for example because your log format has
+no user agent.
 
 The shipper remembers its position in a state file beside the log, so a restart neither
 replays your history nor skips what arrived while it was down. A first run without
@@ -77,9 +74,8 @@ zcat /var/log/nginx/access.log.*.gz \
 
 ### nginx
 
-The built-in `combined` format works, because it carries the user agent, which is the one
-field nothing can be worked around. This format is better: it adds the host, the response
-time and the content type, which all have columns waiting for them:
+The built-in `combined` format works, because it carries the user agent. This format is
+better, because it adds the host, the response time and the content type:
 
 ```nginx
 log_format micaforge escape=json
@@ -101,7 +97,7 @@ access_log /var/log/nginx/micaforge.log micaforge;
 ```
 
 Behind Cloudflare or another proxy, `$remote_addr` is the proxy. Log the forwarded address
-instead, or agent verification has nothing real to check.
+instead, or agent verification cannot work.
 
 ### Caddy
 
@@ -168,17 +164,15 @@ export const { register, client: micaforge } = createInstrumentation({
 });
 ```
 
-Three promises the package keeps, and they are the reason it is safe to mount in a request
-path:
+The package is safe to mount in a request path:
 
-1. **It never throws into your request.** Every public method is wrapped. A bad key, a DNS
-   failure, a 500 from the collector: one line through your logger, and the event is
-   dropped.
-2. **It never blocks your response.** Hits are queued and sent on a 200 ms window, or as
-   soon as 50 are waiting. Nothing awaits the collector.
-3. **It sends only what the schema has a column for.** Every key on the wire is a column,
-   with two documented transport fields (`user_agent` and `ip`) that the server reads
-   and drops.
+1. It never throws into your request. Every public method is wrapped. After a bad key, a DNS
+   failure or a 500 from the collector, it writes one line through your logger and drops the
+   event.
+2. It never blocks your response. Hits are queued and sent on a 200 ms window, or as soon as
+   50 are waiting.
+3. It sends only what the schema has a column for. Every key on the wire is a column, with
+   two documented transport fields (`user_agent` and `ip`) that the server reads and drops.
 
 ### Do not count humans twice
 
@@ -190,21 +184,16 @@ app.use(micaforge.express({ humans: false }));
 ```
 
 The tracker sees engagement, scroll and client-side navigation that a server cannot. The
-server sees crawlers that a tracker cannot. Running both with `humans: false` gives you
-each half once. The shipper's equivalent is simply leaving `--include-humans` off, which
-is the default.
+server sees crawlers that a tracker cannot. Running both with `humans: false` gives you each
+half once. For the shipper, leave `--include-humans` off, which is the default.
 
-## What the server decides, not you
+## What the server decides
 
-The client sends the raw user agent, the path, the status, the bytes, the response time
-and the source address. It does **not** send which agent it was, which operator runs it,
-what the crawl was for, whether it was verified, or whether robots.txt allowed it. All of
-those are established by the server against the full catalog, the operator's published
-ranges and your own policy files.
-
-That split is deliberate. A client guessing at those fields would be a number this product
-did not earn, and a stale copy of the catalog in a customer's process would quietly
-disagree with their own dashboard.
+The client sends the raw user agent, the path, the status, the bytes, the response time and
+the source address. The server decides which agent it was, which operator runs it, what the
+crawl was for, whether it was verified, and whether robots.txt allowed it. It uses the full
+catalog, the operator's published ranges and your own policy files. A client with an old
+copy of the catalog would otherwise disagree with the dashboard.
 
 The source address goes up so the server can check it against published ranges. Micaforge
 stores only a salted, rotating hash of it. The raw address is never written down.
@@ -222,5 +211,5 @@ x-micaforge-signature: t=1787306400,v1=9f0c…
 A `t` more than five minutes from the server's clock is refused, so keep the shipping
 host's clock in sync.
 
-If you are writing your own shipper rather than using either of these, that is the whole
-protocol; the payload shape is in [the events API](/docs/api/events-api).
+You can write your own shipper with this protocol. The payload shape is in [the events
+API](/docs/api/events-api).

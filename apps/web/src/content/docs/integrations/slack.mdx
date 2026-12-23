@@ -15,14 +15,14 @@ nothing Slack sends is acted on.
 
 ## What it does
 
-- **Answers questions.** A question in Slack goes to the [AI analyst](/docs/dashboard/ask-ai),
+- Answers questions. A question in Slack goes to the [AI analyst](/docs/dashboard/ask-ai),
   which runs the dashboard's own queries against the linked site. A mention or a direct
   message is answered in a thread; a `/micaforge` command is answered in the channel.
-- **Reports today.** `stats` replies with today's visitors, pageviews, AI crawler fetches and
+- Reports today. `stats` replies with today's visitors, pageviews, AI crawler fetches and
   AI-answer visits, straight from the store, with no model involved.
-- **Posts what changed.** Every new [investigation](/docs/dashboard/insights) on the site is
+- Posts what changed. Every new [investigation](/docs/dashboard/insights) on the site is
   posted to each linked channel, and each update to it goes into the same thread.
-- **Takes feedback.** `feedback` files a report with the people who run this install. See
+- Takes feedback. `feedback` files a report with the people who run this install. See
   [feedback](/docs/api/feedback).
 
 ## Commands
@@ -39,9 +39,9 @@ nothing Slack sends is acted on.
 
 Two more ways to ask, both answered in a thread:
 
-- **Mention the app** in a channel it is a member of:
+- Mention the app in a channel it is a member of:
   `@Micaforge which sources sent the most visitors this week?`
-- **Send it a direct message.** A direct message with the app is a channel like any other,
+- Send it a direct message. A direct message with the app is a channel like any other,
   so link it with a code first, and you can ask about a site without posting in public.
 
 The commands are the same on [Discord](/docs/integrations/discord) and
@@ -49,11 +49,11 @@ The commands are the same on [Discord](/docs/integrations/discord) and
 
 ## Before you start
 
-- **The install must be reachable from the internet over HTTPS**, because Slack calls it.
+- The install must be reachable from the internet over HTTPS, because Slack calls it.
   A laptop on `MICAFORGE_DOMAIN=:80` cannot receive Slack's requests.
-- **`MICAFORGE_PUBLIC_URL` must be the public address.** The two URLs you paste into Slack
+- `MICAFORGE_PUBLIC_URL` must be the public address. The two URLs you paste into Slack
   are built from it, and Site setup → Chat apps shows them ready to copy.
-- **Questions need the AI analyst.** Without `MICAFORGE_LLM_BASE_URL` and
+- Questions need the AI analyst. Without `MICAFORGE_LLM_BASE_URL` and
   `MICAFORGE_LLM_MODEL`, the app still links channels, reports `stats` and posts
   investigations, but it cannot answer a question. See
   [configuring a model](/docs/dashboard/ask-ai#configuring-a-model).
@@ -176,13 +176,13 @@ simpler and needs no variables on the server:
 
 ## What leaves the server
 
-- **To the model provider:** the question, the site's domain and name, the aggregate query
+- To the model provider: the question, the site's domain and name, the aggregate query
   results the model asked for (visitors per source, fetches per page and the like), and the
   answer it writes.
   Visitor ids and identified ids are never sent to the model.
-- **To Slack:** answers, `stats` replies, confirmations, and the investigation messages for
+- To Slack: answers, `stats` replies, confirmations, and the investigation messages for
   linked channels.
-- **From Slack:** the text of `/micaforge` commands, of messages that mention the app, and of
+- From Slack: the text of `/micaforge` commands, of messages that mention the app, and of
   direct messages to the app. The four scopes above give the app nothing else: it cannot
   read the other messages in a channel.
 

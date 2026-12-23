@@ -6,17 +6,16 @@ order: 11
 updated: 2026-10-08
 ---
 
-Content blockers work from lists of hostnames. Serve the tracker and its endpoint from
-your own domain and there is no third-party host to block, because there is no third
-party: on a self-hosted install the data was never leaving your infrastructure anyway.
+Content blockers work from lists of hostnames. If you serve the tracker and its endpoint
+from your own domain, there is no third-party host to block.
 
-Two things have to be proxied, and the second is the one people forget.
+You have to proxy two paths:
 
 - `GET /mf.js`: the tracker file
 - `POST /api/track`: where it sends hits
 
-Proxying only the script gets you a tracker that loads and then reports to a hostname the
-blocker already has on its list.
+If you proxy only the script, the tracker loads and then reports to a hostname the blocker
+already has on its list.
 
 The tracker's plugins (web vitals, error capture, frustration signals, form submissions,
 404 pages, click tags, copies) are served under the second path, at `/api/track/p/<name>.js`,
@@ -103,10 +102,11 @@ you renamed.
 ## What proxying does not do
 
 It does not hide anything from the reader: the request is still visible in their network
-tab, still cookieless, and still carries no personal data. It removes a hostname from a
-blocklist, and it removes one DNS lookup and one TLS handshake from your page load. It
-does not make blocked traffic reappear retroactively, and it is not a way around a
-reader's `optOut()`: that is checked in the tracker, not on the network.
+tab, still cookieless, and still carries no personal data. It does not bring back traffic
+that was already blocked. It does not bypass a reader's `optOut()`, because the tracker
+checks that itself.
+
+It also removes one DNS lookup and one TLS handshake from your page load.
 
 ## Caching
 

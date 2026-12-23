@@ -33,25 +33,23 @@ One `error` event per failure, with the error's type as its name and these prope
 | `handled` | `false`: it reached the page uncaught. |
 | `release` | Your `data-release`, when set. |
 
-The page is the event's own URL, so [`data-mask` and `data-strip-query`](/docs/tracking/sampling-and-masking)
-apply to it exactly as they do to a pageview. Before anything is sent, the query string is
-removed from every URL in the file name and the stack, and anything shaped like an email
-address in the message or the stack is replaced with `[email]`. An error message is free
-text and can hold whatever the failing code had in hand.
+The page is the event's own URL, so [`data-mask` and
+`data-strip-query`](/docs/tracking/sampling-and-masking) apply to it as they do to a
+pageview. Before anything is sent, the query string is removed from every URL in the file
+name and the stack, and anything shaped like an email address in the message or the stack is
+replaced with `[email]`. An error message is free text and can hold anything.
 
 ## What is not sent, and why
 
-- **The same error twice on one page.** A loop that throws the same `TypeError` sixty
-  times a second is reported once per page view. A client-side navigation to another path
-  starts a new page view.
-- **More than ten errors per page view.** A page that has gone badly wrong costs a
-  bounded number of hits.
-- **Errors raised inside a browser extension.** Your users' extensions are not your code.
+- The same error twice on one page: a loop that throws the same `TypeError` sixty times
+  a second is reported once per page view. A client-side navigation to another path starts a
+  new page view.
+- More than ten errors per page view: after that, the plugin stops reporting.
+- Errors raised inside a browser extension: you cannot fix those.
 - **A bare `Script error.`** Browsers hide the message, file and stack of an error in a
-  script served from another origin. With nothing in it there is nothing to fix. Serve the
-  script with `crossorigin="anonymous"` and a matching CORS header and the real error
-  arrives instead.
-- **The ResizeObserver loop notice**, which browsers raise for layouts that work.
+  script served from another origin. Serve the script with `crossorigin="anonymous"` and a
+  matching CORS header and the real error arrives instead.
+- The ResizeObserver loop notice, which browsers raise for layouts that work.
 
 ## How errors are grouped
 
@@ -67,13 +65,12 @@ the pages, browsers and systems it fired on, a chart of when it fired, and the s
 it happened in.
 
 A group can be marked **resolved** or **ignored**. A resolved group that fires again after
-it was resolved reads as open again, because a fix that did not hold is what the screen
-exists to show. An ignored group stays ignored.
+it was resolved reads as open again. An ignored group stays ignored.
 
 ## Reporting errors you catch yourself
 
-Errors your code catches never reach `window.onerror`. Report the ones you care about as
-custom events, and keep the same two rules the plugin keeps:
+Errors your code catches never reach `window.onerror`. Report them as custom events. Cut the
+message, and throw the error again:
 
 ```js
 try {

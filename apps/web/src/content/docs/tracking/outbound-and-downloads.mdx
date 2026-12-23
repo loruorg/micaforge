@@ -41,16 +41,15 @@ reported as outbound.
 The event arrives as `outbound` with the destination URL as the event name. Turn it off
 with `data-outbound="false"`.
 
-A link that is both a file and outbound is reported as a download. Files are the more
-specific fact.
+A link that is both a file and outbound is reported as a download.
 
 ## Form submissions
 
 Off by default. With `data-forms` on, a submit is reported as a `form` event named after
 the form's `id` or `name`.
 
-**Field values never leave the page.** The listener reads two attributes off the form
-element and nothing else. There is no code path in the tracker that can read an input.
+Field values never leave the page. The listener reads two attributes off the form element
+and nothing else.
 
 ## Doing it by hand
 
@@ -61,8 +60,7 @@ behind a signed URL. Report those yourself:
 micaforge.track("download", { file: "spec-v2.pdf", source: "sidebar" });
 ```
 
-A custom event is the right shape here: it lands under Events with its properties intact,
-rather than pretending to be a click that never happened.
+The event appears under Events with its properties.
 
 ## In the reports
 

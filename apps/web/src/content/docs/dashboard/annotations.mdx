@@ -7,8 +7,8 @@ updated: 2026-10-08
 ---
 
 An annotation is a note pinned to a time on a site's traffic chart: "pricing page launched",
-"outage 14:00 to 15:30", "newsletter sent". Months later, it is the answer to "what happened here?"
-that nobody remembers.
+"outage 14:00 to 15:30", "newsletter sent". Months later, it tells you what happened on that
+day.
 
 Annotations belong to the site. Everyone who can read the site sees them; anyone with the
 `member` role can write, edit and delete them.
@@ -16,21 +16,19 @@ Annotations belong to the site. Everyone who can read the site sees them; anyone
 ## Your annotations and the automatic notes
 
 The chart already writes a few notes of its own, read off the data: the steepest rise, the
-steepest fall, a peak that runs off the scale. Those are computed each time the chart draws,
-they are never stored, and they cannot say anything the data does not.
+steepest fall, a peak that runs off the scale. Those are computed each time the chart draws
+and are never stored.
 
-Annotations are the other kind. A person, a script or an agent wrote them, they are stored,
-and they carry what the data cannot know: why. The chart draws the two differently, so they
-never read as the same kind of claim: an annotation is a dashed line with a flag, an
-automatic note is a dot with a dotted leader.
+A person, a script or an agent writes an annotation, to say why something happened, and it
+is stored. The chart draws the two differently: an annotation is a dashed line with a flag,
+an automatic note is a dot with a dotted leader.
 
 ## Adding one
 
 Annotations are drawn on the main chart of the **Dashboard** screen. Two ways to add one:
 
-- **Click the chart** at the moment you want to note. The form opens with that time filled
-  in.
-- **Choose Add annotation** above the chart and enter the time yourself.
+- Click the chart at the moment you want to note. The form opens with that time filled in.
+- Choose **Add annotation** above the chart and enter the time yourself.
 
 Then write the note, up to 280 characters, and set the rest if you need it:
 
@@ -41,9 +39,8 @@ Then write the note, up to 280 characters, and set the rest if you need it:
 | Colour | `neutral` (the default), `green` or `red`. |
 | Category | Optional, up to 40 characters: `release`, `campaign`, `incident`, or your own word. |
 
-Green and red are for what you would call good or bad news. There is no blue and no orange:
-in this product blue always means people and orange always means AI, and a note may not
-borrow either.
+Green and red are for what you would call good or bad news. There is no blue and no orange,
+because blue always means people and orange always means AI.
 
 An annotation is placed on the point of the chart that holds its time, so the same note
 lands on the right day at a 90-day range and on the right hour at 24 hours. The chart shows

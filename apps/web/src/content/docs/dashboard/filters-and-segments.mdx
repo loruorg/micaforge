@@ -63,9 +63,9 @@ these" without a group.
 `props.<key>` and `flag.<key>` are open: any property you have ever sent is filterable by
 name.
 
-`channel` is where this product differs from its neighbours. Its values are `direct`,
-`search`, `answer_engine`, `social`, `referral`, `email`, `paid` and `internal`. The
-second of those is a first-class sibling of `search`, not a slice of `referral`.
+The values of `channel` are `direct`, `search`, `answer_engine`, `social`, `referral`,
+`email`, `paid` and `internal`. Visits from AI answers are in `answer_engine`, not in
+`referral`.
 
 ## The audience is not a filter
 
@@ -73,9 +73,8 @@ second of those is a first-class sibling of `search`, not a slice of `referral`.
 which table is being read, so it cannot be expressed as a condition on a column.
 
 Agent dimensions only mean something with `audience=agent`, and human ones only with
-`audience=human`. Asking for a bounce rate on crawlers returns no value rather than a
-zero, because a crawler has no session to bounce out of and a zero there would read as a
-measurement.
+`audience=human`. A bounce rate on crawlers returns no value, because a crawler has no
+session.
 
 ## Segments
 
@@ -86,15 +85,15 @@ everywhere, and can be shared with the rest of the team or kept to yourself.
 GET /api/stats/pages?site=1&range=30d&segment=<id>
 ```
 
-A segment passed on a request is merged into the filters on that request, so a saved
-segment plus one ad-hoc condition is the normal way to work.
+A segment passed on a request is merged into the filters on that request, so you can combine
+a saved segment with other conditions.
 
-Segments worth having on a documentation site:
+Useful segments for a documentation site:
 
-- **Answer-engine readers**: `channel is answer_engine`
-- **Training crawls**: `audience=agent` with `purpose is training`
-- **Disallowed fetches**: `audience=agent` with `robots_allowed is 0`
-- **The docs**: `pathname starts_with /docs`
+- Answer-engine readers: `channel is answer_engine`
+- Training crawls: `audience=agent` with `purpose is training`
+- Disallowed fetches: `audience=agent` with `robots_allowed is 0`
+- The docs: `pathname starts_with /docs`
 
 ## Time
 
@@ -102,5 +101,4 @@ The window is not a filter either. Every request takes either `start` and `end`,
 `range` of `today`, `yesterday`, `24h`, `7d`, `30d`, `90d`, `12mo`, `mtd`, `ytd` or `all`,
 plus a `tz` and an optional `compare` of `previous` or `year`.
 
-Comparison runs the same query twice with everything else held identical, so a delta can
-only ever be a change in the data and never a change in the question.
+Comparison runs the same query twice and changes only the window.

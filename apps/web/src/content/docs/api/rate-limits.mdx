@@ -6,24 +6,20 @@ order: 5
 updated: 2026-10-08
 ---
 
-Limits exist to bound a broken loop, not to police traffic. They are counted in fixed
-windows in Valkey, keyed per site and per salted address digest: the limiter holds no
-address either.
+Limits stop a broken loop. They are counted in fixed windows in Valkey, keyed per site and
+per salted address digest: the limiter holds no address either.
 
 ## Ingest
 
-**600 hits per minute, per site, per address.** Deliberately generous: a documentation site
-behind one corporate NAT is a legitimate source of hundreds of hits a minute, and
-throttling it would delete real readers.
+The limit is 600 hits per minute, per site, per address. It is this high because the readers
+behind one corporate NAT can send hundreds of hits a minute.
 
-Over the limit, `POST /api/track` still answers `204 No Content` and the hit is dropped. A
-tracker must never learn anything it could leak, and a page must never be told its
-analytics failed: an accepted hit and a dropped one look identical from the browser, on
-purpose.
+Over the limit, `POST /api/track` still answers `204 No Content` and the hit is dropped.
+From the browser, an accepted hit and a dropped one look the same.
 
-**`POST /api/log/edge` is different.** It answers `429` with `Retry-After: 60`, because a
-shipper being throttled needs to know and there is no page to protect. Both the shipper and
-the server SDK back off and retry on a 429 without being told.
+`POST /api/log/edge` answers `429` with `Retry-After: 60`, so that a shipper knows it is
+throttled. Both the shipper and the server SDK back off and retry on a 429 without being
+told.
 
 Two size limits sit alongside: 200 payloads per `/api/track/batch` call, and 500 rows per
 array per `/api/log/edge` call, inside a 2 MB body.
@@ -48,8 +44,7 @@ Each code also dies after five wrong guesses.
 The analytics endpoints are not rate limited today. They are authenticated, they are bounded
 by what a key can reach, and a self-hosted install is answering only to its own operator.
 
-That is a statement about how it is built, not a promise to keep forever: if you are
-building something that hammers the read API, build it to handle a `429` anyway.
+This may change, so handle a `429` in code that calls the read API often.
 
 ## AI questions and feedback
 
@@ -59,8 +54,7 @@ building something that hammers the read API, build it to handle a `429` anyway.
 | [Feedback](/docs/api/feedback) reports | 20 per hour per reporter. |
 
 Both answer `429 rate_limited`, and the AI limit sends `Retry-After` with it. A question
-costs a call to a model the operator pays for or runs, which is why it has a budget when the
-reads have none.
+costs a call to a model the operator pays for or runs.
 
 ## What a limited response looks like
 
@@ -76,11 +70,10 @@ Retry-After: 60
 Branch on `error.code`, honour `Retry-After`, and back off exponentially with jitter after
 that. Both shipped clients do.
 
-## Staying under them without trying
+## How to stay under the limits
 
-- **Batch instead of looping.** One call with fifty rows, not fifty calls.
-- **Let the SDK hold the queue.** The server SDK sends on a 200 ms window or at 50 queued
+- Batch instead of looping. One call with fifty rows, not fifty calls.
+- Let the SDK hold the queue. The server SDK sends on a 200 ms window or at 50 queued
   hits, whichever comes first. Nothing is awaited on your request path.
-- **Cache reads that feed a dashboard.** A page refreshing an overview every second is
-  asking one question 60 times a minute, and the answer changes on the minute at best.
-- **Export instead of paging.** A whole table is one `export.csv`, not two hundred pages.
+- Cache reads that feed a dashboard. The figures change once a minute at most.
+- Export instead of paging. A whole table is one `export.csv`, not two hundred pages.

@@ -7,7 +7,8 @@ updated: 2026-12-12
 ---
 
 `.env.example` in the repository is the complete inventory: every variable, once, with what
-reads it. If a variable is not in that file, nothing reads it. This page is the tour.
+reads it. If a variable is not in that file, nothing reads it. This page explains the main
+ones.
 
 `docker compose` reads `.env` automatically. So does `cargo run`, through dotenvy. Keep it
 out of version control: it holds the key every other key is derived from.
@@ -43,9 +44,9 @@ MICAFORGE_DASHBOARD_URL=https://analytics.example.com
 ```
 
 Both must be addresses a browser can reach, not the address the server binds. They are
-printed into invitation emails, share links and the tracking snippet, so a wrong value here
-is a snippet that silently sends nothing. They are two variables because a managed install
-can serve the dashboard from a CDN and the API from elsewhere.
+printed into invitation emails, share links and the tracking snippet, so with a wrong value
+here the snippet sends nothing. They are two variables because a managed install can serve
+the dashboard from a CDN and the API from elsewhere.
 
 ## Stores
 
@@ -62,9 +63,8 @@ MICAFORGE_CLICKHOUSE_PASSWORD=
 MICAFORGE_REDIS_URL=redis://127.0.0.1:6379
 ```
 
-ClickHouse takes its database and credentials separately rather than folded into the URL,
-because the driver does. Valkey speaks the Redis wire protocol, so the scheme stays
-`redis://`.
+ClickHouse takes its database and credentials separately, because the driver does. Valkey
+speaks the Redis wire protocol, so the scheme stays `redis://`.
 
 Postgres memory is tuned for a 4 GB machine shared with ClickHouse:
 `POSTGRES_SHARED_BUFFERS`, `POSTGRES_EFFECTIVE_CACHE_SIZE`, `POSTGRES_WORK_MEM`,
@@ -98,8 +98,8 @@ ClickHouse is away, for a restart or an upgrade. The server keeps retrying and l
 until the buffer is full; then it drops the oldest rows and logs how many. Six tables, so the
 worst case is six times the value.
 
-`MICAFORGE_SELF_HOSTED` gates no feature, because there are none to gate. It selects the
-admin surface and guarantees no outbound call at runtime.
+`MICAFORGE_SELF_HOSTED` does not turn any feature off. It selects the admin surface and
+guarantees no outbound call at runtime.
 
 `MICAFORGE_WORKER_CONCURRENCY` is how many background jobs run at once: crawls, imports,
 scheduled reports, alert evaluation. Two is right for a 4 GB VPS, where the ingest path must
@@ -112,9 +112,8 @@ MICAFORGE_RETENTION_DAYS=0
 MICAFORGE_REPLAY_RETENTION_DAYS=30
 ```
 
-`0` means forever, and forever is the default: an analytics tool that quietly deleted
-history because a variable was unset would be indefensible. See
-[data retention](/docs/privacy/data-retention).
+`0` means forever, and it is the default. See [data
+retention](/docs/privacy/data-retention).
 
 ## Geography, off by default
 
@@ -156,12 +155,10 @@ MICAFORGE_MAIL_FROM=Micaforge <noreply@example.com>
 
 Cloudflare wins when both of its variables are set, then SMTP, then nothing. Setting only
 one of the two Cloudflare variables stops the server at boot and names the one that is
-missing, rather than quietly falling back. The `From` address must be on a domain your
-provider lets you send from.
+missing. The `From` address must be on a domain your provider lets you send from.
 
-With no transport every email path degrades instead of failing: invitations become links you
-copy from the dashboard, scheduled reports do not run, and a sign-in code is one the
-operator prints on the host:
+With no transport, invitations become links you copy from the dashboard, scheduled reports
+do not run, and a sign-in code is one the operator prints on the host:
 
 ```sh
 docker compose exec micaforge micaforge-server sign-in-code you@example.com
@@ -221,8 +218,8 @@ registry path they are pulled, at `MICAFORGE_VERSION`. `./install.sh --version 1
 all three for you.
 
 The stores are pinned to a major version (Postgres, Valkey) or an LTS line (ClickHouse), so
-a pull brings patch releases and never a format change. ClickHouse cannot be downgraded
-once it has written data: move that line on purpose, after `./backup.sh`.
+a pull brings patch releases and never a format change. ClickHouse cannot be downgraded once
+it has written data, so run `./backup.sh` before you change that line.
 
 Moving `HTTP_PORT` off 80 breaks certificate issuance: ACME's HTTP-01 challenge needs port
 80 reachable on the standard port.
@@ -363,9 +360,8 @@ MICAFORGE_TELEGRAM_BOT_TOKEN=          # from BotFather
 MICAFORGE_TELEGRAM_WEBHOOK_SECRET=     # 1 to 256 of A-Z a-z 0-9 _ -
 ```
 
-Each platform is on when all of its variables are set and off when none are. Half a platform
-is refused at boot, with the missing variable named, rather than left to fail every request
-with a signature error nobody can trace back to a typo:
+Each platform is on when all of its variables are set and off when none are. If only some
+are set, the server stops at boot and names the missing variable:
 
 | Platform | Variables, all or none |
 | --- | --- |

@@ -19,10 +19,10 @@ Keep only a share of visitors:
 The value is a percentage from `0` to `100`. Absent, or `100`, keeps everyone; `0` sends
 nothing.
 
-The choice is made in the browser, once per visitor and day, and it is deterministic: the
-tracker hashes today's local date and the browser's own user agent, and a visitor whose
-hash falls inside the rate is kept for the whole day, on every page. Tomorrow is drawn
-again. Nothing is stored for this, and the inputs never leave the page.
+The choice is made in the browser, once per visitor and day. The tracker hashes today's
+local date and the browser's own user agent, and a visitor whose hash falls inside the rate
+is kept for the whole day, on every page. Tomorrow is drawn again. Nothing is stored for
+this, and the inputs never leave the page.
 
 Every hit from a sampled visitor carries the rate (`sr` in the payload), and the server
 keeps it on each row. The figures are counted, never scaled up: a report over a sampled

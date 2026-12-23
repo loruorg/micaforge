@@ -1,6 +1,6 @@
 ---
 title: "Backups"
-description: "Two stores, two methods, and the restore drill that ships beside them."
+description: "How backup.sh saves Postgres and ClickHouse, and how to restore both."
 group: "self-hosting"
 order: 4
 updated: 2026-08-22
@@ -11,38 +11,36 @@ updated: 2026-08-22
 ./backup.sh --dir /mnt/backups --keep 14
 ```
 
-Everything lands in one dated directory, together with a `RESTORE.md` written for exactly
-what is in it. A backup whose restore procedure lives somewhere else is a backup nobody has
-tested.
+Everything lands in one dated directory, together with a `RESTORE.md` that says how to
+restore what is in it.
 
 ## Two stores, two methods
 
 **Postgres** is dumped with `pg_dump` in custom format: users, organisations, sites, goals,
-funnels, dashboards, API keys, the agent catalog. Small, and the part that cannot be
-recomputed.
+funnels, dashboards, API keys, the agent catalog. The dump is small, and nothing can
+recompute this data.
 
 **ClickHouse** is frozen with `ALTER TABLE … FREEZE` and the result tarred. Freeze makes
-hard links to the parts, so it costs almost nothing and copies nothing twice; the tar is the
-only real read. Every event table is partitioned by month, so all but the current month is
-immutable and the same bytes come out every time.
+hard links to the parts, so it is fast and copies nothing twice. Every event table is
+partitioned by month, so all but the current month stay the same from one backup to the
+next.
 
 The stack has to be running for a backup: `FREEZE` is a server command.
 
-## What is deliberately not in the backup
+## What is not in the backup
 
 `.env`, and therefore `MICAFORGE_SECRET_KEY_BASE`.
 
 Sealed values inside the Postgres dump (TOTP secrets, SMTP credentials) can only be read
-with that key. Putting it in the same directory as the data it protects would mean one
-stolen tarball is a total compromise.
+with that key. If the key were in the same directory as the data, one stolen tarball would
+expose everything.
 
-Keep it in a password manager. Every recovery path assumes you have it, and none of them can
-recreate it.
+Keep it in a password manager. You need it for every recovery, and nothing can recreate it.
 
 ## Restoring
 
-The full drill is in the `RESTORE.md` beside each backup, written with your own container
-names and database names filled in. The shape of it:
+The full steps are in the `RESTORE.md` beside each backup, with your own container and
+database names filled in. In short:
 
 1. **Bring up an empty stack**. Postgres, ClickHouse and Valkey only. Not the server: it
    creates the ClickHouse schema on boot, and the schema in the backup is the one those
@@ -50,22 +48,20 @@ names and database names filled in. The shape of it:
 2. **Restore Postgres** by dropping and recreating the database, then `pg_restore --no-owner`.
 3. **Create the ClickHouse schema** from the `.sql` in the backup. Every statement is
    `CREATE … IF NOT EXISTS`, so it is safe to run twice.
-4. **Attach the frozen parts.** They are attached rather than copied, and ClickHouse names
+4. Attach the frozen parts. They are attached rather than copied, and ClickHouse names
    their directories after each table's UUID, so the drill maps them for you.
 5. **Start the server** and check `/api/health/ready`.
 
-Do it once, on a machine that does not matter, before you need it. The first restore should
-not happen on the day the disk failed.
+Test a restore once, on a spare machine, before you need it.
 
-## What to actually do
+## What to do
 
-- **Run it from cron**, daily, with `--keep 14`.
-- **Copy the directory off the machine.** A backup on the disk that failed is not a backup.
-- **Check the size trend.** A dump that suddenly halves is a signal.
-- **Keep the key separately**, and know where it is.
+- Run it from cron, daily, with `--keep 14`.
+- Copy the directory off the machine, because the disk can fail.
+- Watch the size. If a dump suddenly halves, find out why.
+- Keep the key separately, and know where it is.
 
 ## Retention is not a backup
 
-`MICAFORGE_RETENTION_DAYS` deletes old data on purpose. A backup keeps it despite the
-deletion. If your retention policy exists for legal reasons, your backup rotation has to
-match it, or the policy is theatre.
+`MICAFORGE_RETENTION_DAYS` deletes old data, but your backups still hold it. If your
+retention policy exists for legal reasons, your backup rotation has to match it.

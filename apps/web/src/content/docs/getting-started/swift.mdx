@@ -47,9 +47,8 @@ ingest key is a server secret: never put it in an app.
 ### Set the domain
 
 The server accepts a hit only when its address is on one of the site's own domains. That
-check is what stops a stranger who read your site id from writing into your numbers. An
-app has no address, so the SDK reports each screen as
-`https://<domain><pathPrefix>/<screen>`.
+check stops a stranger who read your site id from sending hits to it. An app has no address,
+so the SDK reports each screen as `https://<domain><pathPrefix>/<screen>`.
 
 Set `domain` to the site's domain, a subdomain of it, or a domain listed in the site's
 settings. Without it, the SDK uses the hostname of `host`, which works when your
@@ -82,9 +81,9 @@ sheet, is not counted twice.
 
 A screen is a pageview, with the screen's name as the page title. Each screen carries the
 time the previous one spent in the foreground, and going to the background reports the
-current screen's time, so engagement time means the same thing it means on the web.
-`revenue` sends `revenue` and `currency` as properties, where the server lifts them into
-the [revenue columns](/docs/tracking/revenue).
+current screen's time, so engagement time has the same meaning as on the web. `revenue`
+sends `revenue` and `currency` as properties, where the server lifts them into the [revenue
+columns](/docs/tracking/revenue).
 
 ## Offline and delivery
 
@@ -107,10 +106,10 @@ The request's user agent names the platform, as in `Mozilla/5.0 (iPhone; CPU iPh
 device type. It never carries your app's name: an app name with "bot" or "feed" in it
 would otherwise be filed as a crawler.
 
-As on the web, the visitor is a [daily hash](/docs/privacy/cookieless-identification) of
-the address and the user agent. Two phones on the same network with the same OS version
-count as one visitor that day, exactly as two identical browsers do. No identifier crosses
-apps, so App Tracking Transparency does not apply.
+As on the web, the visitor is a [daily hash](/docs/privacy/cookieless-identification) of the
+address and the user agent. Two phones on the same network with the same OS version count as
+one visitor that day, as two identical browsers do. No identifier crosses apps, so App
+Tracking Transparency does not apply.
 
 ## Options
 
@@ -143,11 +142,10 @@ let variant = flags.variant("pricing-test")
 ```
 
 Reads are synchronous, so a SwiftUI `body` can ask. They answer from the server's last
-evaluation, then from a ruleset you hand the client (`FlagOptions(rules:)`, decided on
-the device), then `bootstrap` values, then `fallback` rules. The local steps run the same
-evaluator as the server and the JavaScript SDKs, held to it by
-[one shared file of test vectors](/docs/tracking/feature-flags), which the Swift tests
-assert case by case.
+evaluation, then from a ruleset you hand the client (`FlagOptions(rules:)`, decided on the
+device), then `bootstrap` values, then `fallback` rules. The local steps run the same
+evaluator as the server and the JavaScript SDKs. The Swift tests check it against [one
+shared file of test vectors](/docs/tracking/feature-flags).
 
 The SDK stores no identifier, so an anonymous person is bucketed by a random id that lasts
 one launch. Pass `FlagOptions(subject:)` with an install id of your own for stable

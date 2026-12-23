@@ -27,10 +27,10 @@ in your own timezone, both included.
 
 ## What is recorded, and what is not
 
-- **Recorded:** the actor's id and name at the time, the action, the object's type, id and
+- Recorded: the actor's id and name at the time, the action, the object's type, id and
   name, the site, the changed fields, a keyed hash of the request's IP address, and the
   browser's user agent.
-- **Never recorded:** an IP address itself, an API key or ingest key, a share-link password,
+- Never recorded: an IP address itself, an API key or ingest key, a share-link password,
   an alert's webhook address, a report's recipient addresses, a TOTP secret, or any other
   credential. The log says that such a thing changed (a key was rotated, a link has a
   password, a report has three recipients) and keeps no value. An API key is named by its

@@ -14,8 +14,8 @@ properties, or when your framework has a router the tracker should follow explic
 npm install @micaforge/sdk
 ```
 
-MIT licensed, deliberately: the tracker is the part you embed in your own site, and
-embedding it must not reach into your code. The server is AGPL-3.0.
+The package is MIT licensed, so embedding it does not affect the licence of your own code.
+The server is AGPL-3.0.
 
 ## Starting it
 
@@ -164,5 +164,4 @@ you hand it changes.
 ## Do not run both
 
 If a page has the script tag, it does not also need `init()`. The SDK adopts the running
-tracker rather than starting a second one, so nothing breaks, but a second script tag
-genuinely would double every pageview. Pick one door.
+tracker, so nothing breaks. A second script tag would count every pageview twice.

@@ -11,7 +11,7 @@ need. On micaforge.com that is the team that runs the hosted service. On a self-
 install it is your own instance admins, and a report goes nowhere else unless you add a
 [feedback channel](#notifications).
 
-Four ways in, one list out.
+You can send one in four ways:
 
 | From | How |
 | --- | --- |
@@ -32,13 +32,13 @@ Four ways in, one list out.
 
 With it, the server records what it knows about where the report came from:
 
-- **the reporter:** the account, its email address and name; for an agent, the MCP client's
+- the reporter: the account, its email address and name; for an agent, the MCP client's
   name and the API key or OAuth connection it used; for a chat message, the platform and the
   sender
-- **the page URL**, which the dashboard always sends and an API caller may send as `page_url`
-- **the app version**, when the client sent one as `app_version`
-- **the user agent** of the request
-- **the organisation and site**, when the report is about one
+- the page URL, which the dashboard always sends and an API caller may send as `page_url`
+- the app version, when the client sent one as `app_version`
+- the user agent of the request
+- the organisation and site, when the report is about one
 
 Nothing else is attached: no screenshot, no session, no analytics data.
 
@@ -141,11 +141,11 @@ for what the issue says and how an agent may do it.
 
 Each new report is sent to:
 
-- **every instance admin, by email**, when the install sends mail
-- **a webhook**, when `MICAFORGE_FEEDBACK_WEBHOOK_URL` is set: a Slack incoming webhook, any
+- every instance admin, by email, when the install sends mail
+- a webhook, when `MICAFORGE_FEEDBACK_WEBHOOK_URL` is set: a Slack incoming webhook, any
   endpoint that accepts the same body, or a Discord webhook (recognised by its
   `discord.com` or `discordapp.com` host)
-- **a Telegram chat**, when `MICAFORGE_FEEDBACK_TELEGRAM_CHAT_ID` is set, sent by the
+- a Telegram chat, when `MICAFORGE_FEEDBACK_TELEGRAM_CHAT_ID` is set, sent by the
   install's [Telegram bot](/docs/integrations/telegram)
 
 All three are optional, and with none of them set a report still lands in the triage list.

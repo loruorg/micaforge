@@ -11,9 +11,8 @@ calls over time, the error rate, the median and 95th percentile handler time, th
 tools with their error rates, the clients that call it (Claude, Cursor, VS Code and the
 rest, by the name each client sends when it connects), and the slowest and failing calls.
 
-The measuring happens inside your server, because nothing else can see it: a call arrives
-over stdio or a long-lived HTTP stream, and only the handler knows how long it ran and how
-it ended.
+The measuring happens inside your server. A call arrives over stdio or a long-lived HTTP
+stream, and only the handler knows how long it ran and how it ended.
 
 ## Set it up
 
@@ -45,9 +44,8 @@ process.on("SIGTERM", () => void micaforge.shutdown().then(() => process.exit(0)
 ```
 
 It works with the official SDK's `McpServer` and its low-level `Server`, on stdio,
-Streamable HTTP and SSE. The SDK is not imported by `@micaforge/sdk-server`; your server is
-read structurally, so you keep the MCP SDK at the version you choose. A server that builds
-a new `McpServer` per session wraps each one.
+Streamable HTTP and SSE. `@micaforge/sdk-server` does not import the MCP SDK, so you keep
+the version you choose. A server that builds a new `McpServer` per session wraps each one.
 
 Calls are queued and sent in batches, like every other hit the server SDK sends, to
 `POST /api/log/mcp`, signed with the ingest key exactly as
@@ -70,14 +68,13 @@ failure to send never reaches your handler.
 | Sizes | The size in bytes of the arguments and of the result. |
 | Server | `serverInfo.name` and `serverInfo.version`, so one site can hold several servers. |
 
-**Never recorded:** argument values, results and error messages. A message is free text
-that a model or a user wrote into; the class and the code say what kind of failure it was.
-A raw session id is never stored either: on the Streamable HTTP transport it is what lets a
-client speak in an open session.
+Argument values, results and error messages are never recorded. The class and the code say
+what kind of failure it was. A raw session id is never stored either: on the Streamable HTTP
+transport it is what lets a client speak in an open session.
 
-### Arguments, on purpose
+### Recording arguments
 
-When the arguments are what you need to see, opt in:
+To record the arguments, opt in:
 
 ```ts
 instrumentMcpServer(server, {

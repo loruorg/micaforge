@@ -6,8 +6,7 @@ order: 2
 updated: 2026-10-09
 ---
 
-Every analytics read takes the same query string and returns the same envelope. Learn it
-once.
+Every analytics read takes the same query string and returns the same envelope.
 
 ```sh
 curl "https://analytics.example.com/api/stats/overview?site=1&range=30d&compare=previous" \
@@ -29,8 +28,8 @@ curl "https://analytics.example.com/api/stats/overview?site=1&range=30d&compare=
 | `audience` | `human`, `agent`, `all`. Default `human`. |
 | `limit`, `page` | Pagination, on the list endpoints. |
 
-`audience` is the parameter that makes this product what it is. The same question, the same
-window, the same filters, asked about the other readership.
+`audience` chooses who a request is about: people, AI agents or both. The window and the
+filters stay the same.
 
 ## The response
 
@@ -174,7 +173,7 @@ curl -G "https://analytics.example.com/api/stats/timeseries" \
   --data-urlencode 'filters=[{"dimension":"channel","op":"is","value":"answer_engine"},{"dimension":"pathname","op":"starts_with","value":"/docs"}]'
 ```
 
-The pages being taken with nothing coming back:
+The pages AI crawls without sending readers back:
 
 ```sh
 curl "https://analytics.example.com/api/citation-gap?site=1&range=30d" \
@@ -183,16 +182,12 @@ curl "https://analytics.example.com/api/citation-gap?site=1&range=30d" \
 
 ## Practical notes
 
-- **Both audiences, one call, is not a thing.** `audience=all` sums where summing is
-  honest and returns nothing where it is not: a crawler has no bounce rate, and a zero
-  there would read as a measurement.
-- **Comparisons run the query twice** with everything else identical, so a delta can only
-  be a change in the data.
-- **Absent is not zero.** A metric that cannot be computed comes back absent. Render it as
-  absent.
-- **Bulk belongs in the export.** For a full table, use `export.csv` rather than paging a
-  breakdown ten thousand rows at a time, and for every recorded row use the
-  [raw export](/docs/api/exporting-raw-data).
-- **A sample is counted, not scaled.** When a site sets `data-sample`, the figures are what
+- `audience=all` sums both audiences where that makes sense and returns nothing where it
+  does not. A crawler has no bounce rate, for example.
+- Comparisons run the query twice and change only the window.
+- A metric that cannot be computed comes back absent. Do not show it as zero.
+- For a full table, use `export.csv` rather than paging a breakdown ten thousand rows at a
+  time, and for every recorded row use the [raw export](/docs/api/exporting-raw-data).
+- A sample is counted, not scaled. When a site sets `data-sample`, the figures are what
   was recorded. `GET /api/stats/sampling` says whether a window holds sampled pageviews and
   at what rate, so a report built on the API can say so too.
