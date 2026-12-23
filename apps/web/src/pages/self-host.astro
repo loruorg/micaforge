@@ -24,14 +24,14 @@ const sections = [
   { id: "arch-h", label: "What is running" },
   { id: "need-h", label: "What you need" },
   { id: "memory-h", label: "Where the memory goes" },
-  { id: "limits-h", label: "The honest limits" },
+  { id: "limits-h", label: "Limits" },
   { id: "operate-h", label: "Operating it" },
 ];
 ---
 
 <Base
   title="Self-host · Micaforge"
-  description="One command, five containers, one 4 GB machine. What runs where, what it needs, and the honest limits of a single-VPS deployment."
+  description="One command, five containers, one 4 GB machine. What runs where, what it needs, and the limits of a single-VPS deployment."
   preloadMono={true}
 >
   <SiteHeader />
@@ -43,9 +43,8 @@ const sections = [
       <header class="mf-doc__head">
         <h1 class="mf-doc__title">One command, one machine</h1>
         <p class="mf-doc__lede">
-          The self-hosted build is the whole build: no feature gate, no community edition with
-          the good parts removed, and no outbound call at runtime for anything, including
-          geolocation.
+          The self-hosted build has every feature of the hosted service. It makes no outbound
+          call at runtime for anything, including geolocation.
         </p>
         <div class="mf-doc__meta">
           <span><strong>4 GB</strong> of RAM, two vCPUs</span>
@@ -72,12 +71,12 @@ cd micaforge
 ./install.sh --domain analytics.example.com --email you@example.com</code></pre>
         </div>
         <p class="sh-note">
-          It checks the machine, generates three secrets with <code>openssl</code>, writes{" "}
-          <code>.env</code> at mode 600, pulls the store images, builds the server, waits until
-          it reports healthy, and prints your dashboard address. Run it with no arguments to be
-          asked instead, or with <code>--no-tls</code> on a laptop. Running it twice is safe:
-          an existing <code>.env</code> is never overwritten, because the key inside it is the
-          key every stored secret is sealed with.
+          The installer checks the machine, generates three secrets with <code>openssl</code> and
+          writes <code>.env</code> at mode 600. Then it pulls the store images, builds the
+          server, waits until it reports healthy, and prints your dashboard address. Run it with
+          no arguments and it asks for the values. On a laptop, add <code>--no-tls</code>. You
+          can run it twice: it never overwrites an existing <code>.env</code>, because the key
+          in that file seals every stored secret.
         </p>
 
         <div class="mf-cmd">
@@ -110,17 +109,16 @@ cd micaforge
   --site 1 --key-file ingest.key /var/log/nginx/access.log</code></pre>
         </div>
         <p class="sh-note">
-          The third one is what makes the machines visible. Crawlers never run JavaScript, so
-          the snippet above will never see one; their fetches only exist in the access log of
-          the server that serves your site. Run the shipper beside it, or the Citation Gap has
-          only one of its two numbers. The dashboard's setup screen prints this command with
-          your site id and key already filled in.
+          This command counts AI crawlers. They never run JavaScript, so the snippet above cannot
+          see them. Their fetches are only in the access log of the server that serves your
+          site. Without the shipper, the Citation Gap has only one of its two numbers. The
+          dashboard's setup screen prints this command with your site id and key filled in.
         </p>
       </section>
 
       <!-- what runs where ─────────────────────────────────────────────────── -->
       <section class="sh-arch-sec" aria-labelledby="arch-h">
-        <h2 id="arch-h" class="sh-h">What is actually running</h2>
+        <h2 id="arch-h" class="sh-h">What is running</h2>
 
         <figure class="mf-fig">
           <div class="mf-arch">
@@ -196,9 +194,9 @@ cd micaforge
             </div>
           </div>
           <figcaption class="mf-fig__cap">
-            Five containers, one <code>docker compose</code> file, no message broker and no
-            second service to operate. The API, the tracker file and every background worker
-            live in the same Rust process, so there is one thing to restart and one log to read.
+            Five containers in one <code>docker compose</code> file, with no message broker. The
+            API, the tracker file and every background worker run in the same Rust process, so
+            there is one thing to restart and one log to read.
           </figcaption>
         </figure>
       </section>
@@ -209,65 +207,58 @@ cd micaforge
           <li>A machine with Docker, the Compose v2 plugin and <code>openssl</code>.</li>
           <li>
             <strong>4 GB of RAM and two vCPUs.</strong> That is the size the shipped
-            configuration is tuned for. The installer warns below 1.8 GB, and it is right to:
-            ClickHouse alone is capped at 1.4 GB, so under about 2 GB the kernel starts killing
-            things.
+            configuration is tuned for. The installer warns below 1.8 GB. ClickHouse alone is capped at 1.4 GB, so under
+            about 2 GB the kernel starts to kill processes.
           </li>
           <li>
             <strong>At least 5 GB of disk.</strong> The images are around 1.5 GB before a single
             event is stored.
           </li>
           <li>
-            For HTTPS: a domain whose DNS already points at the machine, and port 80 reachable
-            from the internet, because that is how the certificate is ordered.
+            For HTTPS: a domain whose DNS already points at the machine, and port 80 open to the
+            internet. The certificate is ordered through that port.
           </li>
         </ul>
         <p>
-          Nothing else. No account, no licence key, no phone-home, and no outbound request at
-          runtime, which is also why geography needs a MaxMind-compatible database on disk
-          rather than an API call.
+          You need no account and no licence key. The server makes no outbound request at
+          runtime, so locations need a MaxMind-compatible database on disk.
         </p>
 
         <h2 id="memory-h">Where the memory goes</h2>
         <p>
-          ClickHouse is the component that will notice a small machine first, and the shipped
-          configuration reflects that. Postgres holds identity, sites, goals, dashboards and the
-          job queue, all of which are small, and it is kept off the ingest path entirely: sites
-          are resolved from a one-minute in-process cache, policy files from a five-minute one.
-          A Postgres stall degrades the dashboard; it does not stop collection.
+          ClickHouse is the first component to run short on a small machine, and the shipped
+          configuration is tuned for that. Postgres holds identity, sites, goals, dashboards and
+          the job queue, all of which are small. Ingest does not wait for Postgres: sites come
+          from a one-minute in-process cache and policy files from a five-minute one. When
+          Postgres stalls, the dashboard degrades and collection continues.
         </p>
         <p>
-          Accepting a hit is a parse, a classify, an enrich and a push into an in-memory queue.
-          The writer runs one lane per table, each with its own buffer, so a pathological replay
-          payload cannot delay a pageview and a failing insert on one table cannot stall
-          another.
+          To accept a hit, the server parses, classifies and enriches it, then pushes it into an
+          in-memory queue. The writer runs one lane per table, each with its own buffer. An
+          oversized replay payload cannot delay a pageview, and a failing insert on one table
+          cannot stall another.
         </p>
 
-        <h2 id="limits-h">The honest limits</h2>
-        <p>
-          A single VPS is the shape of this deployment, and there are things it is not.
-        </p>
+        <h2 id="limits-h">Limits</h2>
         <dl>
           <dt>There is no cluster</dt>
           <dd>
-            No multi-node deployment, no sharded ClickHouse, no horizontal scale-out, and
-            nothing in the compose file pretending otherwise. The API and ingest paths are
-            stateless apart from the writer's in-memory queue, so more than one server against
-            shared stores is architecturally plausible. It has not been built or tested, and
-            this page is not going to describe a deployment nobody has run.
+            There is no multi-node deployment, no sharded ClickHouse and no horizontal scale-out.
+            The API and ingest paths are stateless apart from the writer's in-memory queue, so
+            more than one server against shared stores could work. Nobody has built or tested
+            that.
           </dd>
-          <dt>Replay is the disk outlier</dt>
+          <dt>Replay uses the most disk</dt>
           <dd>
-            One recorded session outweighs a month of events, which is why it has a retention
-            clock of its own, defaulting to thirty days. Events default to keeping everything.
+            One recorded session outweighs a month of events, so replay has its own retention
+            setting, thirty days by default. Events are kept forever by default.
           </dd>
-          <dt>No bytes-per-event figure is offered</dt>
+          <dt>There is no bytes-per-event figure</dt>
           <dd>
-            This project has not measured one, so quoting one would be an invention. Two weeks
-            of your own traffic, read from the usage endpoint and the ClickHouse volume, is a
-            better forecast than anyone else's benchmark.
+            We have not measured one. To forecast disk use, record two weeks of your own
+            traffic, then read the usage endpoint and the size of the ClickHouse volume.
           </dd>
-          <dt>Mail is optional, and degrades rather than fails</dt>
+          <dt>Mail is optional</dt>
           <dd>
             With no mail transport, invitations become links you copy by hand, sign-in codes come
             from <code>micaforge-server sign-in-code</code>, and scheduled reports do not run.
@@ -275,13 +266,12 @@ cd micaforge
           </dd>
           <dt>The store images are not pinned for you</dt>
           <dd>
-            The defaults use <code>latest-alpine</code>, which is convenient for a first run and
-            is not a version. Pin them in <code>.env</code> before you depend on the install.
+            The defaults use <code>latest-alpine</code>, which is not a fixed version. Pin them in <code>.env</code> before you depend on the install.
           </dd>
           <dt>Backups are yours</dt>
           <dd>
-            <code>./backup.sh</code> exists and works. Nobody is running it for you, and nobody
-            is watching the disk.
+            Run <code>./backup.sh</code> on a schedule and watch the disk yourself. Nothing does
+            either for you.
           </dd>
           <dt>It is new</dt>
           <dd>
@@ -294,8 +284,8 @@ cd micaforge
         <div class="mf-note">
           <div class="mf-note__head"><IconAlert size={18} />Close registration after your first account</div>
           <p>
-            An open signup form on a reachable dashboard is how a self-hosted install acquires
-            strangers. Create your account, then set{" "}
+            While registration is open, anyone who can reach the dashboard can sign up. Create your
+            account, then set{" "}
             <code>MICAFORGE_DISABLE_REGISTRATION=true</code> and bring the server back up.
           </p>
         </div>

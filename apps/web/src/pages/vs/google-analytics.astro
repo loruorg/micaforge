@@ -24,7 +24,7 @@ const rows: { q: string; cells: [Cell, Cell] }[] = [
     q: "Price",
     cells: [
       { s: "yes", w: "Free to self-host, AGPL-3.0", n: "Self-hosted: you pay for the machine, nothing is metered. Hosted: free up to 10,000 events a month, paid plans from $19." },
-      { s: "yes", w: "Free at most volumes", n: "Analytics 360 is the paid tier. For most sites GA4 costs nothing, and that is a real advantage." },
+      { s: "yes", w: "Free at most volumes", n: "Analytics 360 is the paid tier. For most sites GA4 costs nothing." },
     ],
   },
   {
@@ -38,20 +38,20 @@ const rows: { q: string; cells: [Cell, Cell] }[] = [
     q: "Access to raw events",
     cells: [
       { s: "yes", w: "Direct", n: "Query ClickHouse yourself, or use the stats API, the query console or CSV." },
-      { s: "partial", w: "Through BigQuery", n: "The export is genuinely good, and it is how serious GA4 work is done. It is also a second product to learn and to pay for at volume." },
+      { s: "partial", w: "Through BigQuery", n: "The export is good, and most serious GA4 analysis uses it. It is a second product to learn, and you pay for it at volume." },
     ],
   },
   {
     q: "Cookies and consent",
     cells: [
       { s: "yes", w: "None set, none read", n: "A daily-rotating salted hash, no raw IP at rest, so there is nothing to ask consent for." },
-      { s: "no", w: "First-party cookies", n: "Which is why the consent banner exists, and why your totals are shaped by who accepted it." },
+      { s: "no", w: "First-party cookies", n: "They need a consent banner, and your totals depend on who accepted it." },
     ],
   },
   {
     q: "How a session ends",
     cells: [
-      { s: "yes", w: "Thirty minutes idle", n: "That rule and nothing else." },
+      { s: "yes", w: "Thirty minutes idle", n: "There is no other rule." },
       { s: "partial", w: "Idle, midnight, campaign", n: "GA4 also restarts a session at midnight and on a campaign change, so it usually reports more sessions than this will." },
     ],
   },
@@ -59,21 +59,21 @@ const rows: { q: string; cells: [Cell, Cell] }[] = [
     q: "Known bots",
     cells: [
       { s: "yes", w: "Named and kept", n: "Their own table, excluded from the human report by default and never deleted." },
-      { s: "no", w: "Dropped, silently", n: "Google documents automatic exclusion of known bots and spiders. There is nothing to switch on and nothing to read afterwards." },
+      { s: "no", w: "Dropped", n: "Google documents automatic exclusion of known bots and spiders. GA4 does not report what it excluded." },
     ],
   },
   {
     q: "Fetches by AI crawlers",
     cells: [
       { s: "yes", w: "Counted, from your log", n: "Operator, purpose, verification, robots verdict, per fetch." },
-      { s: "no", w: "Structurally invisible", n: "GA4 is a JavaScript tag. A crawler does not run one, so no configuration of GA4 can see this. It is not a gap in the product; a tag is the wrong tool for this measurement." },
+      { s: "no", w: "Cannot be seen", n: "GA4 is a JavaScript tag, and a crawler does not run one. No GA4 setting changes that." },
     ],
   },
   {
     q: "Citation Gap per URL",
     cells: [
       { s: "yes", w: "Yes" },
-      { s: "no", w: "No", n: "Half the arithmetic is missing, so the ratio cannot be built even in BigQuery." },
+      { s: "no", w: "No", n: "GA4 has no crawl counts, so you cannot build the ratio even in BigQuery." },
     ],
   },
   {
@@ -86,29 +86,29 @@ const rows: { q: string; cells: [Cell, Cell] }[] = [
   {
     q: "History kept",
     cells: [
-      { s: "yes", w: "Forever, by default", n: "Retention is a setting, and its default is to keep everything. Deleting history because a variable was unset would be indefensible." },
+      { s: "yes", w: "Forever, by default", n: "Retention is a setting, and its default is to keep everything." },
       { s: "partial", w: "Capped by a setting", n: "Event-level retention on the standard tier is measured in months. Check your property's data retention setting before assuming last year is still there." },
     ],
   },
   {
     q: "Advertising and search integration",
     cells: [
-      { s: "partial", w: "Search Console only", n: "Search Console's search terms, pages and positions per site. No Ads and no Looker Studio connector. If you buy traffic, this is a real loss." },
-      { s: "yes", w: "The whole ecosystem", n: "Ads, Search Console, Looker Studio, audiences, conversion import. Nothing here competes with that and nothing is trying to." },
+      { s: "partial", w: "Search Console only", n: "Search Console's search terms, pages and positions per site. No Ads and no Looker Studio connector." },
+      { s: "yes", w: "The whole ecosystem", n: "Ads, Search Console, Looker Studio, audiences, conversion import." },
     ],
   },
   {
     q: "People who already know it",
     cells: [
-      { s: "no", w: "Nobody", n: "This project is early. There is no course, no consultant, no Stack Overflow answer." },
-      { s: "yes", w: "Everybody", n: "Every agency, every contractor, every new hire. That is worth a great deal on a team." },
+      { s: "no", w: "Nobody", n: "The project is new. There are no courses, consultants or Stack Overflow answers yet." },
+      { s: "yes", w: "Everybody", n: "Agencies, contractors and most new hires can already use it." },
     ],
   },
   {
     q: "Learning curve",
     cells: [
-      { s: "yes", w: "One question per screen", n: "Depth is available through filters and the query console; it is never required to read a report." },
-      { s: "partial", w: "Considerable", n: "Explorations and custom reports are powerful and are the reason GA4 usually needs somebody who specialises in it." },
+      { s: "yes", w: "One question per screen", n: "Filters and the query console go deeper, but you do not need them to read a report." },
+      { s: "partial", w: "Steep", n: "Explorations and custom reports are powerful, and they usually need somebody who specialises in GA4." },
     ],
   },
 ];
@@ -118,7 +118,7 @@ const rows: { q: string; cells: [Cell, Cell] }[] = [
 const sections = [
   { id: "numbers-h", label: "Four numbers that will not match" },
   { id: "giveup-h", label: "What you give up by leaving" },
-  { id: "tag-h", label: "What a tag cannot do" },
+  { id: "tag-h", label: "What a tag cannot see" },
   { id: "cmp-h", label: "Row by row" },
   { id: "move-h", label: "How to move" },
 ];
@@ -126,7 +126,7 @@ const sections = [
 
 <Base
   title="Micaforge vs Google Analytics 4"
-  description="Not a cheaper GA4. Why the numbers will disagree, what you give up by leaving, and the one measurement a JavaScript tag cannot make."
+  description="Micaforge compared with GA4: why the numbers will disagree, what you give up by leaving, and the one measurement a JavaScript tag cannot make."
 >
   <SiteHeader />
 
@@ -135,26 +135,21 @@ const sections = [
       <SheetRegister sections={sections} />
 
       <header class="mf-doc__head">
-        <h1 class="mf-doc__title">Not a cheaper GA4</h1>
+        <h1 class="mf-doc__title">Micaforge vs Google Analytics 4</h1>
         <p class="mf-doc__lede">
-          Swapping one tag for another and expecting the same numbers is how a migration goes
-          wrong. The two tools do not measure the same things, and one of them cannot measure
-          the thing this project was built for. Both statements are worth understanding before
-          you move.
+          The two tools count sessions, users and bots differently, so the numbers will not match
+          after you move. GA4 also cannot see AI crawlers, which Micaforge was built to count.
         </p>
         <div class="mf-doc__meta">
           <span><strong>Claims about GA4</strong> are kept to documented, checkable behaviour</span>
           <span>Micaforge rows describe the build in this repository</span>
-          <span>Out of date? That is a bug. Open an issue.</span>
+          <span>Out of date? Open an issue.</span>
         </div>
       </header>
 
       <Prose class="cmp-sec">
         <h2 id="numbers-h">Four numbers that will not match</h2>
-        <p>
-          Set the expectation before the install, not after the first Monday morning when the
-          two dashboards disagree.
-        </p>
+
         <dl>
           <dt>Sessions</dt>
           <dd>
@@ -171,38 +166,35 @@ const sections = [
           <dt>Bots</dt>
           <dd>
             GA4 drops known bots and spiders before you see them. Micaforge names them, keeps
-            them, and holds them out of the human report. Your human pageviews may go{" "}
-            <strong>down</strong> when you switch. That is the correction, not a loss.
+            them, and holds them out of the human report. Your human pageviews may go
+            down when you switch.
           </dd>
           <dt>Answer engines</dt>
           <dd>
-            Referrals from an answer surface become a channel of their own here rather than
-            sitting in the referral bucket, so your referral number falls and a new one appears
-            beside search.
+            Micaforge gives AI answers their own channel. Your referral number falls and a new
+            channel appears beside search.
           </dd>
         </dl>
 
         <h2 id="giveup-h">What you give up by leaving</h2>
-        <p>
-          GA4 is free, and it is free because it is part of an advertising business. That is a
-          fair trade for a great many sites, and pretending otherwise would be dishonest.
+                <p>
+          GA4 is free because it is part of an advertising business. For many sites that is a
+          fair trade.
         </p>
         <dl>
           <dt>The ecosystem</dt>
           <dd>
             Google Ads, Looker Studio, audience export, conversion import. Micaforge reads
-            Search Console and has none of the rest, and is not attempting it. If you buy
-            traffic, GA4 earns its place.
+            Search Console and has none of the rest. If you buy traffic, keep GA4.
           </dd>
-          <dt>Everyone already knows it</dt>
+          <dt>People who already know it</dt>
           <dd>
-            Every agency and every new hire can read a GA4 property. Micaforge is early
-            software with a repository and no community at all.
+            Agencies and most new hires can read a GA4 property. Micaforge is new and has no
+            community yet.
           </dd>
           <dt>BigQuery</dt>
           <dd>
-            The raw event export is genuinely strong, and it is how serious analysis on GA4 gets
-            done.
+            The raw event export is strong, and most serious GA4 analysis uses it.
           </dd>
           <dt>Somebody else's uptime</dt>
           <dd>
@@ -211,19 +203,13 @@ const sections = [
           </dd>
         </dl>
 
-        <h2 id="tag-h">What a tag cannot do</h2>
+        <h2 id="tag-h">What a tag cannot see</h2>
         <p>
-          GA4 is a JavaScript tag, so it sees exactly what a browser executes. Every crawler
-          that has ever taken one of your pages did so without executing anything, which means
-          the entire agent half of this argument is invisible to GA4 by construction. No
-          setting, no custom dimension and no BigQuery query changes that, because the rows
-          were never collected.
+          GA4 is a JavaScript tag, so it sees only what a browser runs. Crawlers fetch your pages
+          without running JavaScript. No GA4 setting, custom dimension or BigQuery query can
+          show them, because the rows were never collected.
         </p>
-        <p>
-          Micaforge reads that half from the access log your web server already writes. It is
-          the same reason the two tools disagree about bots: one is discarding a category, the
-          other is reporting it.
-        </p>
+        <p>Micaforge counts crawlers from the access log your web server already writes.</p>
       </Prose>
 
       <section class="cmp-table" aria-labelledby="cmp-h">
@@ -232,7 +218,7 @@ const sections = [
           <table class="mf-cmp">
             <caption>
               GA4 cells describe documented behaviour you can verify in your own property.
-              Where a figure depends on your settings, the cell says to go and look.
+              Where a figure depends on your settings, the cell says so.
             </caption>
             <thead>
               <tr>
@@ -291,23 +277,21 @@ const sections = [
       <Prose class="cmp-sec">
         <h2 id="move-h">How to move without breaking the reporting</h2>
         <p>
-          Import the GA4 export, then run both for a fortnight. Do not reconcile the totals:
-          reconcile the shapes. The same pages in the same order, the same weekday rhythm, the
-          same campaigns. When the shapes agree, the difference in the totals is the definitions
-          above, exactly as described.
+          Import the GA4 export, then run both for two weeks. Compare the shapes, because the totals
+          will differ. You should see the same pages in the same order, the same weekday pattern
+          and the same campaigns. When those agree, the difference in the totals comes from the
+          definitions above.
         </p>
         <p>
           Aggregate exports expand into events at the start of each day, so an imported period
-          has no hour-of-day shape. The importer marks those rows, and the docs say so on the
-          same page as the button.
+          has no hour-of-day shape. The importer marks those rows.
         </p>
 
         <div class="mf-note mf-note--plain">
           <div class="mf-note__head"><IconInfo size={18} />About these claims</div>
           <p>
-            Google Analytics is not open source and has no README in this repository, so every
-            GA4 statement here is kept to behaviour Google documents and you can check inside
-            your own property: the session definition, bot exclusion, data thresholding, the
+            Google Analytics is not open source, so every GA4 statement here is about behaviour that
+            Google documents and you can check in your own property: the session definition, bot exclusion, data thresholding, the
             data retention control and the BigQuery export. Nothing on this page is a benchmark
             of either product.
           </p>
@@ -321,8 +305,8 @@ const sections = [
             <li>You buy advertising and need conversions to flow back into it.</li>
             <li>Your reporting is built on BigQuery already.</li>
             <li>Other people need to read the property without being taught.</li>
-            <li>You have no appetite for operating a server.</li>
-            <li>Consent banners are already part of your site and you accept the trade.</li>
+            <li>You do not want to operate a server.</li>
+            <li>Consent banners are already part of your site and you accept that.</li>
           </ul>
           <div class="mf-pick__foot">
             <a class="mf-link" href="/docs/migrating/from-google-analytics">
@@ -335,8 +319,8 @@ const sections = [
           <ul>
             <li>You want measurement without a consent banner.</li>
             <li>You want exact counts rather than modelled ones.</li>
-            <li>You want the data on a machine you control, forever.</li>
-            <li>Your site is written content that AI systems are reading.</li>
+            <li>You want the data on a machine you control.</li>
+            <li>AI systems read your docs, blog or other content.</li>
             <li>You can ship a web server access log.</li>
           </ul>
           <div class="mf-pick__foot">
@@ -348,7 +332,7 @@ const sections = [
       </div>
 
       <div class="mf-next">
-        <a class="mf-link" href="/why-agent-analytics">The argument in full<IconOut size={13} /></a>
+        <a class="mf-link" href="/why-agent-analytics">Why count AI traffic<IconOut size={13} /></a>
         <a class="mf-link" href="/vs/plausible">Micaforge vs Plausible<IconOut size={13} /></a>
         <a class="mf-link" href="/docs/migrating/from-google-analytics">Importing your GA4 history<IconOut size={13} /></a>
       </div>
