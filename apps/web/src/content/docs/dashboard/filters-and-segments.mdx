@@ -64,7 +64,8 @@ these" without a group.
 name.
 
 The values of `channel` are `direct`, `search`, `answer_engine`, `social`, `referral`,
-`email`, `paid` and `internal`. Visits from AI answers are in `answer_engine`, not in
+`email` and `paid`. A visit that starts on a link inside your own site is `direct`. In a goal
+or a funnel step, which match single events, a later page of a visit is `internal`. Visits from AI answers are in `answer_engine`, not in
 `referral`.
 
 ## The audience is not a filter
@@ -101,4 +102,5 @@ The window is not a filter either. Every request takes either `start` and `end`,
 `range` of `today`, `yesterday`, `24h`, `7d`, `30d`, `90d`, `12mo`, `mtd`, `ytd` or `all`,
 plus a `tz` and an optional `compare` of `previous` or `year`.
 
-Comparison runs the same query twice and changes only the window.
+Comparison runs the same query twice and changes only the window: the same days one period
+earlier, up to the same time of day.

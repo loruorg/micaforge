@@ -1,0 +1,75 @@
+---
+title: "How the numbers are counted"
+description: "What each figure on the dashboard counts, what it leaves out, and why it can differ from another tool."
+group: "dashboard"
+order: 0
+updated: 2026-12-24
+---
+
+Every figure on the dashboard has a small info button with its definition. This page has the
+same definitions in one place, with the limits of each.
+
+## People
+
+| Figure | What it counts |
+| --- | --- |
+| Visitors | Different people, counted once a day. |
+| Sessions | Visits. A session ends after 30 minutes with no activity. |
+| Pageviews | Each page a person opened. A reload counts again. |
+| Views per session | Pageviews divided by sessions. |
+| Bounce rate | Sessions with one pageview. |
+| Session time | The middle session: half were longer and half were shorter. |
+
+Visitors are counted for each day because there is no cookie to connect two days. A person
+who comes on Monday and on Tuesday is two visitors in the week. The days of a chart
+therefore add up to the total above it. The hours do not: a person who reads from 9:50 to
+10:10 is in both.
+
+A visitor is a hash of the address and the browser. Two people behind one address with the
+same browser count as one. One person who changes address in the middle of a day, with a VPN
+for example, counts as two.
+
+Session time is the time a page was on screen, at most 30 minutes for each page, so a tab
+left open does not count as reading. A few very long sessions pull an average up, which is
+why the dashboard shows the middle one. The API has both, as `median_duration_s` and
+`avg_duration_s`.
+
+## AI crawlers
+
+Crawlers have their own view and are never added to people. **Crawler fetches** counts each
+request from a crawler that Micaforge can name, and **AI crawlers** counts the different
+names. They have no sessions, sources or devices, so filters on those do not apply to them.
+
+**Visits from AI answers** are people who came from ChatGPT, Perplexity, Gemini and similar
+tools. ChatGPT opens its links without a referrer and tags them `utm_source=chatgpt.com`.
+Micaforge reads the tag. A visit with neither a referrer nor a tag counts as Direct, so the
+real number can be higher.
+
+## Sources
+
+A session counts under the source of its first page. **Direct** means the browser named no
+source: a typed address, a bookmark, a link in an app, or a redirect inside your own site.
+
+A redirect in JavaScript, from `/` to `/fr/` for example, hides the source: the browser then
+reports your own page as the referrer. Redirect on the server with a 302 and the browser
+keeps the original one.
+
+## Days and comparisons
+
+A day starts at midnight in the site's time zone, for every person who reads the dashboard.
+You can change the zone in the site's settings.
+
+A period is compared with the same days one period earlier, up to the same time of day.
+Today until 10:00 is compared with yesterday until 10:00, and month to date with the same
+days of the month before. The last point of a chart is dotted while its hour, day or month
+is still running.
+
+## Why another tool shows a different number
+
+- Many ad blockers have the scripts of well-known analytics tools on their lists. Visitors
+  with one are missing from those tools.
+- Some tools leave out visitors who send Do Not Track.
+- A tool with cookies counts one person once over many days. Micaforge counts them once a
+  day.
+- Country can come from the network address, as here, or from the browser's time zone. They
+  differ for people behind a VPN.

@@ -186,6 +186,12 @@ curl "https://analytics.example.com/api/citation-gap?site=1&range=30d" \
   does not. A crawler has no bounce rate, for example.
 - Comparisons run the query twice and change only the window.
 - A metric that cannot be computed comes back absent. Do not show it as zero.
+- A series has a bucket for every step of its window. A count with no traffic is `0`, and a
+  rate over no sessions is `null`.
+- `visitors`, `sessions` and `pageviews` follow `audience`, in the totals and in a series.
+  With `audience=agent` they are the crawlers, their addresses and their fetches.
+- `compare=previous` is the same days one period earlier, up to the same time of day.
+- [How the numbers are counted](/docs/dashboard/how-numbers-are-counted) defines each metric.
 - For a full table, use `export.csv` rather than paging a breakdown ten thousand rows at a
   time, and for every recorded row use the [raw export](/docs/api/exporting-raw-data).
 - A sample is counted, not scaled. When a site sets `data-sample`, the figures are what

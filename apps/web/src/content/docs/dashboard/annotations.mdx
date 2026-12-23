@@ -3,7 +3,7 @@ title: "Annotations"
 description: "Notes on a site's charts: a moment or a range, a colour and a category, from the dashboard, the API or an agent."
 group: "dashboard"
 order: 11
-updated: 2026-10-08
+updated: 2026-12-24
 ---
 
 An annotation is a note pinned to a time on a site's traffic chart: "pricing page launched",
@@ -13,24 +13,11 @@ day.
 Annotations belong to the site. Everyone who can read the site sees them; anyone with the
 `member` role can write, edit and delete them.
 
-## Your annotations and the automatic notes
-
-The chart already writes a few notes of its own, read off the data: the steepest rise, the
-steepest fall, a peak that runs off the scale. Those are computed each time the chart draws
-and are never stored.
-
-A person, a script or an agent writes an annotation, to say why something happened, and it
-is stored. The chart draws the two differently: an annotation is a dashed line with a flag,
-an automatic note is a dot with a dotted leader.
-
 ## Adding one
 
-Annotations are drawn on the main chart of the **Dashboard** screen. Two ways to add one:
-
-- Click the chart at the moment you want to note. The form opens with that time filled in.
-- Choose **Add annotation** above the chart and enter the time yourself.
-
-Then write the note, up to 280 characters, and set the rest if you need it:
+Annotations are drawn on the main chart of the **Dashboard** screen, as a flag on the top
+edge. Choose **Add annotation** under the chart, enter the time, and write the note, up to
+280 characters. Times are in the site's time zone. Set the rest if you need it:
 
 | Field | Values |
 | --- | --- |
@@ -49,9 +36,8 @@ three-day outage that began before the window opened is still on the chart.
 
 ## Editing and deleting
 
-The chart's margin has room for a few notes, and none at phone width. The list under the
-chart always has all of them: every annotation in the period, in full, with its category and
-who wrote it. **Edit** and **Delete** are on each row. Clearing the end turns a range back
+Point at a flag to read its note. The list under the chart has every annotation in the
+period, with its category and who wrote it. **Edit** and **Delete** are on each row. Clearing the end turns a range back
 into a moment.
 
 The controls are shown to everyone who can read the site. When your role does not allow a
