@@ -1,0 +1,70 @@
+{
+  "name": "@micaforge/astro",
+  "version": "1.1.0",
+  "description": "Web analytics for Astro and Starlight: adds the cookieless Micaforge tracker to every page and reports AI crawlers such as GPTBot and ClaudeBot from the server",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "homepage": "https://micaforge.com/integrations/astro/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/loruorg/micaforge.git",
+    "directory": "packages/astro"
+  },
+  "bugs": "https://github.com/loruorg/micaforge/issues",
+  "keywords": [
+    "astro-integration",
+    "withastro",
+    "astro",
+    "starlight",
+    "analytics",
+    "web-analytics",
+    "cookieless",
+    "ai-crawlers",
+    "gptbot",
+    "micaforge"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./middleware": {
+      "types": "./dist/middleware.d.ts",
+      "default": "./dist/middleware.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsrs -p tsconfig.build.json",
+    "typecheck": "tsrs -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@micaforge/sdk": "workspace:^",
+    "@micaforge/sdk-server": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "astro": "^7.5.1",
+    "tsrs": "7.1.0-rc.3",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "astro": ">=5"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -32,9 +32,11 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { addImports, addPlugin, addServerImports, createResolver, defineNuxtModule, useLogger } from "@nuxt/kit";
 import type { NuxtModule } from "@nuxt/schema";
-import { normalisePlugins, trackerScript, trimSlashes, type FlagOptions, type PluginName, type PublicConfig, type TrackerOptions } from "./runtime/core.js";
+import { normalisePlugins, trimSlashes, type PluginName, type TrackerOptions } from "@micaforge/sdk/tag";
+import { trackerScript, type FlagOptions, type PublicConfig } from "./runtime/core.js";
 
-export type { FlagBinding, FlagOptions, MicaforgeApi, PluginName, PublicConfig, TrackerOptions } from "./runtime/core.js";
+export type { PluginName, TrackerOptions } from "@micaforge/sdk/tag";
+export type { FlagBinding, FlagOptions, MicaforgeApi, PublicConfig } from "./runtime/core.js";
 
 /** The overlay's settings, when `devtools` is an object. */
 export interface DevtoolsModuleOptions {

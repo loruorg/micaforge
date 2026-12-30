@@ -5,7 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import { createFlags, type FlagRecord } from "@micaforge/sdk";
-import { bindFlag, connectFlag, createApi, normaliseBootstrap, normalisePlugins, trackerScript, trackRoutes, type PublicConfig, type RouterLike } from "./core.js";
+import { normalisePlugins } from "@micaforge/sdk/tag";
+import { bindFlag, connectFlag, createApi, normaliseBootstrap, trackerScript, trackRoutes, type PublicConfig, type RouterLike } from "./core.js";
 
 const G: any = globalThis;
 const HOST = "https://mf.example.com";
