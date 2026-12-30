@@ -1,0 +1,85 @@
+---
+title: "Quickstart"
+description: "Count people and AI crawlers on the hosted service: an account, one script tag, the crawler feed and the first API call."
+group: "getting-started"
+order: 0
+updated: 2026-12-30
+---
+
+import KeyFacts from "../../../components/KeyFacts.astro";
+
+These steps use the hosted service at micaforge.com. To run Micaforge on your own server,
+[install the stack](/docs/self-hosting/install/) first, and use your own address in place of
+`https://api.micaforge.com`.
+
+## 1. Add your site
+
+Sign in at [micaforge.com/app](https://micaforge.com/app/) with your email. A six-digit code comes by
+mail, and the same code makes the account. Add your site's domain. The setup screen shows its
+numeric **site id**.
+
+## 2. Count people
+
+Paste the script before `</head>` on every page, with your site id:
+
+```html
+<script defer data-site="1" src="https://api.micaforge.com/mf.js"></script>
+```
+
+In a project with a bundler, install the package and start it once in the browser:
+
+```sh
+npm install @micaforge/sdk
+```
+
+```ts
+import { init } from "@micaforge/sdk";
+
+init({ site: 1, host: "https://api.micaforge.com" });
+```
+
+Use the script or the package, not both. The package also has wrappers for
+[React, Next, Vue and Svelte](/docs/getting-started/npm/), and Nuxt has
+[its own module](/docs/getting-started/nuxt/).
+
+Open a page of your site. The visit shows in the dashboard in some seconds. Nothing is sent from
+`localhost` unless the tag has `data-debug`.
+
+## 3. Count AI crawlers
+
+GPTBot, ClaudeBot and the others do not run scripts, so they come from your server. Copy the
+site's ingest key from its Tracking settings. It is a secret: keep it on the server.
+
+For nginx, Apache or Caddy, send the access log:
+
+```sh
+export MICAFORGE_HOST=https://api.micaforge.com
+export MICAFORGE_SITE_ID=1
+export MICAFORGE_INGEST_KEY=your-ingest-key
+
+npx --yes --package=@micaforge/sdk-server micaforge-shipper /var/log/nginx/access.log
+```
+
+For a Node application, Cloudflare or Vercel, use a [middleware](/docs/agents/shipping-server-logs/),
+the [Cloudflare guide](/docs/guides/track-ai-crawlers-cloudflare/) or a
+[log drain](/docs/agents/vercel-log-drains/).
+
+## 4. Read the numbers
+
+Make an API key in Settings, under API keys. The `stats:read` scope is enough to read:
+
+```sh
+curl "https://api.micaforge.com/api/stats/overview?site=1&range=7d" \
+  -H "Authorization: Bearer $MICAFORGE_API_KEY"
+```
+
+An AI client reads the same reports through the [MCP server](/docs/api/mcp-server/). In Claude Code:
+
+```sh
+claude mcp add --transport http micaforge https://api.micaforge.com/api/mcp
+```
+
+Claude Code opens a browser for the sign-in. The reports, filters and dimensions are in the
+[Stats API](/docs/api/stats-api/).
+
+<KeyFacts />

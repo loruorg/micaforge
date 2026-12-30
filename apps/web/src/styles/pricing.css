@@ -132,6 +132,12 @@
   text-underline-offset: 3px;
 }
 
+.pr__table .mf-sheet-wrap { margin-top: var(--mf-8); }
+.pr__table thead th { font-size: var(--mf-t-sm); font-weight: 500; color: var(--mf-ink-3); padding-block: 0 var(--mf-3); }
+.pr__table .mf-cmp thead th:first-child { width: auto; }
+.pr__table td:nth-child(n + 3) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pr__example { max-width: 72ch; margin-top: var(--mf-6); font-size: var(--mf-t-base); line-height: 1.65; color: var(--mf-ink-2); }
+
 /* what every plan includes */
 .pr__inc {
   display: grid;

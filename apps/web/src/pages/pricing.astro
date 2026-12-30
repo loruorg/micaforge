@@ -11,6 +11,7 @@ import Base from "../layouts/Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { IconCheck } from "../components/react/icons.tsx";
+import KeyFacts from "../components/KeyFacts.astro";
 import { CONTACT, PLANS, type Plan } from "../lib/plans";
 import { breadcrumbNode, faqNode, graph, softwareNode } from "../lib/schema";
 import "../styles/home.css";
@@ -24,6 +25,11 @@ const nf = new Intl.NumberFormat("en-US");
 const usd = (n: number) => `$${nf.format(n)}`;
 const perMonthOfYear = (p: Plan) => `$${(p.yearly / 12).toFixed(2).replace(/\.00$/, "")}`;
 const events = (n: number) => (n >= 1_000_000 ? `${nf.format(n / 1_000_000)} million` : nf.format(n));
+
+/** A month with numbers, for a reader who has to turn page views into a plan. */
+const EXAMPLE = { views: 80_000, signups: 5_000, crawls: 400_000 };
+const used = EXAMPLE.views + EXAMPLE.signups;
+const fit = PLANS.find((p) => p.events >= used)!;
 
 const INCLUDED = [
   "AI crawler and agent traffic, verified by IP range",
@@ -97,7 +103,7 @@ const jsonLd = graph(
             <label for="pr-year">Yearly, 2 months free</label>
           </fieldset>
 
-          <ol class="pr__plans">
+          <ol class="pr__plans" data-no-copy>
             {
               PLANS.map((p) => (
                 <li class:list={["pr__plan", p.highlight && "pr__plan--hi"]} aria-labelledby={`plan-${p.id}`}>
@@ -108,7 +114,7 @@ const jsonLd = graph(
                   {p.monthly === 0 ? (
                     <p class="pr__price">
                       <strong>$0</strong>
-                      <span>forever</span>
+                      <span>a month</span>
                     </p>
                   ) : (
                     <>
@@ -144,6 +150,56 @@ const jsonLd = graph(
           <p class="pr__more">
             <strong>More than 5 million events a month?</strong> Write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a> for
             a custom price.
+          </p>
+        </div>
+      </section>
+
+      <section class="sec pr__table" aria-labelledby="table-h">
+        <div class="mf-wrap">
+          <h2 id="table-h">Plans side by side</h2>
+          <div class="mf-sheet-wrap" tabindex="0" role="region" aria-labelledby="table-h">
+            <table class="mf-cmp">
+              <thead>
+                <tr>
+                  <th scope="col">Plan</th>
+                  <th scope="col">For</th>
+                  <th scope="col">Monthly price</th>
+                  <th scope="col">Yearly price</th>
+                  <th scope="col">Events a month</th>
+                  <th scope="col">Sites</th>
+                  <th scope="col">Members</th>
+                </tr>
+              </thead>
+              <tbody>
+                {
+                  PLANS.map((p) => (
+                    <tr>
+                      <th scope="row">{p.name}</th>
+                      <td>{p.fits}</td>
+                      <td>{usd(p.monthly)}</td>
+                      <td>{p.yearly ? usd(p.yearly) : usd(0)}</td>
+                      <td>{nf.format(p.events)}</td>
+                      <td>{p.sites ?? "Unlimited"}</td>
+                      <td>{p.members}</td>
+                    </tr>
+                  ))
+                }
+                <tr>
+                  <th scope="row">Self-hosted</th>
+                  <td>Your own server, with every feature.</td>
+                  <td>$0</td>
+                  <td>$0</td>
+                  <td>Unlimited</td>
+                  <td>Unlimited</td>
+                  <td>Unlimited</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="pr__example">
+            For example, a docs site with {nf.format(EXAMPLE.views)} page views and {nf.format(EXAMPLE.signups)} sign-up
+            events in a month uses {nf.format(used)} events. That fits {fit.name}, {usd(fit.monthly)} a month. If AI crawlers fetch the
+            same site {nf.format(EXAMPLE.crawls)} times, the price stays {usd(fit.monthly)}. A month above the limit costs nothing extra.
           </p>
         </div>
       </section>
@@ -188,10 +244,14 @@ const jsonLd = graph(
         </div>
       </section>
 
+      <section class="sec">
+        <div class="mf-wrap"><KeyFacts /></div>
+      </section>
+
       <section class="close" aria-labelledby="close-h">
         <div class="mf-wrap close__inner">
           <h2 id="close-h">Start with the free plan</h2>
-          <p>10,000 events a month, no card. Or run it yourself, free.</p>
+          <p>10,000 events a month, no credit card. Or run it yourself, free.</p>
           <div class="hero__acts">
             <a class="mf-cta" href="/app/">Start free</a>
             <a class="mf-cta mf-cta--ghost" href="/self-host">Self-host</a>

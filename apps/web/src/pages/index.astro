@@ -23,7 +23,9 @@ import {
   IconRetention,
   IconSources,
 } from "../components/react/icons.tsx";
+import KeyFacts from "../components/KeyFacts.astro";
 import { CONVERSIONS, CRAWLERS, GAP_PAGES } from "../lib/home-demo";
+import { FIRST_PAID, FREE, FREE_EVENTS } from "../lib/key-facts";
 import { faqNode, graph, softwareNode } from "../lib/schema";
 import "../styles/home.css";
 
@@ -56,8 +58,20 @@ const FEATURES = [
 
 const FAQ = [
   {
-    q: "Does Micaforge use cookies?",
-    a: "No. Visitors are counted with a salted hash that changes every day. No cookies, no raw IP addresses and no personal data are stored.",
+    q: "What is Micaforge?",
+    a: "Open-source web analytics. A script counts the people on your site, and your server log or edge middleware counts the AI crawlers. For each page you see both numbers, next to the visits that came from AI answers.",
+  },
+  {
+    q: "Who is it for?",
+    a: "Small software teams that get readers through docs, a blog and landing pages, and want to know what ChatGPT, Claude or Perplexity do with those pages. The free plan also fits a personal site or a side project.",
+  },
+  {
+    q: "How is it different from Google Analytics and Plausible?",
+    a: "All three show visits from AI answers. Google Analytics excludes known bots and does not say how many, and Plausible does not report AI crawlers. Micaforge counts the crawlers too and compares both numbers for each page.",
+  },
+  {
+    q: "What is the Citation Gap?",
+    a: "How often AI crawled a page, compared with how many people came to it from an AI answer. A page with a wide gap is read by AI and gets few readers back.",
   },
   {
     q: "Which AI tools and crawlers does it recognize?",
@@ -68,12 +82,32 @@ const FAQ = [
     a: "The script counts people. Crawlers are read from your server log or from a few lines of edge middleware that report each fetch to Micaforge.",
   },
   {
+    q: "Does Micaforge use cookies?",
+    a: "No. Visitors are counted with a salted hash that changes every day, and raw IP addresses of visitors are not stored.",
+  },
+  {
     q: "How much does it cost?",
-    a: "The hosted version is free for 10,000 events a month, and paid plans start at $19 a month. Every plan has every feature, and AI crawler and bot hits are always free. The software is open source under AGPL-3.0, and you can self-host it for free.",
+    a: `Paid plans start at $${FIRST_PAID.monthly} a month for ${nf.format(FIRST_PAID.events)} events and ${FIRST_PAID.sites} sites. Every plan has every feature, and AI crawler and bot hits are free. An event is a page view or a custom event that you send.`,
+  },
+  {
+    q: "Is there a free plan?",
+    a: `Yes: ${FREE_EVENTS} events a month, ${FREE.sites} sites and ${FREE.members} members, with every feature. You need an email address and no credit card.`,
+  },
+  {
+    q: "How do I start?",
+    a: "Sign in with your email, add your site and paste one script tag. The first visit shows in seconds. Then add the middleware or send your server log to count AI crawlers.",
+  },
+  {
+    q: "Can I host it myself?",
+    a: "Yes. The self-hosted build is the same software under AGPL-3.0, with every feature and no quota. It runs on one server with Docker, and you pay only for the server.",
   },
   {
     q: "Can I bring my Google Analytics history?",
     a: "Yes. You can import your history from Google Analytics, Plausible, Umami, PostHog and Simple Analytics.",
+  },
+  {
+    q: "Can a coding agent read my analytics?",
+    a: "Yes. The MCP server gives Claude Code, Cursor and other clients the same reports, with a sign-in or an API key. There is also a Stats API, and every page of this site has a Markdown copy.",
   },
 ];
 
@@ -321,14 +355,14 @@ const jsonLd = graph(softwareNode, faqNode("/", FAQ));
           </div>
           <ol class="steps">
             <li>
-              <span class="steps__n">1</span>
+              <span class="steps__n" aria-hidden="true">1</span>
               <div>
                 <h3>Add your site</h3>
                 <p>Sign in with your email. No password.</p>
               </div>
             </li>
             <li>
-              <span class="steps__n">2</span>
+              <span class="steps__n" aria-hidden="true">2</span>
               <div>
                 <h3>Paste one line</h3>
                 <pre class="steps__code"><code>&lt;script defer data-site="1"
@@ -340,7 +374,7 @@ const jsonLd = graph(softwareNode, faqNode("/", FAQ));
               </div>
             </li>
             <li>
-              <span class="steps__n">3</span>
+              <span class="steps__n" aria-hidden="true">3</span>
               <div>
                 <h3>Watch visitors arrive</h3>
                 <p>The first visit shows up in seconds.</p>
@@ -366,7 +400,11 @@ const jsonLd = graph(softwareNode, faqNode("/", FAQ));
         </div>
       </section>
 
-      <section class="sec" aria-labelledby="faq-h">
+      <section class="sec sec--tint">
+        <div class="mf-wrap"><KeyFacts /></div>
+      </section>
+
+      <section class="sec" id="faq" aria-labelledby="faq-h">
         <div class="mf-wrap faq">
           <h2 id="faq-h">Frequently asked questions</h2>
           <div class="faq__list">

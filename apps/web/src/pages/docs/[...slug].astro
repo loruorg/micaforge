@@ -20,6 +20,8 @@ export const getStaticPaths = (async () => {
 }) satisfies GetStaticPaths;
 
 const { entry } = Astro.props;
+/** The examples of the manual work on each install, so they name no real one. */
+const namesExample = entry.data.group !== "self-hosting" && entry.body?.includes("https://analytics.example.com");
 const { Content, headings } = await render(entry);
 const path = `${docHref(entry.id).replace(/\/$/, "")}/`;
 const group = DOC_GROUPS.find((g) => g.key === entry.data.group);
@@ -44,5 +46,13 @@ const jsonLd = day
 >
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <OnThisPage slot="rail" headings={headings} />
+  {
+    namesExample && (
+      <p>
+        The examples use <code>https://analytics.example.com</code>. On the hosted service, that address
+        is <code>https://api.micaforge.com</code>.
+      </p>
+    )
+  }
   <Content components={{ pre: CodeBlock }} />
 </Docs>

@@ -277,6 +277,10 @@ jobs:
       - name: Typecheck
         run: pnpm --filter @micaforge/web typecheck
 
+      # The Markdown copies and the answers to wrong addresses.
+      - name: Test
+        run: pnpm --filter @micaforge/web test
+
       # PUBLIC_API_URL is baked in at build time, so the build has to be given
       # one. This value is never deployed; it only has to parse.
       - name: Build

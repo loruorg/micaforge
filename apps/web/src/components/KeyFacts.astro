@@ -1,0 +1,37 @@
+---
+/** The facts that a reader or an assistant looks up first (`lib/key-facts.ts`). */
+import { KEY_FACTS } from "../lib/key-facts";
+
+interface Props {
+  heading?: string;
+}
+
+const { heading = "Key facts" } = Astro.props;
+/** An address in a fact is a link. */
+const parts = (text: string) => text.split(/(https:\/\/\S+?)(?=[,.]?(?:\s|$))/);
+---
+
+<section class="kf" aria-labelledby="key-facts">
+  <h2 id="key-facts">{heading}</h2>
+  <dl>
+    {
+      KEY_FACTS.map(({ label, text }) => (
+        <div>
+          <dt>{label}</dt>
+          <dd>{parts(text).map((part) => (part.startsWith("https://") ? <a href={part}>{part.replace(/^https:\/\/|\/$/g, "")}</a> : part))}</dd>
+        </div>
+      ))
+    }
+  </dl>
+</section>
+
+<style>
+  .kf dl { display: grid; gap: var(--mf-4); margin: var(--mf-6) 0 0; }
+  .kf dl > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--mf-1) var(--mf-6); }
+  .kf dt { font-size: var(--mf-t-base); font-weight: 600; line-height: 1.6; color: var(--mf-ink-strong); }
+  .kf dd { max-width: 64ch; margin: 0; font-size: var(--mf-t-base); line-height: 1.6; color: var(--mf-ink-2); }
+  .kf a { color: var(--mf-ink-strong); text-decoration: underline; text-decoration-color: var(--mf-rule-strong); text-underline-offset: 3px; }
+  @media (max-width: 640px) {
+    .kf dl > div { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

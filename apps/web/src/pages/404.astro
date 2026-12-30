@@ -1,10 +1,12 @@
 ---
 /**
- * Not found: one plain sentence and the places a visitor most likely meant to go.
+ * Not found: one plain sentence and the places a visitor most likely meant to go. The Worker
+ * puts the closest pages in the slot.
  */
 import Base from "../layouts/Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import { SLOT } from "../../worker/pages";
 ---
 
 <Base title="Page not found · Micaforge" description="This page does not exist or has moved.">
@@ -15,12 +17,14 @@ import SiteFooter from "../components/SiteFooter.astro";
       <h1 class="mf-404__title">Page not found</h1>
       <p class="mf-404__body">This page does not exist or has moved.</p>
 
+      <div class="mf-404__near"><Fragment set:html={SLOT} /></div>
+
       <div class="mf-next">
         <a class="mf-cta" href="/">Home</a>
         <a class="mf-link" href="/app/">Dashboard</a>
-        <a class="mf-link" href="/docs">Documentation</a>
-        <a class="mf-link" href="/why-agent-analytics">AI traffic</a>
-        <a class="mf-link" href="/self-host">Self-host</a>
+        <a class="mf-link" href="/docs/">Documentation</a>
+        <a class="mf-link" href="/why-agent-analytics/">AI traffic</a>
+        <a class="mf-link" href="/self-host/">Self-host</a>
       </div>
     </div>
   </main>

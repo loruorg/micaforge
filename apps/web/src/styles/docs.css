@@ -552,6 +552,10 @@
   max-width: 60ch;
 }
 
+.doc-open__snippet-note a { color: var(--mf-ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.doc-open__facts { margin-top: var(--mf-12); }
+.doc-open__facts h2 { font-size: var(--mf-t-lg); font-weight: 600; color: var(--mf-ink); }
+
 .doc-register { margin-top: var(--mf-14); }
 
 .doc-register__row {

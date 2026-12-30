@@ -9,6 +9,29 @@
 /status/* /status/ 200
 # The address most tools try first.
 /sitemap.xml /sitemap-index.xml 301
+# Addresses that people and AI agents make up. The Worker finds most of them by their
+# words; these name more than one page, or a place that is not a page.
+/api                /docs/api/stats-api/                   301
+/docs/api           /docs/api/stats-api/                   301
+/docs/api-reference /docs/api/stats-api/                   301
+/mcp                /docs/api/mcp-server/                  301
+/docs/mcp           /docs/api/mcp-server/                  301
+/install            /docs/getting-started/quickstart/      301
+/docs/install       /docs/getting-started/quickstart/      301
+/quickstart         /docs/getting-started/quickstart/      301
+/docs/quickstart    /docs/getting-started/quickstart/      301
+/docs/getting-started /docs/getting-started/quickstart/    301
+/getting-started    /docs/getting-started/quickstart/      301
+/docs/self-hosting  /docs/self-hosting/install/            301
+/features           /#features                             301
+/faq                /#faq                                  301
+/contact            /about/                                301
+/login              /app/                                  302
+/signin             /app/                                  302
+/signup             /app/                                  302
+/register           /app/                                  302
+/dashboard          /app/                                  302
+/llms-full.txt      /llms.txt                              301
 # The changelog page is gone.
 /changelog   /   301
 /changelog/  /   301
