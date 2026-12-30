@@ -20,8 +20,7 @@ reach Micaforge: see [how to see which AI crawlers visit your website](/docs/gui
 
 ## 1. Decide what to block, by purpose
 
-Block by what a crawler does. These are the user-agent
-tokens in Micaforge's catalog, grouped by purpose:
+Block by what a crawler does. These are the names for `robots.txt`, grouped by purpose:
 
 | Operator | Training | Search index | Fetch for a person's question |
 | --- | --- | --- | --- |
@@ -31,7 +30,8 @@ tokens in Micaforge's catalog, grouped by purpose:
 | Google | [`Google-Extended`](/ai-crawlers/google-extended/) | `Googlebot` | `Google-CloudVertexBot` |
 | Apple | [`Applebot-Extended`](/ai-crawlers/applebot-extended/) | `Applebot` | |
 | Meta | [`meta-externalagent`](/ai-crawlers/meta-externalagent/), `FacebookBot` | | `meta-externalfetcher` |
-| Others | [`CCBot`](/ai-crawlers/ccbot/), [`Bytespider`](/ai-crawlers/bytespider/), `cohere-training-data-crawler`, `AI2Bot`, `Diffbot` | [`Amazonbot`](/ai-crawlers/amazonbot/), `YouBot` | [`MistralAI-User`](/ai-crawlers/mistralai-user/), [`DuckAssistBot`](/ai-crawlers/duckassistbot/), `cohere-ai` |
+| Amazon | [`Amazonbot`](/ai-crawlers/amazonbot/) | `Amzn-SearchBot` | `Amzn-User` |
+| Others | [`CCBot`](/ai-crawlers/ccbot/), [`Bytespider`](/ai-crawlers/bytespider/), `cohere-training-data-crawler`, `AI2Bot`, `Diffbot` | `YouBot` | [`MistralAI-User`](/ai-crawlers/mistralai-user/), [`DuckAssistBot`](/ai-crawlers/duckassistbot/), `cohere-ai` |
 
 Other sites have made the same choice: in [our survey](/research/ai-crawlers-robots-txt/), most sites that
 block GPTBot leave OAI-SearchBot open.

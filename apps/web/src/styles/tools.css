@@ -24,6 +24,10 @@
 .tool :is([type="checkbox"], [type="radio"]) { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--mf-ink-strong); }
 .tool [type="file"] { font: inherit; font-size: var(--mf-t-sm); max-width: 100%; }
 
+.tool .mf-cta--ghost { background: var(--mf-well); }
+.tool .mf-cta--ghost:hover { background: var(--mf-rule); }
+.tool .tool__drop .mf-cta--ghost { background: var(--mf-ground-3); }
+
 .tool__set { min-width: 0; margin: 0; padding: 0; border: 0; }
 .tool__set > legend { padding: 0; margin-bottom: var(--mf-3); }
 .tool__checks { display: grid; gap: 0 var(--mf-6); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }

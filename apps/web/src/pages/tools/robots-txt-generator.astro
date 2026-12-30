@@ -1,17 +1,15 @@
 ---
+import { getCollection } from "astro:content";
 import CodeBlock from "../../components/CodeBlock.astro";
-import catalog from "../../data/crawler-catalog.json";
 import Tool from "../../layouts/Tool.astro";
-import { SURVEY } from "../../lib/crawlers";
+import { aiCrawlers } from "../../lib/crawlers";
 
+const crawlers = aiCrawlers(await getCollection("crawlers"));
 const GROUPS = [
-  { purpose: "training", label: "Collect pages for training", checked: true },
-  { purpose: "search", label: "Build an AI search index", checked: false },
-  { purpose: "rag", label: "Open a page because a person asked", checked: false },
-].map((g) => ({
-  ...g,
-  crawlers: SURVEY.crawlers.flatMap(({ token }) => catalog.filter((c) => c.token === token && c.purpose === g.purpose)),
-}));
+  { id: "training", kinds: ["training", "control"], label: "Collect pages for training", checked: true },
+  { id: "search", kinds: ["search"], label: "Build an AI search index", checked: false },
+  { id: "user", kinds: ["user"], label: "Open a page because a person asked", checked: false },
+].map((g) => ({ ...g, crawlers: crawlers.filter((c) => g.kinds.includes(c.kind)) }));
 
 const FAQ = [
   {
@@ -47,7 +45,7 @@ const FAQ = [
     </div>
     {
       GROUPS.map((g) => (
-        <fieldset class="tool__set" data-group={g.purpose}>
+        <fieldset class="tool__set" data-group={g.id}>
           <legend class="tool__legend">{g.label}</legend>
           <div class="tool__checks">
             {g.crawlers.map((c) => (
@@ -94,7 +92,7 @@ const FAQ = [
   </p>
   <CodeBlock><code class="language-txt" set:text={"User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /admin/"} /></CodeBlock>
   <p>
-    Then test the result with the <a href="/tools/robots-txt-checker/">AI crawler checker</a>, and see in your
+    Then test the result with the <a href="/tools/robots-txt-checker/">AI crawler checker</a>, and see in your{" "}
     <a href="/docs/agents/robots-and-llms-txt/">robots.txt report</a> which crawlers obeyed.
   </p>
 </Tool>

@@ -101,7 +101,7 @@ const jsonLd = graph(
               <tr>
                 <th scope="row">{pages.has(c.token) ? <a href={pages.get(c.token)}>{c.token}</a> : c.token}</th>
                 <td>
-                  <span class="sv__bar" style={`--w:${(c.blockedByName / most).toFixed(3)}`}><i aria-hidden="true" />{share(c.blockedByName)}</span>
+                  <span class="sv__bar" style={`--w:${(c.blockedByName / most).toFixed(3)}`}>{share(c.blockedByName)}<i aria-hidden="true" /></span>
                 </td>
                 <td class="is-num">{count(c.blockedByName)}</td>
                 <td class="is-num">{count(c.named)}</td>
@@ -159,6 +159,6 @@ const jsonLd = graph(
 </Base>
 
 <style>
-  .sv__bar { display: grid; grid-template-columns: minmax(6rem, 18rem) auto; align-items: center; justify-content: start; gap: var(--mf-3); font-variant-numeric: tabular-nums; }
+  .sv__bar { display: grid; grid-template-columns: 3.25rem minmax(6rem, 18rem); align-items: center; justify-content: start; gap: var(--mf-3); font-variant-numeric: tabular-nums; }
   .sv__bar i { display: block; width: calc(var(--w) * 100%); height: 12px; border-radius: 3px; background: var(--mf-ai); }
 </style>

@@ -35,8 +35,6 @@ interface Props {
   stamp?: string;
   /** When this page was last checked against the code. */
   updated?: Date;
-  /** Shown under the standfirst as "Last updated", for a page that dates itself up top. */
-  lastUpdated?: Date;
   /** Previous and next, for a page outside the manual's reading order. */
   turn?: { prev?: Turn; next?: Turn };
   /** Rendered into the right-hand depth scale by the page itself. */
@@ -56,7 +54,6 @@ const {
   standfirst,
   stamp,
   updated,
-  lastUpdated,
   turn: ownTurn,
   rail = true,
   index = true,
@@ -129,11 +126,6 @@ const SOURCE = "https://github.com/loruorg/micaforge";
               <h1 class="doc-sheet__title">{heading}</h1>
               {standfirst && <p class="doc-sheet__standfirst">{standfirst}</p>}
               {stamp && <p class="doc-sheet__stamp">{stamp}</p>}
-              {lastUpdated && (
-                <p class="doc-sheet__stamp">
-                  Last updated <time datetime={isoDay(lastUpdated)}>{isoDay(lastUpdated)}</time>
-                </p>
-              )}
             </header>
           )
         }

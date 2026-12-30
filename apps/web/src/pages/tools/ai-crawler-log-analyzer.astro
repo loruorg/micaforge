@@ -1,6 +1,10 @@
 ---
+import { getCollection } from "astro:content";
 import CodeBlock from "../../components/CodeBlock.astro";
 import Tool from "../../layouts/Tool.astro";
+import { aiCrawlers } from "../../lib/crawlers";
+
+const crawlers = aiCrawlers(await getCollection("crawlers"));
 
 const FAQ = [
   {
@@ -55,20 +59,19 @@ const FAQ = [
     to be in one place. That is what the <a href="/docs/agents/the-citation-gap/">Citation Gap</a> in Micaforge is, and
     the <a href="/docs/agents/shipping-server-logs/">log shipper</a> keeps it up to date without copying files.
   </p>
+  <script type="application/json" id="crawlers" is:inline set:html={JSON.stringify(crawlers)} />
 </Tool>
 
 <script>
-  import catalog from "../../data/crawler-catalog.json";
-  import survey from "../../data/robots-survey.json";
+  import type { AiCrawler } from "../../lib/crawlers";
   import { crawlerFinder, parseLogLine } from "../../lib/access-log";
   import { el, need, ready, table } from "../../scripts/tool-dom";
 
-  const PURPOSE: Record<string, string> = { training: "Training", rag: "A person asked", search: "AI search" };
   const nf = new Intl.NumberFormat("en-US");
   const drop = need("#drop", HTMLDivElement);
   const input = need("#file", HTMLInputElement);
   const out = need("#out", HTMLDivElement);
-  const ai = catalog.filter((c) => c.inRequests && survey.crawlers.some((s) => s.token === c.token));
+  const ai = (JSON.parse(need("#crawlers", HTMLScriptElement).text) as AiCrawler[]).filter((c) => c.inRequests);
   const find = crawlerFinder(ai);
 
   interface Totals {
@@ -136,7 +139,7 @@ const FAQ = [
           .sort((a, b) => b[1].requests - a[1].requests)
           .map(([token, t]) => {
             const c = ai.find((x) => x.token === token)!;
-            return [token, c.operator, PURPOSE[c.purpose] ?? c.purpose, nf.format(t.requests), nf.format(t.pages.size), nf.format(t.failed)];
+            return [c.href ? el("a", { href: c.href }, token) : token, c.operator, c.label, nf.format(t.requests), nf.format(t.pages.size), nf.format(t.failed)];
           }),
       ),
       table(

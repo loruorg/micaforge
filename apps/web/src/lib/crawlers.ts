@@ -5,7 +5,6 @@ import survey from "../data/robots-survey.json";
 
 export type CrawlerEntry = CollectionEntry<"crawlers">;
 export type CrawlerKind = CrawlerEntry["data"]["kind"];
-export type CatalogCrawler = (typeof catalog)[number];
 
 export const SURVEY = survey;
 export const SURVEY_HREF = "/research/ai-crawlers-robots-txt/";
@@ -25,13 +24,44 @@ export const count = (n: number): string => nf.format(n);
 export const share = (sites: number, of: number = SURVEY.files): string => `${((sites / of) * 100).toFixed(1)}%`;
 
 export const surveyOf = (token: string) => SURVEY.crawlers.find((c) => c.token === token);
-export const inCatalog = (id: string): CatalogCrawler | undefined => catalog.find((c) => c.slug === id);
+export const inCatalog = (id: string) => catalog.find((c) => c.slug === id);
 
-/** Crawlers that the server names, feed an AI product and have no page of their own. */
-export const withoutPage = (entries: CrawlerEntry[]): CatalogCrawler[] => {
-  const own = new Set(entries.map((e) => e.id));
-  return catalog.filter((c) => !own.has(c.slug) && SURVEY.crawlers.some((s) => s.token === c.token));
-};
+export interface AiCrawler {
+  token: string;
+  operator: string;
+  kind: CrawlerKind;
+  label: string;
+  /** Its page, when it has one. */
+  href?: string;
+  /** The name appears in requests, and not only in robots.txt. */
+  inRequests: boolean;
+  ranges: boolean;
+  blockedByName: number;
+}
+
+const KIND_OF: Record<string, CrawlerKind> = { training: "training", search: "search", rag: "user" };
+
+/**
+ * Every AI crawler of the survey, the most blocked first. A crawler's own page decides its purpose,
+ * because it is written from the operator's documentation; the catalog has the rest.
+ */
+export const aiCrawlers = (entries: CrawlerEntry[]): AiCrawler[] =>
+  SURVEY.crawlers.map(({ token, blockedByName }) => {
+    const known = catalog.find((c) => c.token === token);
+    if (!known) throw new Error(`the survey counts ${token}, and the catalog does not have it`);
+    const page = entries.find((e) => e.data.name === token);
+    const kind = page?.data.kind ?? KIND_OF[known.purpose] ?? "training";
+    return {
+      token,
+      operator: known.operator,
+      kind,
+      label: KINDS[kind].label,
+      ...(page && { href: crawlerHref(page.id) }),
+      inRequests: known.inRequests,
+      ranges: Boolean(page ? page.data.ranges : known.ranges),
+      blockedByName,
+    };
+  });
 
 /** Pages in the order of the survey: the most blocked crawler first. */
 export const byBlocks = (entries: CrawlerEntry[]): CrawlerEntry[] => {

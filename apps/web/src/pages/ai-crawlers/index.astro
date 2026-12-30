@@ -13,19 +13,17 @@ import {
   KINDS,
   SURVEY,
   SURVEY_HREF,
+  aiCrawlers,
   byBlocks,
   count,
   crawlerHref,
   share,
-  surveyOf,
-  withoutPage,
 } from "../../lib/crawlers";
 import { breadcrumbNode, collectionNode, faqNode, graph } from "../../lib/schema";
 import "../../styles/reference.css";
 
 const entries = byBlocks(await getCollection("crawlers"));
-const others = withoutPage(entries).map((c) => ({ ...c, blocked: surveyOf(c.token)?.blockedByName ?? 0 })).sort((a, b) => b.blocked - a.blocked);
-const PURPOSES: Record<string, string> = { training: KINDS.training.label, rag: KINDS.user.label, search: KINDS.search.label };
+const crawlers = aiCrawlers(entries);
 
 const title = "AI crawler list: user agents and robots.txt · Micaforge";
 const description =
@@ -91,22 +89,13 @@ const training = `${names("training").map((n) => `User-agent: ${n}`).join("\n")}
             </tr>
           </thead>
           <tbody>
-            {entries.map((e) => (
+            {crawlers.map((c) => (
               <tr>
-                <th scope="row"><a href={crawlerHref(e.id)}>{e.data.name}</a></th>
-                <td>{e.data.operator}</td>
-                <td>{KINDS[e.data.kind].label}</td>
-                <td>{e.data.kind === "control" ? "Not needed" : e.data.ranges ? "Published" : "None"}</td>
-                <td class="is-num">{share(surveyOf(e.data.name)?.blockedByName ?? 0)}</td>
-              </tr>
-            ))}
-            {others.map((c) => (
-              <tr>
-                <th scope="row">{c.token}</th>
+                <th scope="row">{c.href ? <a href={c.href}>{c.token}</a> : c.token}</th>
                 <td>{c.operator}</td>
-                <td>{PURPOSES[c.purpose]}</td>
-                <td>{c.ranges ? "Published" : "None"}</td>
-                <td class="is-num">{share(c.blocked)}</td>
+                <td>{c.label}</td>
+                <td>{c.kind === "control" ? "Not needed" : c.ranges ? "Published" : "None"}</td>
+                <td class="is-num">{share(c.blockedByName)}</td>
               </tr>
             ))}
           </tbody>

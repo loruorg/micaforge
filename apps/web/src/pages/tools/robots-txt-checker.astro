@@ -1,7 +1,10 @@
 ---
+import { getCollection } from "astro:content";
 import CodeBlock from "../../components/CodeBlock.astro";
 import Tool from "../../layouts/Tool.astro";
-import { SURVEY, SURVEY_HREF, count, share } from "../../lib/crawlers";
+import { SURVEY, SURVEY_HREF, aiCrawlers, count, share } from "../../lib/crawlers";
+
+const crawlers = aiCrawlers(await getCollection("crawlers"));
 
 const FAQ = [
   {
@@ -56,24 +59,23 @@ const FAQ = [
   <h2>What other sites do</h2>
   <p>
     We ran the same check on {count(SURVEY.files)} large sites. {share(SURVEY.blocksAnyAiByName)} of them block at least one AI
-    crawler by name, most often CCBot, Bytespider and GPTBot. <a href={SURVEY_HREF}>Read the survey</a>, or see
+    crawler by name, most often CCBot, Bytespider and GPTBot. <a href={SURVEY_HREF}>Read the survey</a>, or see{" "}
     <a href="/ai-crawlers/">what each crawler does</a>.
   </p>
+  <script type="application/json" id="crawlers" is:inline set:html={JSON.stringify(crawlers)} />
 </Tool>
 
 <script>
-  import catalog from "../../data/crawler-catalog.json";
-  import survey from "../../data/robots-survey.json";
+  import type { AiCrawler } from "../../lib/crawlers";
   import { checkCrawler, parseRobots } from "../../lib/robots-txt";
   import { el, need, ready, table } from "../../scripts/tool-dom";
 
-  const PURPOSE: Record<string, string> = { training: "Training", rag: "A person asked", search: "AI search" };
   const VERDICT = { allowed: "Allowed", partly: "Partly", blocked: "Blocked" } as const;
   const form = need("#checker", HTMLFormElement);
   const host = need("#host", HTMLInputElement);
   const file = need("#file", HTMLTextAreaElement);
   const out = need("#out", HTMLDivElement);
-  const crawlers = survey.crawlers.flatMap(({ token }) => catalog.filter((c) => c.token === token));
+  const crawlers = JSON.parse(need("#crawlers", HTMLScriptElement).text) as AiCrawler[];
 
   function show(text: string, source: string) {
     const groups = parseRobots(text);
@@ -81,14 +83,14 @@ const FAQ = [
     const blocked = answers.filter((a) => a.answer.verdict === "blocked").length;
     const partly = answers.filter((a) => a.answer.verdict === "partly").length;
     out.replaceChildren(
-      el("p", { class: "tool__say" }, `${blocked} of ${answers.length} AI crawlers are blocked${partly ? `, ${partly} partly` : ""}. ${source}`),
+      el("p", { class: "tool__say" }, `${blocked} of ${answers.length} AI crawlers ${blocked === 1 ? "is" : "are"} blocked${partly ? `, ${partly} partly` : ""}. ${source}`),
       table(
         "AI crawlers and your robots.txt",
         [{ text: "Crawler" }, { text: "Operator" }, { text: "Purpose" }, { text: "Answer" }, { text: "Because of" }],
         answers.map(({ crawler, answer }) => [
-          crawler.token,
+          crawler.href ? el("a", { href: crawler.href }, crawler.token) : crawler.token,
           crawler.operator,
-          PURPOSE[crawler.purpose] ?? crawler.purpose,
+          crawler.label,
           el("span", { "data-verdict": answer.verdict }, VERDICT[answer.verdict]),
           answer.verdict === "blocked" && answer.rule
             ? `Line ${answer.rule.line}${answer.named ? "" : ", for all crawlers"}`

@@ -71,6 +71,10 @@ for (const { file, path } of pages) {
   for (const [img] of html.matchAll(/<img\b[^>]*>/g)) if (!/\salt=/.test(img)) bad(`an image without alt text: ${img.slice(0, 80)}`);
   for (const [, json = ""] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) JSON.parse(json);
 
+  // A line break before a link disappears in the build, and the two words run together.
+  const main = (html.match(/<main\b.*?<\/main>/s)?.[0] ?? "").replace(/<(script|style|pre)\b.*?<\/\1>/gs, "");
+  for (const [joined] of main.matchAll(/[A-Za-z]{2,}<a\s[^>]*>[^<]{0,30}|<\/a>[A-Za-z][^<]{0,20}/g)) bad(`no space next to a link: "${text(joined)}"`);
+
   for (const [, href = ""] of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
     const url = new URL(href.replace(/&amp;/g, "&"), `https://micaforge.com${path}`);
     if (url.host !== "micaforge.com") continue;
