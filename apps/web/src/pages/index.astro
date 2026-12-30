@@ -57,7 +57,7 @@ const FEATURES = [
 const FAQ = [
   {
     q: "Does Micaforge use cookies?",
-    a: "No. Visitors are counted with a salted hash that changes every day. No cookies, no raw IP addresses and no personal data are stored.",
+    a: "No. Visitors are counted with a salted hash that changes every day. It sets no cookies and stores no raw IP addresses of visitors.",
   },
   {
     q: "Which AI tools and crawlers does it recognize?",
@@ -313,8 +313,8 @@ const jsonLd = graph(softwareNode, faqNode("/", FAQ));
           <div class="setup__text">
             <h2 id="setup-h">Private by default, live in two minutes</h2>
             <ul class="checks">
-              <li><IconCheck size={16} /> No cookies and no consent banner</li>
-              <li><IconCheck size={16} /> No personal data or IP addresses stored</li>
+              <li><IconCheck size={16} /> No cookies on the sites you measure</li>
+              <li><IconCheck size={16} /> No raw IP addresses of visitors stored</li>
               <li><IconCheck size={16} /> Script under 3 KB, never blocks your page</li>
               <li><IconCheck size={16} /> Your data stays yours: export it any time</li>
             </ul>

@@ -1,0 +1,47 @@
+---
+/** The legal pages at /privacy, /terms and /dpa, one Markdown file each. */
+import type { GetStaticPaths } from "astro";
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import Base from "../layouts/Base.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Prose from "../components/Prose.astro";
+
+export const getStaticPaths = (async () =>
+  (await getCollection("legal")).map((entry) => ({
+    params: { legal: entry.id },
+    props: { entry },
+  }))) satisfies GetStaticPaths;
+
+interface Props {
+  entry: CollectionEntry<"legal">;
+}
+
+const { entry } = Astro.props;
+const { title, description, updated } = entry.data;
+const { Content } = await render(entry);
+const day = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(updated);
+---
+
+<Base title={`${title} · Micaforge`} description={description}>
+  <SiteHeader />
+
+  <main id="main">
+    <article class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <h1 class="mf-doc__title">{title}</h1>
+        <p class="mf-doc__meta">Last edit: {day}</p>
+      </header>
+
+      <Prose class="lg-body" as="section">
+        <Content />
+      </Prose>
+    </article>
+  </main>
+
+  <SiteFooter />
+</Base>
+
+<style>
+  .lg-body { margin-top: var(--mf-12); }
+</style>
