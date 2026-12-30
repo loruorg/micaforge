@@ -51,6 +51,7 @@ pub mod log_drains;
 pub mod oauth;
 pub mod oauth_identities;
 pub mod orgs;
+pub mod prepaid;
 pub mod revenue;
 pub mod search_console;
 pub mod segments;

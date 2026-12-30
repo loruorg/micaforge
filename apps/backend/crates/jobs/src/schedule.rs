@@ -151,6 +151,13 @@ pub const RECURRING: &[Recurring] = &[
         every: Duration::from_secs(60 * 60),
         first_after: Duration::from_secs(20 * 60),
     },
+    // Hourly, so a reminder that could not be sent goes out the same day. The
+    // sweep is one indexed Postgres query.
+    Recurring {
+        kind: Kind::RemindPrepaid,
+        every: Duration::from_secs(60 * 60),
+        first_after: Duration::from_secs(95 * 60),
+    },
     // Daily: Google publishes a day's Search Console data a day or two late
     // and revises the last three, which each run fetches again. Nothing is
     // fetched for a site that has not connected Search Console, and nothing

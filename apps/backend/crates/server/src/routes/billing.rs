@@ -18,6 +18,8 @@
 //! use until the grace period ends ([`billing::grace_ends`]), and every other
 //! organisation is on its paid plan or the free plan.
 //!
+//! A plan can also be paid for in advance with crypto: `billing_crypto.rs`.
+//!
 //! No call to Stripe is made unless both Stripe variables are set and billing
 //! is on; a self-hosted install never makes one.
 //!
@@ -42,22 +44,24 @@ use micaforge_core::config::{BillingPlan, Interval, Pricing, StripeKeys};
 use micaforge_core::{Error, Result};
 use micaforge_jobs::meter_usage::{self, OVERAGE_POLICY};
 use micaforge_store::models::billing::{self, OrgBilling, Standing, SubscriptionState};
-use micaforge_store::models::{orgs, sites};
+use micaforge_store::models::{orgs, prepaid, sites};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
+use super::billing_crypto::period_json;
 use crate::audit::{self, Actor, Entry};
 use crate::error::ApiError;
-use crate::extract::AuthUser;
+use crate::extract::{AuthUser, ClientAddr};
 use crate::response::ok;
+use crate::routes::ingest::record_own_event;
 use crate::routes::orgs::{authorize_org, ADMIN, OWNER};
 use crate::state::AppState;
 
 /// What every handler in this module returns.
-type ApiResult<T> = std::result::Result<T, ApiError>;
+pub(super) type ApiResult<T> = std::result::Result<T, ApiError>;
 
 /// Stripe's API root.
 const STRIPE_API: &str = "https://api.stripe.com";
@@ -124,6 +128,8 @@ async fn overview(
     let (standing, row) = billing::standing(&st.pg, &st.cfg, org.id, now).await?;
     let plan = standing.plan();
     let stripe = st.cfg.stripe_keys().is_some();
+    let crypto = st.cfg.turmite().is_some();
+    let prepaid = prepaid::periods(&st.pg, org.id, now).await?;
 
     let (month, _, _) = meter_usage::month_bounds(now);
     let usage = match billing::get_usage(&st.pg, org.id, month).await? {
@@ -141,7 +147,7 @@ async fn overview(
         st.cfg
             .billing_plans
             .iter()
-            .map(|p| plan_json(p, stripe, plan.is_some_and(|c| c.id == p.id)))
+            .map(|p| plan_json(p, stripe || crypto, plan.is_some_and(|c| c.id == p.id)))
             .collect()
     } else {
         Vec::new()
@@ -150,13 +156,15 @@ async fn overview(
     Ok(ok(json!({
         "enabled": st.cfg.billing_enabled,
         "stripe": stripe,
+        "crypto": crypto,
         "standing": standing.as_str(),
         "grace_until": match standing {
             Standing::Grace { until } => Some(until),
             _ => None,
         },
-        "plan": plan.map(|p| plan_json(p, stripe, true)),
+        "plan": plan.map(|p| plan_json(p, stripe || crypto, true)),
         "subscription": row.as_ref().filter(|b| b.status != "none").map(subscription_json),
+        "prepaid": prepaid.iter().map(period_json).collect::<Vec<_>>(),
         "payment_failed_at": row.as_ref().and_then(|b| b.payment_failed_at),
         "plans": plans,
         "usage": {
@@ -177,7 +185,7 @@ async fn overview(
 }
 
 /// One plan on the wire. Amounts are in the currency's minor unit (cents).
-fn plan_json(plan: &BillingPlan, stripe: bool, current: bool) -> Value {
+fn plan_json(plan: &BillingPlan, payable: bool, current: bool) -> Value {
     let prices = match &plan.pricing {
         Pricing::Free => Value::Null,
         Pricing::Paid {
@@ -197,7 +205,7 @@ fn plan_json(plan: &BillingPlan, stripe: bool, current: bool) -> Value {
         "sites": plan.sites,
         "members": plan.members,
         "prices": prices,
-        "purchasable": stripe && !plan.is_free(),
+        "purchasable": payable && !plan.is_free(),
         "current": current,
     })
 }
@@ -219,10 +227,18 @@ fn subscription_json(row: &OrgBilling) -> Value {
 
 /// Which plan to buy, billed how often, for which organisation.
 #[derive(Debug, Deserialize)]
-struct CheckoutBody {
-    org_id: Uuid,
+pub(super) struct CheckoutBody {
+    pub(super) org_id: Uuid,
     plan: String,
-    interval: Interval,
+    pub(super) interval: Interval,
+}
+
+impl CheckoutBody {
+    /// The configured plan it names.
+    pub(super) fn plan<'a>(&self, cfg: &'a micaforge_core::Config) -> Result<&'a BillingPlan> {
+        cfg.plan(self.plan.trim())
+            .ok_or_else(|| Error::validation("plan", "is not a plan that can be bought"))
+    }
 }
 
 /// The organisation id, and Stripe, for an owner-only billing action.
@@ -245,17 +261,28 @@ async fn owner_and_stripe<'a>(
 async fn checkout(
     State(st): State<AppState>,
     auth: AuthUser,
+    ClientAddr(ip): ClientAddr,
+    headers: HeaderMap,
     Json(body): Json<CheckoutBody>,
 ) -> ApiResult<Json<Value>> {
     let (org, keys) = owner_and_stripe(&st, &auth, body.org_id).await?;
-    let plan = st
-        .cfg
-        .plan(body.plan.trim())
-        .ok_or_else(|| Error::validation("plan", "is not a plan that can be bought"))?;
+    let plan = body.plan(&st.cfg)?;
     let price = plan
         .price(body.interval)
         .ok_or_else(|| Error::validation("plan", "is not a plan that can be bought"))?;
     let existing = billing::get(&st.pg, org.id).await?;
+    let now = Utc::now();
+    if let Some(last) = prepaid::periods(&st.pg, org.id, now).await?.last() {
+        if last.period_end - now > prepaid::ENDING {
+            return Err(Error::Conflict(format!(
+                "this organisation has paid in advance until {}; a card subscription can start \
+                 {} days before that",
+                last.period_end.format("%-d %B %Y"),
+                prepaid::ENDING.num_days()
+            ))
+            .into());
+        }
+    }
 
     let form = checkout_form(
         &st.cfg.dashboard_url,
@@ -278,6 +305,16 @@ async fn checkout(
         Entry::new("billing.checkout_started")
             .organisation(&org)
             .meta(json!({ "plan": plan.id, "interval": body.interval.as_str() })),
+    )
+    .await;
+    let props = json!({ "plan": plan.id, "interval": body.interval.as_str(), "method": "card" });
+    record_own_event(
+        &st,
+        &headers,
+        ip,
+        "checkout_started",
+        "/app/settings/billing",
+        props,
     )
     .await;
     Ok(ok(json!({ "url": url })))
@@ -412,9 +449,18 @@ pub(crate) fn verify_stripe_signature(secret: &str, header: &str, body: &[u8], n
             _ => {}
         }
     }
-    let Some(t) = timestamp else {
-        return false;
-    };
+    timestamp.is_some_and(|t| verify_v1(secret, t, candidates.into_iter(), body, now))
+}
+
+/// True when one of the hex signatures is HMAC-SHA256 of `"<t>.<body>"`, and `t`
+/// is no more than [`SIGNATURE_TOLERANCE_SECS`] from `now`.
+pub(super) fn verify_v1<'a>(
+    secret: &str,
+    t: &str,
+    mut candidates: impl Iterator<Item = &'a str>,
+    body: &[u8],
+    now: i64,
+) -> bool {
     let Ok(seconds) = t.parse::<i64>() else {
         return false;
     };
@@ -429,9 +475,7 @@ pub(crate) fn verify_stripe_signature(secret: &str, header: &str, body: &[u8], n
     mac.update(b".");
     mac.update(body);
     let expected = hex::encode(mac.finalize().into_bytes());
-    candidates
-        .iter()
-        .any(|v1| bool::from(v1.as_bytes().ct_eq(expected.as_bytes())))
+    candidates.any(|v1| bool::from(v1.as_bytes().ct_eq(expected.as_bytes())))
 }
 
 /// `POST /api/billing/webhook` — Stripe telling us what changed.
@@ -659,7 +703,7 @@ async fn notify_payment_failed(st: &AppState, org_id: Uuid) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     /// Computed outside this code, with
@@ -749,7 +793,7 @@ mod tests {
         ));
     }
 
-    fn cfg(enabled: bool) -> micaforge_core::Config {
+    pub(crate) fn cfg(enabled: bool) -> micaforge_core::Config {
         micaforge_core::Config {
             billing_enabled: enabled,
             billing_plans: micaforge_core::config::parse_billing_plans(
@@ -886,7 +930,7 @@ mod tests {
         let beta = launch - chrono::Duration::days(60);
         let new = launch + chrono::Duration::days(1);
         let standing = |row: Option<&OrgBilling>, created, admin, now| {
-            billing::standing_of(&cfg, row, created, admin, now)
+            billing::standing_of(&cfg, row, &[], created, admin, now)
         };
 
         // A beta organisation, unsubscribed: unlimited until the grace ends.
@@ -938,17 +982,47 @@ mod tests {
     fn admins_organisations_are_never_limited_and_billing_off_is_unbilled() {
         let cfg = cfg(true);
         let later = billing::grace_ends() + chrono::Duration::days(400);
-        let exempt = billing::standing_of(&cfg, None, later, true, later);
+        let exempt = billing::standing_of(&cfg, None, &[], later, true, later);
         assert_eq!(exempt, Standing::Exempt);
         assert_eq!(exempt.quota(), None);
         assert_eq!(exempt.site_cap(&cfg), 0);
         assert_eq!(exempt.member_cap(), 0);
 
         let off = cfg_off();
-        let unbilled = billing::standing_of(&off, None, later, false, later);
+        let unbilled = billing::standing_of(&off, None, &[], later, false, later);
         assert_eq!(unbilled, Standing::Unbilled);
         assert_eq!(unbilled.quota(), None);
         assert_eq!(unbilled.site_cap(&off), 7);
+    }
+
+    #[test]
+    fn prepaid_time_puts_its_plan_in_force_until_it_ends() {
+        let cfg = cfg(true);
+        let start = billing::grace_ends() + chrono::Duration::days(10);
+        let end = start + chrono::Duration::days(30);
+        let prepaid = [prepaid::Period {
+            plan_id: "growth".into(),
+            billing_interval: "month".into(),
+            period_start: start,
+            period_end: end,
+        }];
+        let plan = |row: Option<&OrgBilling>, now| {
+            billing::standing_of(&cfg, row, &prepaid, start, false, now)
+                .plan()
+                .unwrap()
+                .id
+                .clone()
+        };
+        let second = chrono::Duration::seconds(1);
+        assert_eq!(plan(None, start - second), "free");
+        assert_eq!(plan(None, start), "growth");
+        assert_eq!(plan(None, end - second), "growth");
+        assert_eq!(plan(None, end), "free");
+        // An old card subscription that ended does not hide it.
+        assert_eq!(
+            plan(Some(&row(Some("growth"), "canceled")), start),
+            "growth"
+        );
     }
 
     fn cfg_off() -> micaforge_core::Config {

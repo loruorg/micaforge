@@ -89,6 +89,7 @@ use crate::audit::{self, Actor, Entry};
 use crate::error::ApiError;
 use crate::extract::{AuthMethod, AuthUser, ClientAddr};
 use crate::response::ok;
+use crate::routes::ingest::record_own_event;
 use crate::routes::orgs::{
     clean_email, clean_name, pending_invites_for, redeem_invite, unique_slug, OWNER,
 };
@@ -565,6 +566,9 @@ async fn verify_code(
         } => {
             let (jar, session) = open_session(&st, jar, &user, &headers, &ip).await?;
             tracing::info!(user = %user.id, created, "signed in");
+            if created {
+                record_own_event(&st, &headers, ip, "sign_up", "/app/login", json!({})).await;
+            }
             audit::record_as(
                 &st,
                 Actor::user(&user),
@@ -1804,6 +1808,7 @@ mod tests {
             billing_enabled: false,
             billing_plans: Vec::new(),
             stripe: None,
+            turmite: None,
             search_console: None,
             github_app: None,
             mcp_self_site: None,

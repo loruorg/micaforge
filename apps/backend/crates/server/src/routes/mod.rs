@@ -64,6 +64,7 @@ pub mod auth;
 pub mod badge;
 pub mod behaviour;
 pub mod billing;
+pub mod billing_crypto;
 pub mod chat;
 pub mod config_objects;
 pub mod experiments;
@@ -173,6 +174,7 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(revenue::router())
         .merge(audit_log::router())
         .merge(billing::router())
+        .merge(billing_crypto::router())
         .merge(flags::router())
         .merge(guards::router())
         .merge(oauth_sign_in::router())
@@ -298,6 +300,7 @@ pub(crate) mod tests {
             billing_enabled: false,
             billing_plans: Vec::new(),
             stripe: None,
+            turmite: None,
             search_console: None,
             github_app: None,
             mcp_self_site: None,
@@ -332,7 +335,7 @@ pub(crate) mod tests {
             .filter_map(|rest| rest.strip_suffix(';'))
             .filter(|module| !module.starts_with("mcp_"))
             .collect();
-        assert_eq!(declared.len(), 48, "a module was added or removed");
+        assert_eq!(declared.len(), 49, "a module was added or removed");
 
         for module in declared {
             // Preceded by `(` or a space, so `auth` is not counted inside `oauth`.

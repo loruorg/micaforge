@@ -760,15 +760,15 @@ async fn measure_hourly(
     let unusual = baseline.is_usable()
         && observed.max(baseline.mean) >= 20.0
         && (observed > baseline.upper(3.0) || observed < baseline.lower(3.0));
-    let severity = unusual.then(|| {
+    let severity = unusual.then_some(
         if baseline.mean > 0.0
             && (observed / baseline.mean >= 3.0 || observed / baseline.mean <= 0.25)
         {
             Severity::Critical
         } else {
             Severity::Warning
-        }
-    });
+        },
+    );
 
     Ok(Measurement {
         current: observed,

@@ -1,16 +1,17 @@
 ---
 title: "Billing, for operators"
-description: "Plans, quotas, usage emails and Stripe. Off by default, and meant for a hosted service."
+description: "Plans, quotas, usage emails, Stripe and crypto. Off by default, and meant for a hosted service."
 group: "self-hosting"
 order: 8
-updated: 2026-12-18
+updated: 2026-12-30
 ---
 
 Micaforge can meter what each organisation records, apply plan limits, email the owner as
-the quota fills, and sell plans through Stripe. All of it is **off by default**. It exists
+the quota fills, and sell plans by card through Stripe or for crypto through
+[Turmite](https://turmite.com). All of it is **off by default**. It exists
 for an operator who runs Micaforge as a service for other people. If you run Micaforge for
 yourself or your company, leave it off: nothing below applies, nothing is metered against a
-quota, and no call is made to Stripe.
+quota, and no call is made to Stripe or Turmite.
 
 With billing off, the **Billing** screen shows the month's usage and says that nothing is
 charged, and `MICAFORGE_MAX_SITES_PER_ORG` limits sites as before.
@@ -55,7 +56,8 @@ refused; instance admins are exempt from that, as they are from
 pending invitations, is refused for everybody.
 
 A paid plan applies while its Stripe subscription is `active`, `trialing` or `past_due`
-(Stripe's own retry period). Any other status puts the organisation back on the free plan.
+(Stripe's own retry period), and while time paid for with crypto runs. After that the
+organisation is back on the free plan.
 Nothing is deleted when that happens: an organisation over the free plan's limits keeps
 what it has, and only adding more is refused.
 
@@ -95,7 +97,7 @@ MICAFORGE_STRIPE_WEBHOOK_SECRET=whsec_...
 Set both or neither; the server refuses to start with one. Micaforge calls Stripe only to
 create Checkout sessions and Customer portal sessions.
 
-Without the keys, billing still meters, limits and emails, and every organisation is on the
+Without the keys, and without Turmite, billing still meters, limits and emails, and every organisation is on the
 free plan. To put one on another plan by hand, write its row in the `org_billing` table:
 
 ```sql
@@ -130,6 +132,40 @@ Every webhook is checked against its `Stripe-Signature` header (HMAC-SHA256 with
 signing secret, and a timestamp no more than five minutes away) before anything in it is
 read. An event Stripe sends twice is applied once. A failed payment emails the owner and
 shows a warning on the Billing screen.
+
+## Crypto
+
+```sh
+MICAFORGE_TURMITE_URL=https://pay.example.com
+MICAFORGE_TURMITE_API_KEY=tm_...
+MICAFORGE_TURMITE_IPN_SECRET=...
+```
+
+Turmite is a payment server that you run yourself, with your own wallets. Set all three
+values or none. Each one comes from a project on that server:
+
+1. [Install Turmite](https://turmite.com/docs/install/), and connect a wallet for each coin
+   you accept.
+2. Print the two secrets of the project: `turmite project api-key 1` and
+   `turmite project ipn-secret 1`.
+3. Put them in the environment with the address of the server, and restart Micaforge.
+
+The Billing screen then has a **Pay with** switch: card or crypto. With crypto, the owner pays
+for one month or one year in advance on Turmite's page, at the amounts in
+`MICAFORGE_BILLING_PLANS`. The plan starts when Turmite reports the payment as `finished`, and
+the owner gets a receipt by email.
+
+A crypto payment does not renew. Seven days before the paid time ends, the owner gets one
+email. More time bought before then starts when the current time ends, so nothing is lost.
+When the time runs out, the organisation is on the free plan again.
+
+An organisation pays one way at a time. While a card subscription runs, crypto is refused. A
+card subscription can start in the last seven days of the paid time.
+
+Micaforge sends the webhook address, `MICAFORGE_PUBLIC_URL` + `/api/billing/crypto/webhook`,
+with each invoice, so there is nothing to register. It must be a public `https` address. Each
+call is checked against its `x-turmite-signature` header, and the price must be the price of
+the order. If you mark a payment as refunded in Turmite, the time it bought is taken back.
 
 Plan purchases and subscription changes are in the organisation's
 [audit log](/docs/dashboard/audit-log).

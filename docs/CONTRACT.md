@@ -245,7 +245,10 @@ The install's own `/api/mcp` writes the same rows, through the same cleaning, fo
 `MICAFORGE_MCP_SELF_SITE` names (unset: none): `server_name` `micaforge`, `transport`
 `streamable-http`, `session_hash` the first 32 hex of an HMAC keyed off the secret key base,
 `error_type` the Micaforge error code (or the JSON-RPC name of the code), `arguments`
-always empty, `sdk_version` `server/<version>`.
+always empty, `sdk_version` `server/<version>`. The same site gets the custom events
+`sign_up`, `site_added` and `checkout_started` (`plan`, `interval`, `method`) from the
+dashboard's own handlers, through the edge intake's checks, and none under `DNT: 1` or
+`Sec-GPC: 1`.
 
 ---
 
@@ -1192,7 +1195,7 @@ analyst's tool `list_deploys` reads the same rows for the conversation's site an
 ## 11. Billing (the hosted service)
 
 Off unless `MICAFORGE_BILLING_ENABLED=true`; a self-hosted install never meters or charges,
-and makes no Stripe call. Plans are configuration, `MICAFORGE_BILLING_PLANS`, a JSON list:
+and makes no call to Stripe or Turmite. Plans are configuration, `MICAFORGE_BILLING_PLANS`, a JSON list:
 
 ```json
 [{"id":"free","name":"Free","events":10000,"sites":2,"members":2},
@@ -1213,7 +1216,7 @@ counted. Past the quota nothing is dropped and nothing is charged.
 
 **Standing**, in order: billing off → `unbilled` (instance limits); the owner is an instance
 admin → `exempt` (no limits); a paid plan with status `active`, `trialing` or `past_due` →
-`plan`; an organisation created before the launch (2027-01-01 00:00 UTC) and now before
+`plan`; paid-for time in `prepaid_orders` that runs now → `plan`; an organisation created before the launch (2027-01-01 00:00 UTC) and now before
 2027-01-31 00:00 UTC → `grace` (no quota, no member limit, `MICAFORGE_MAX_SITES_PER_ORG`);
 otherwise the free plan → `plan`.
 
@@ -1222,18 +1225,25 @@ otherwise the free plan → `plan`.
 | `org_billing` | `org_id` pk, `plan_id`, `stripe_customer_id` unique, `stripe_subscription_id`, `status`, `billing_interval` (`month`\|`year`, 0058), `current_period_end`, `cancel_at_period_end`, `payment_failed_at`, `updated_at` |
 | `billing_usage` | `org_id`, `month`, `events` (metered), `agent_events`, `quota`, `overage_events`, `warned_80_at`, `warned_100_at`, `measured_at` |
 | `stripe_events` | `id` pk, `type`, `received_at` |
+| `prepaid_orders` | (0060) `id` pk (Turmite's `order_id`), `org_id`, `plan_id`, `billing_interval`, `amount` (minor units), `currency`, `invoice_id`, `status` (`open`\|`paid`\|`refunded`), `period_start`, `period_end`, `reminded_at`, `created_at`, `updated_at` |
 
 ```
-GET  /api/billing?org=        org admin: { enabled, stripe, standing, grace_until, plan, subscription,
-                              payment_failed_at, plans, usage, limits, overage_policy }
+GET  /api/billing?org=        org admin: { enabled, stripe, crypto, standing, grace_until, plan, subscription,
+                              prepaid, payment_failed_at, plans, usage, limits, overage_policy }
 POST /api/billing/checkout    owner: { org_id, plan, interval: "month"|"year" } → { url }
 POST /api/billing/portal      owner: { org_id } → { url }
 POST /api/billing/webhook     signed by Stripe (as §3.3)
+POST /api/billing/crypto/checkout  owner: { org_id, plan, interval } → { url }, a Turmite invoice
+POST /api/billing/crypto/webhook   signed by Turmite: `x-turmite-timestamp`, `x-turmite-signature`
 ```
 
 A plan on the wire: `{ id, name, events, sites, members, prices: null | { currency, month,
 year }, purchasable, current }`. A subscription: `{ status, plan_id, interval,
-current_period_end, cancel_at_period_end }`. The webhook handles
+current_period_end, cancel_at_period_end }`. Paid-for
+time (`prepaid`, now and later, in order): `{ plan_id, interval, starts_at, ends_at }`. The
+Turmite webhook acts on `finished` (settles the order once; its time starts now or when the
+paid time ends) and `refunded`. `remind_prepaid` mails the owner once, 7 days before the end.
+The Stripe webhook handles
 `checkout.session.completed`, `customer.subscription.created|updated|deleted` (either price
 maps to its plan and interval), `invoice.paid` (clears `payment_failed_at`) and
 `invoice.payment_failed`.

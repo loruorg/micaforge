@@ -29,6 +29,7 @@ reqwest = { workspace = true }
 # their computed numbers in `jobs.payload` (jsonb) and the worker reads them back
 # out, so both shapes have to survive a round trip through JSON. The Cloudflare
 # request and its envelope are JSON too.
+chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

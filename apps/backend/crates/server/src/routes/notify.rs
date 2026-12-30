@@ -1128,6 +1128,7 @@ pub(crate) mod tests {
             billing_enabled: false,
             billing_plans: Vec::new(),
             stripe: None,
+            turmite: None,
             search_console: None,
             github_app: None,
             mcp_self_site: None,

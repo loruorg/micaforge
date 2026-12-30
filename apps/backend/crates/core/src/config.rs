@@ -135,6 +135,9 @@ pub struct Config {
     /// `MICAFORGE_STRIPE_WEBHOOK_SECRET` are both set. Used only while billing
     /// is on.
     pub stripe: Option<StripeKeys>,
+    /// The crypto payment server, when all three `MICAFORGE_TURMITE_*` variables
+    /// are set. Used only while billing is on.
+    pub turmite: Option<Turmite>,
 
     // -- Google Search Console --------------------------------------------
     //
@@ -163,10 +166,11 @@ pub struct Config {
     // either one without the other.
     /// The GitHub App, when `MICAFORGE_GITHUB_APP_*` is set.
     pub github_app: Option<GitHubApp>,
-    // -- MCP server analytics of this install's own MCP server ----------------
-    /// The numeric site that receives a row in `mcp_calls` for every
-    /// `tools/call`, `prompts/get` and `resources/read` answered on
-    /// `/api/mcp` (`MICAFORGE_MCP_SELF_SITE`). `None` records nothing.
+    // -- Analytics of this install --------------------------------------------
+    /// The numeric site that measures this install (`MICAFORGE_MCP_SELF_SITE`).
+    /// It receives a row in `mcp_calls` for every `tools/call`, `prompts/get`
+    /// and `resources/read` answered on `/api/mcp`, and a custom event for each
+    /// sign-up, added site and started checkout. `None` records nothing.
     pub mcp_self_site: Option<u16>,
 }
 
@@ -306,6 +310,26 @@ pub struct StripeKeys {
 impl std::fmt::Debug for StripeKeys {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("StripeKeys")
+    }
+}
+
+/// A Turmite server, which takes crypto payments. It is the operator's own, so
+/// its address is configuration.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Turmite {
+    /// `MICAFORGE_TURMITE_URL`, without a trailing slash.
+    pub base_url: String,
+    /// The project's API key (`tm_...`).
+    pub api_key: String,
+    /// The project's IPN secret, the HMAC key of its webhooks.
+    pub ipn_secret: String,
+}
+
+impl std::fmt::Debug for Turmite {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Turmite")
+            .field("base_url", &self.base_url)
+            .finish_non_exhaustive()
     }
 }
 
@@ -611,6 +635,7 @@ impl Config {
             billing_enabled: flag("BILLING_ENABLED", false)?,
             billing_plans: billing_plans(flag("BILLING_ENABLED", false)?)?,
             stripe: stripe_keys()?,
+            turmite: turmite_from_env()?,
 
             // -- Google Search Console --
             search_console: oauth_pair("SEARCH_CONSOLE")?,
@@ -666,6 +691,11 @@ impl Config {
             return None;
         }
         self.billing_plans.iter().find(|p| p.id == id)
+    }
+
+    /// The crypto payment server, when billing is on and it is configured.
+    pub fn turmite(&self) -> Option<&Turmite> {
+        self.turmite.as_ref().filter(|_| self.billing_enabled)
     }
 
     /// The plan a Stripe price buys, and at which interval.
@@ -1144,6 +1174,28 @@ fn stripe_keys() -> Result<Option<StripeKeys>> {
     Ok(pair.map(|(secret_key, webhook_secret)| StripeKeys {
         secret_key,
         webhook_secret,
+    }))
+}
+
+/// `MICAFORGE_TURMITE_*`: all three, or none.
+fn turmite_from_env() -> Result<Option<Turmite>> {
+    let Some(values) = all_or_none(&["TURMITE_URL", "TURMITE_API_KEY", "TURMITE_IPN_SECRET"])?
+    else {
+        return Ok(None);
+    };
+    let base_url = trim_trailing_slash(values[0].clone());
+    let usable = url::Url::parse(&base_url)
+        .is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.has_host());
+    if !usable {
+        return Err(Error::validation(
+            "MICAFORGE_TURMITE_URL",
+            "must be the address of a Turmite server, such as https://pay.example.com",
+        ));
+    }
+    Ok(Some(Turmite {
+        base_url,
+        api_key: values[1].clone(),
+        ipn_secret: values[2].clone(),
     }))
 }
 

@@ -82,6 +82,7 @@ pub mod outbound;
 pub mod pages;
 pub mod prune_retention;
 pub mod refresh_agent_ranges;
+pub mod remind_prepaid;
 pub mod rollup_sessions;
 pub mod run_import;
 pub mod schedule;
@@ -179,6 +180,8 @@ pub enum Kind {
     NotifyBlockedTraffic,
     /// Measure each organisation's monthly usage. See [`meter_usage`].
     MeterUsage,
+    /// Mail owners whose prepaid time ends soon. See [`remind_prepaid`].
+    RemindPrepaid,
     /// Bring connected sites' Google Search Console data in. See
     /// [`search_console`].
     SyncSearchConsole,
@@ -202,6 +205,7 @@ impl Kind {
         Kind::RunUptimeChecks,
         Kind::NotifyBlockedTraffic,
         Kind::MeterUsage,
+        Kind::RemindPrepaid,
         Kind::SyncSearchConsole,
     ];
 
@@ -223,6 +227,7 @@ impl Kind {
             Kind::RunUptimeChecks => "run_uptime_checks",
             Kind::NotifyBlockedTraffic => "notify_blocked_traffic",
             Kind::MeterUsage => "meter_usage",
+            Kind::RemindPrepaid => "remind_prepaid",
             Kind::SyncSearchConsole => "sync_search_console",
         }
     }
@@ -266,6 +271,7 @@ impl Kind {
             Kind::RunUptimeChecks => Duration::from_secs(4 * 60),
             Kind::NotifyBlockedTraffic => Duration::from_secs(10 * 60),
             Kind::MeterUsage => Duration::from_secs(15 * 60),
+            Kind::RemindPrepaid => Duration::from_secs(5 * 60),
             // One run is bounded by its plan (62 days of a site) and holds
             // each site for 25 minutes at most; see `search_console`.
             Kind::SyncSearchConsole => Duration::from_secs(30 * 60),

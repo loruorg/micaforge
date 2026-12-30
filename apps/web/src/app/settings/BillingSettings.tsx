@@ -7,9 +7,10 @@
  *      plain statement that nothing is charged.
  *   2. BILLING ON, NO PAYMENTS. Usage, the current plan and its limits. No
  *      buy buttons, because there is nothing that could take the payment.
- *   3. BILLING ON WITH STRIPE. The plans, a monthly or yearly switch, a button
- *      per plan that starts a Stripe Checkout, and "Manage billing" once a
- *      subscription exists.
+ *   3. BILLING ON WITH PAYMENTS. The plans, a monthly or yearly switch, a
+ *      button per plan, and "Manage billing" once a subscription exists. By card
+ *      a plan is a Stripe subscription. With crypto it is one month or one year
+ *      paid in advance, which does not renew.
  *
  * An organisation owned by an instance admin is never limited, and a beta
  * organisation keeps unlimited use until its grace period ends; the server
@@ -42,7 +43,7 @@ interface Plan {
   members: number | null;
   /** Null for the free plan. Amounts are in cents. */
   prices: { currency: string; month: number; year: number } | null;
-  /** The plan has Stripe prices and payments are set up. */
+  /** The plan has prices and a way to pay is set up. */
   purchasable: boolean;
   current: boolean;
 }
@@ -57,14 +58,28 @@ interface Subscription {
 
 type Interval = "month" | "year";
 
+/** How a plan is paid for: a card subscription, or crypto in advance. */
+type Method = "card" | "crypto";
+
+/** Time that is paid for in advance. */
+interface Period {
+  plan_id: string;
+  interval: Interval;
+  starts_at: string;
+  ends_at: string;
+}
+
 interface Billing {
   enabled: boolean;
   stripe: boolean;
+  crypto: boolean;
   /** What limits the organisation: no billing, an admin's (no limits), the beta grace (no limits), or a plan. */
   standing: "unbilled" | "exempt" | "grace" | "plan";
   grace_until: string | null;
   plan: Plan | null;
   subscription: Subscription | null;
+  /** Paid time now and later, in order. */
+  prepaid: Period[];
   payment_failed_at: string | null;
   plans: Plan[];
   usage: {
@@ -128,6 +143,20 @@ function savingText(plan: Plan): string | null {
   return saved > 0 ? `Save ${money(saved, plan.prices.currency)} a year` : null;
 }
 
+/** What the plan list says above the plans. */
+function planNote(b: Billing, isOwner: boolean, subscribed: boolean, method: Method): string {
+  if (!b.stripe && !b.crypto) return "Payments are not set up on this install, so plans are changed by the operator.";
+  if (!isOwner) return "Only the owner of this organisation can change its plan.";
+  if (subscribed)
+    return "Every plan has every feature. To change the plan or switch between monthly and yearly, use Manage billing.";
+  if (method === "card")
+    return "Every plan has every feature. Choosing a plan opens Stripe's checkout page, and the plan changes when the payment completes. It renews until you cancel it.";
+  const last = b.prepaid.at(-1);
+  return `Every plan has every feature. You pay for one month or one year in advance, and it does not renew. ${
+    last ? `The new time starts on ${day(last.ends_at)}, when the time you paid for ends.` : "The plan starts when the payment is confirmed."
+  }`;
+}
+
 const limitText = (n: number | null, unit: string) => (n == null ? `No limit on ${unit}` : `${num(n)} ${unit}`);
 
 /* ── parts ───────────────────────────────────────────────────────────────── */
@@ -166,12 +195,15 @@ function PlanCard({
   plan,
   interval,
   canBuy,
+  extend,
   busy,
   onChoose,
 }: {
   plan: Plan;
   interval: Interval;
   canBuy: boolean;
+  /** The current plan can be bought again, to add time. */
+  extend: boolean;
   busy: boolean;
   onChoose: () => void;
 }) {
@@ -189,10 +221,10 @@ function PlanCard({
         <li>{limitText(plan.sites, "sites")}</li>
         <li>{limitText(plan.members, "members")}</li>
       </ul>
-      {canBuy && plan.purchasable && !plan.current ? (
+      {canBuy && plan.purchasable && (!plan.current || extend) ? (
         <div className="mf-ws-plan__act">
           <Button tone="primary" disabled={busy} onClick={onChoose}>
-            Choose this plan
+            {plan.current ? "Add time" : "Choose this plan"}
           </Button>
         </div>
       ) : null}
@@ -224,10 +256,17 @@ export function BillingSettings() {
   };
 
   const [interval, setInterval] = useState<Interval>("month");
+  const [chosenMethod, setMethod] = useState<Method>("card");
 
   const checkout = useMutation({
-    mutationFn: (plan: string) =>
-      api.post<{ url: string }>("/api/billing/checkout", { org_id: orgId, plan, interval }).then((r) => r.data),
+    mutationFn: ({ plan, method }: { plan: string; method: Method }) =>
+      api
+        .post<{ url: string }>(method === "crypto" ? "/api/billing/crypto/checkout" : "/api/billing/checkout", {
+          org_id: orgId,
+          plan,
+          interval,
+        })
+        .then((r) => r.data),
     onSuccess: (d) => go(d.url),
   });
 
@@ -240,6 +279,7 @@ export function BillingSettings() {
   const b = billing.data;
   // A live subscription changes plan or interval in Stripe's portal; a second
   // Checkout would start a second subscription.
+  const method: Method = !b?.stripe || (b.crypto && chosenMethod === "crypto") ? "crypto" : "card";
   const subscribed = !!b?.subscription && ["active", "trialing", "past_due"].includes(b.subscription.status);
 
   return (
@@ -265,6 +305,13 @@ export function BillingSettings() {
           <Note>
             Payment received. Stripe tells Micaforge about the new plan in a few seconds; reload this page if it
             does not show yet.
+          </Note>
+        </div>
+      ) : returned === "crypto" ? (
+        <div className="mf-set-block">
+          <Note>
+            The plan starts when the network has confirmed your payment. You then get an email. Reload this page to see
+            the new plan.
           </Note>
         </div>
       ) : returned === "cancelled" ? (
@@ -317,6 +364,14 @@ export function BillingSettings() {
                       </SpecRow>
                     </>
                   ) : null}
+                  {b.prepaid.map((p) => (
+                    <SpecRow key={p.starts_at} name="Paid in advance">
+                      <Stated>
+                        {b.plans.find((plan) => plan.id === p.plan_id)?.name ?? p.plan_id}, {day(p.starts_at)} to{" "}
+                        {day(p.ends_at)}
+                      </Stated>
+                    </SpecRow>
+                  ))}
                   <SpecRow name="Sites">
                     <Stated>
                       {num(b.limits.sites.used)}
@@ -344,15 +399,7 @@ export function BillingSettings() {
               {b.plans.length ? (
                 <Block
                   title="Plans"
-                  body={
-                    !b.stripe
-                      ? "Payments are not set up on this install, so plans are changed by the operator."
-                      : isOwner && subscribed
-                        ? "Every plan has every feature. To change the plan or switch between monthly and yearly, use Manage billing."
-                        : isOwner
-                        ? "Every plan has every feature. Choosing a plan opens Stripe's checkout page; the plan changes when the payment completes. To switch an existing subscription, use Manage billing."
-                        : "Only the owner of this organisation can change its plan."
-                  }
+                  body={planNote(b, isOwner, subscribed, method)}
                 >
                   {b.plans.some((p) => p.prices) ? (
                     <Segmented<Interval>
@@ -366,15 +413,28 @@ export function BillingSettings() {
                       ]}
                     />
                   ) : null}
+                  {b.stripe && b.crypto && isOwner && !subscribed ? (
+                    <Segmented<Method>
+                      className="mf-ws-interval"
+                      label="Pay with"
+                      value={method}
+                      onChange={setMethod}
+                      options={[
+                        { value: "card", label: "Card" },
+                        { value: "crypto", label: "Crypto" },
+                      ]}
+                    />
+                  ) : null}
                   <div className="mf-ws-plans">
                     {b.plans.map((p) => (
                       <PlanCard
                         key={p.id}
                         plan={p}
                         interval={interval}
-                        canBuy={b.stripe && isOwner && !subscribed}
+                        canBuy={(b.stripe || b.crypto) && isOwner && !subscribed}
+                        extend={method === "crypto" && b.prepaid.length > 0}
                         busy={checkout.isPending || checkout.isSuccess}
-                        onChoose={() => checkout.mutate(p.id)}
+                        onChoose={() => checkout.mutate({ plan: p.id, method })}
                       />
                     ))}
                   </div>
