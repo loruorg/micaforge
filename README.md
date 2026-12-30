@@ -9,6 +9,20 @@ arrive already knowing what the page said, because an AI answer summarised it fo
 Most analytics tools throw the crawlers away as "bots". Micaforge
 names the agent, records what it fetched, and puts that next to the human numbers.
 
+## Key facts
+
+- What it is: Micaforge is open-source, cookieless web analytics that counts people, AI
+  crawlers and visits from AI answers for small software teams.
+- Main difference: For each page you see how often AI crawlers fetched it and how many
+  people came to it from an AI answer.
+- Price: The free hosted plan has 10,000 events a month and 2 sites, with no credit card.
+  Paid plans start at $19 a month. Every plan has every feature, and AI crawler hits are
+  free.
+- Self-hosting: Free under AGPL-3.0, with every feature. It runs on one server with
+  Docker.
+- How to start: Sign in with your email at https://micaforge.com/app/, add your site and
+  paste one script tag.
+
 ## The Citation Gap
 
 For every URL, Micaforge holds two numbers side by side: how often AI agents fetched it, and
@@ -18,7 +32,7 @@ constantly and never gets a reader back.
 
 ## Status
 
-Version 1.0.0 is the first release. The data model, the HTTP surface and the
+The data model, the HTTP surface and the
 tracker payload are in [`docs/CONTRACT.md`](docs/CONTRACT.md). Each tag publishes
 signed multi-architecture images and the npm packages (see
 [`.github/workflows/release.yml`](.github/workflows/release.yml)). What changed
@@ -173,8 +187,8 @@ every domain.
 with a typed npm package and wrappers for React, Next, Vue and Svelte. The build fails if it
 is over 3 KB gzipped. Beside it: [`packages/nuxt`](packages/nuxt), the Nuxt module;
 [`packages/sdk-swift`](packages/sdk-swift), the Swift SDK for Apple platforms, which Swift
-Package Manager adds from this repository's URL through the root `Package.swift`; and
-[`packages/devtools`](packages/devtools), a development overlay that shows what the tracker
+Package Manager adds from this repository's URL through the root `Package.swift`; [`packages/cli`](packages/cli), the command that sets a site up from a terminal or a
+coding agent; and [`packages/devtools`](packages/devtools), a development overlay that shows what the tracker
 sends and why it did not send the rest.
 
 Full schemas, the API surface and the route map are in

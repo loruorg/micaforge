@@ -1,5 +1,6 @@
 ---
 title: "Annotations"
+seoTitle: "Chart annotations for deploys and launches"
 description: "Notes on a site's charts: a moment or a range, a colour and a category, from the dashboard, the API or an agent."
 group: "dashboard"
 order: 11
@@ -52,8 +53,8 @@ PATCH  /api/annotations/:id                change any field; "ends_at": null cle
 DELETE /api/annotations/:id                delete one
 ```
 
-`GET` takes the window of the [query envelope](/docs/api/stats-api): a `range`, or `start` and
-`end`. Writing needs the `member` role, or an [API key](/docs/api/authentication) with
+`GET` takes the window of the [query envelope](/docs/api/stats-api/): a `range`, or `start` and
+`end`. Writing needs the `member` role, or an [API key](/docs/api/authentication/) with
 `manage:write`.
 
 A deploy script is the most useful writer: one call per release, and the chart shows when each
@@ -97,13 +98,13 @@ The response is the stored annotation:
 ```
 
 `source` says where it was written: `dashboard`, `api`, `mcp`, or `github` for a deploy,
-release or push the [GitHub App](/docs/integrations/github) recorded. `url` is the release
+release or push the [GitHub App](/docs/integrations/github/) recorded. `url` is the release
 or commit on GitHub for those, and `null` for the rest. `author` is `null` when no account can
 be named, for example once the account that wrote it is deleted; the annotation stays.
 
 ## From an agent
 
-The [MCP server](/docs/api/mcp-server#the-tools) has three tools for annotations:
+The [MCP server](/docs/api/mcp-server/#the-tools) has three tools for annotations:
 
 | Tool | Does | Needs |
 | --- | --- | --- |
@@ -111,5 +112,5 @@ The [MCP server](/docs/api/mcp-server#the-tools) has three tools for annotations
 | `create_annotation` | Writes one: `site`, `starts_at`, optional `ends_at`, `text`, optional `color` and `category`. | `manage:write` |
 | `delete_annotation` | Deletes one, by `id`. | `manage:write` |
 
-The [AI analyst](/docs/dashboard/ask-ai) reads annotations too, with `list_annotations`, so an
+The [AI analyst](/docs/dashboard/ask-ai/) reads annotations too, with `list_annotations`, so an
 answer about a change can point at the release you noted on that day.

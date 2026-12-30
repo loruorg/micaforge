@@ -1,6 +1,7 @@
 ---
 title: "Stats API"
-description: "One query envelope, every read endpoint, and the response shape they all share."
+seoTitle: "Stats API: query your web analytics"
+description: "Read your analytics over HTTP: one query format for every read endpoint, the response shape they share, and worked examples."
 group: "api"
 order: 2
 updated: 2026-10-09
@@ -23,7 +24,7 @@ curl "https://analytics.example.com/api/stats/overview?site=1&range=30d&compare=
 | `compare` | `none`, `previous`, `year`. Default `none`. |
 | `tz` | IANA name. Defaults to the site's timezone. |
 | `granularity` | `minute`, `hour`, `day`, `week`, `month`. Chosen for you when absent. |
-| `filters` | A JSON array or group. See [filters](/docs/dashboard/filters-and-segments). |
+| `filters` | A JSON array or group. See [filters](/docs/dashboard/filters-and-segments/). |
 | `segment` | A saved segment id, merged into `filters`. |
 | `audience` | `human`, `agent`, `all`. Default `human`. |
 | `limit`, `page` | Pagination, on the list endpoints. |
@@ -50,8 +51,9 @@ Errors carry the matching HTTP status:
 ```
 
 The `code` is `snake_case` and stable: `not_found`, `unauthorized`, `forbidden`,
-`conflict`, `validation_error`, `rate_limited`, `bad_request`, `database_error`,
-`upstream_error`, `internal_error`. Branch on it, never on the message.
+`conflict`, `validation_error`, `rate_limited`, `bad_request`, `method_not_allowed`,
+`database_error`, `upstream_error`, `internal_error`. Branch on it, never on the message. The
+message of a `404` for a wrong address names the closest endpoints.
 
 ## The endpoints
 
@@ -113,7 +115,7 @@ GET /api/stats/mcp/calls        single calls: ?view=slowest (default) or ?view=f
 ```
 
 These read the calls your own MCP servers measured (see
-[MCP server analytics](/docs/tracking/mcp-server-analytics)). They take the window from the
+[MCP server analytics](/docs/tracking/mcp-server-analytics/)). They take the window from the
 envelope and three filters of their own, `server`, `method` (`tools/call`,
 `resources/read`, `prompts/get`) and `client`; `filters` and `audience` describe visits and
 do not apply.
@@ -134,7 +136,7 @@ GET /api/content/decay       human traffic fell, agent traffic held
 ```
 
 **Google Search**, for a site that has connected
-[Google Search Console](/docs/integrations/google-search-console)
+[Google Search Console](/docs/integrations/google-search-console/)
 
 ```http
 GET /api/stats/search/overview     clicks, impressions, CTR, average position, with ?compare=
@@ -151,7 +153,7 @@ These read the window's days (`range`, or `start` and `end`) and ignore `audienc
 
 `/api/stats/export.csv` and `/api/stats/export.pdf` take the same envelope and return the
 same data as a file. For the rows themselves, see
-[Exporting raw data](/docs/api/exporting-raw-data).
+[Exporting raw data](/docs/api/exporting-raw-data/).
 
 ## Worked examples
 
@@ -191,9 +193,9 @@ curl "https://analytics.example.com/api/citation-gap?site=1&range=30d" \
 - `visitors`, `sessions` and `pageviews` follow `audience`, in the totals and in a series.
   With `audience=agent` they are the crawlers, their addresses and their fetches.
 - `compare=previous` is the same days one period earlier, up to the same time of day.
-- [How the numbers are counted](/docs/dashboard/how-numbers-are-counted) defines each metric.
+- [How the numbers are counted](/docs/dashboard/how-numbers-are-counted/) defines each metric.
 - For a full table, use `export.csv` rather than paging a breakdown ten thousand rows at a
-  time, and for every recorded row use the [raw export](/docs/api/exporting-raw-data).
+  time, and for every recorded row use the [raw export](/docs/api/exporting-raw-data/).
 - A sample is counted, not scaled. When a site sets `data-sample`, the figures are what
   was recorded. `GET /api/stats/sampling` says whether a window holds sampled pageviews and
   at what rate, so a report built on the API can say so too.

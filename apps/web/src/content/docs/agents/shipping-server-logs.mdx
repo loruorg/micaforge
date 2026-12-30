@@ -1,6 +1,7 @@
 ---
 title: "Shipping server logs"
-description: "The log shipper, the framework middlewares, and the signed endpoint they both use."
+seoTitle: "Send server logs to count AI crawlers"
+description: "Count AI crawlers from your nginx, Caddy or Apache access log with the log shipper, or from middleware in your Node app."
 group: "agents"
 order: 2
 updated: 2026-10-08
@@ -17,7 +18,7 @@ There are two ways to get them to Micaforge, and you only need one.
 
 Both send to `POST /api/log/edge`, signed with the site's ingest key.
 
-A site hosted on Vercel can skip both: a [Vercel log drain](/docs/agents/vercel-log-drains)
+A site hosted on Vercel can skip both: a [Vercel log drain](/docs/agents/vercel-log-drains/)
 sends Vercel's own request log to Micaforge, with no change to the site's code.
 
 ## The ingest key
@@ -212,4 +213,4 @@ A `t` more than five minutes from the server's clock is refused, so keep the shi
 host's clock in sync.
 
 You can write your own shipper with this protocol. The payload shape is in [the events
-API](/docs/api/events-api).
+API](/docs/api/events-api/).

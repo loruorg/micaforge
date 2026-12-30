@@ -1,5 +1,6 @@
 ---
 title: "Ask AI about sessions"
+seoTitle: "Ask AI about user sessions"
 description: "One question asked of up to 100 sessions: a model answers it for each session, and the server counts the answers."
 group: "dashboard"
 order: 9
@@ -17,7 +18,7 @@ Did visitors compare plans before they chose one?
 What broke for visitors on Safari?
 ```
 
-It needs a model. It uses the one configured for [Ask AI](/docs/dashboard/ask-ai#configuring-a-model).
+It needs a model. It uses the one configured for [Ask AI](/docs/dashboard/ask-ai/#configuring-a-model).
 Without one, the panel says that Ask AI is not set up, and no question is sent.
 
 ## Where to ask
@@ -36,9 +37,9 @@ For each session:
   visitor arrived
 - the pages, in order
 - the events and the errors
-- the [frustration signals](/docs/tracking/frustration-signals): rage clicks, dead clicks and
+- the [frustration signals](/docs/tracking/frustration-signals/): rage clicks, dead clicks and
   abandoned forms
-- when the session has a [recording](/docs/tracking/session-replay), what was clicked, which
+- when the session has a [recording](/docs/tracking/session-replay/), what was clicked, which
   fields were used and the alerts and error messages the page showed
 
 This is what goes to the model provider. The visitor hash, the `identify()` id and traits,
@@ -70,7 +71,7 @@ listed under the box. Open one to read its answer again, or delete it.
 
 One question uses one unit of the daily AI allowance, however many sessions it reads. The
 allowance is `MICAFORGE_LLM_DAILY_LIMIT` and is shared with Ask AI. See
-[the daily limit](/docs/dashboard/ask-ai#the-daily-limit).
+[the daily limit](/docs/dashboard/ask-ai/#the-daily-limit).
 
 ## The API
 
@@ -84,7 +85,7 @@ DELETE /api/ai/sessions/:id        delete one
 ```
 
 `POST /api/ai/sessions` takes `site`, `question` (1 to 500 characters), the window,
-`tz` and `filters` of the [query envelope](/docs/api/stats-api), and `recorded: true` to read
+`tz` and `filters` of the [query envelope](/docs/api/stats-api/), and `recorded: true` to read
 only recorded sessions. It answers at once with the stored question and `status: "running"`.
 Read `GET /api/ai/sessions/:id` until `status` is `done` or `failed`. While it runs,
 `progress` gives the sessions read so far and the sessions it will read.

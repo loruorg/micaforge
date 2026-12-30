@@ -32,7 +32,7 @@ It looks like this, with your own site id:
 ```
 
 Paste it into the `<head>` of every page. On a self-hosted install, the host is your own
-server instead of `api.micaforge.com`. The [installation page](/docs/getting-started/installation)
+server instead of `api.micaforge.com`. The [installation page](/docs/getting-started/installation/)
 has the details.
 
 The tracker sends the page's referrer with each pageview. That referrer is what tells
@@ -85,7 +85,7 @@ Micaforge files a visit with a `utm_source` and no referrer under **Referral**, 
 `chatgpt.com`. To see them, select **Referral** in the channel table and look for
 `chatgpt.com` in the sources list.
 
-To count both kinds together, filter on either condition. In the [Stats API](/docs/api/stats-api),
+To count both kinds together, filter on either condition. In the [Stats API](/docs/api/stats-api/),
 this filter group matches a visit from any assistant, and a ChatGPT visit with only the
 parameter:
 
@@ -181,7 +181,7 @@ Each row has `key`, `label`, `visitors`, `sessions` and `pageviews`. Use
 | Parameter | Values |
 | --- | --- |
 | `range` | `today`, `yesterday`, `24h`, `7d`, `30d`, `90d`, `12mo`, `mtd`, `ytd`, `all` |
-| `dimension` | `source`, `entry_path`, `pathname`, `country`, `device_type` and the others in [filters](/docs/dashboard/filters-and-segments) |
+| `dimension` | `source`, `entry_path`, `pathname`, `country`, `device_type` and the others in [filters](/docs/dashboard/filters-and-segments/) |
 | `filters` | A JSON array, or a group with `logic` and `filters` |
 | `compare` | `none`, `previous`, `year` |
 
@@ -195,9 +195,9 @@ Each row has `key`, `label`, `visitors`, `sessions` and `pageviews`. Use
 
 If the AI answers row does not appear at all, no visit in the period came from an
 assistant. Choose a longer period. If no visits appear on any screen, follow
-[verify it works](/docs/getting-started/verify-it-works).
+[verify it works](/docs/getting-started/verify-it-works/).
 
 AI answers count the people who clicked through. The crawlers that read your pages to
 write those answers never run the tracker. To see them, follow
 [how to see which AI crawlers visit your website](/docs/guides/see-ai-crawlers/), then
-compare the two on the [Citation Gap](/docs/agents/the-citation-gap) screen.
+compare the two on the [Citation Gap](/docs/agents/the-citation-gap/) screen.

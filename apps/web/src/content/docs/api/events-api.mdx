@@ -1,6 +1,7 @@
 ---
 title: "Events API"
-description: "The four ingest endpoints, their payloads, their limits and what they answer."
+seoTitle: "Events API: send pageviews and events"
+description: "Send pageviews, custom events and server-side crawler hits to Micaforge over HTTP: each endpoint, its payload, its limits and its answers."
 group: "api"
 order: 3
 updated: 2026-08-22
@@ -140,7 +141,7 @@ x-micaforge-signature: t=1787306400,v1=9f0c…
 ```
 
 `t` is unix seconds. `v1` is HMAC-SHA256, keyed with the site's
-[ingest key](/docs/agents/shipping-server-logs) and hex encoded, over `${t}.${body}`: the
+[ingest key](/docs/agents/shipping-server-logs/) and hex encoded, over `${t}.${body}`: the
 digits of `t`, one `.`, then the exact bytes of the body. Because the timestamp is signed,
 a captured batch cannot be sent again under a new `t`. A `t` more than five minutes from
 the server's clock is refused with `401`, and an exact repeat of a signature that was
@@ -163,7 +164,7 @@ Limits: 2 MB per request, 500 rows per array. Over the rate limit the answer is 
 
 ## POST /api/log/mcp
 
-The calls an MCP server answered, for [MCP server analytics](/docs/tracking/mcp-server-analytics).
+The calls an MCP server answered, for [MCP server analytics](/docs/tracking/mcp-server-analytics/).
 Signed exactly like `/api/log/edge`, with the same key, window and replay rule; the server
 SDK's `instrumentMcpServer` and `recordMcpCall` send it for you.
 
@@ -201,7 +202,7 @@ is `202` with `{ "accepted": …, "rejected": … }`.
 
 ## Which one to use
 
-- A browser: nothing. The [tracker](/docs/getting-started/script-tag) already uses these.
-- A Node server: the [middlewares](/docs/agents/shipping-server-logs), which sign for you.
+- A browser: nothing. The [tracker](/docs/getting-started/script-tag/) already uses these.
+- A Node server: the [middlewares](/docs/agents/shipping-server-logs/), which sign for you.
 - An access log: the shipper, which also signs for you.
 - Anything else: `/api/log/edge`, with the signature above.

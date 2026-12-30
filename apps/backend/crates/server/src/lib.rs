@@ -41,6 +41,7 @@ pub mod middleware;
 pub mod response;
 pub mod routes;
 pub mod state;
+pub mod unknown;
 
 pub use error::ApiError;
 pub use state::{AppState, Ctx};

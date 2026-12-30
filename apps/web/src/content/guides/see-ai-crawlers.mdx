@@ -64,9 +64,9 @@ key. Which sender you use depends on where the site runs:
 | Your site runs on | Use |
 | --- | --- |
 | Your own server with nginx, Apache or Caddy | The log shipper, steps 3 and 4 below |
-| Vercel | A [Vercel log drain](/docs/agents/vercel-log-drains), with no change to the site |
+| Vercel | A [Vercel log drain](/docs/agents/vercel-log-drains/), with no change to the site |
 | Cloudflare Pages or Workers | A middleware: see [how to track AI crawlers on Cloudflare](/docs/guides/track-ai-crawlers-cloudflare/) |
-| Anything else that can run code | Your own signed requests, as the [Events API](/docs/api/events-api) describes |
+| Anything else that can run code | Your own signed requests, as the [Events API](/docs/api/events-api/) describes |
 
 <aside class="doc-annot" data-tone="gap">
 
@@ -159,7 +159,7 @@ before you start the service. To send rotated logs, pipe them in:
 | `--verbose` | Prints one line per hit. |
 
 The full list is in `node micaforge-shipper.mjs --help` and in
-[shipping server logs](/docs/agents/shipping-server-logs), which also has an nginx log
+[shipping server logs](/docs/agents/shipping-server-logs/), which also has an nginx log
 format with the host and response time.
 
 ## 5. Read the AI crawlers screen
@@ -194,11 +194,11 @@ after the first run of that job.
 
 | What you see | Cause and fix |
 | --- | --- |
-| `agent fetches 0` and an error that the log is in the common format | The common format has no user agent. Switch nginx to the `combined` format, or to the JSON format in [shipping server logs](/docs/agents/shipping-server-logs). |
+| `agent fetches 0` and an error that the log is in the common format | The common format has no user agent. Switch nginx to the `combined` format, or to the JSON format in [shipping server logs](/docs/agents/shipping-server-logs/). |
 | `error: the collector rejected the signature (401)` | The ingest key or the site id is wrong, or the server clock is more than five minutes off. Copy the key again and check that the clock is synchronised. |
 | `error: could not reach …` | The server cannot reach `MICAFORGE_HOST`. Check the address and any outbound firewall. |
 | Fetches arrive but none are verified | Your log records a proxy's address. Behind Cloudflare or a load balancer, log the forwarded client address instead of `$remote_addr`. |
 | Nothing arrives for one host in a shared log | The hits name a host that is not the site's domain. Pass `--hostname`, or add the host under **Settings**, **Ingest guards**, **Hostnames**. |
 
 To find out what the crawlers do with your pages, compare their fetches with the visitors
-that AI answers send back on the [Citation Gap](/docs/agents/the-citation-gap) screen.
+that AI answers send back on the [Citation Gap](/docs/agents/the-citation-gap/) screen.

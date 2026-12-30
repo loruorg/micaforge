@@ -20,7 +20,8 @@ function sources(path) {
     `src/pages/${id}/index.astro`,
     `src/content/docs/${id.replace(/^docs\//, "")}.mdx`,
     `src/content/guides/${id.replace(/^docs\/guides\//, "")}.mdx`,
-    `src/content/blog/${id.replace(/^blog\//, "")}.mdx`,
+    `src/content/legal/${id}.md`,
+    `src/content/integrations/${id.replace(/^integrations\//, "")}.mdx`,
     `src/content/compare/${id}.mdx`,
   ].filter((f) => existsSync(f));
   for (const [re, extra] of ALSO) if (/** @type {RegExp} */ (re).test(id)) files.push(.../** @type {string[]} */ (extra));

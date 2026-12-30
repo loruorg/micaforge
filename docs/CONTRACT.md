@@ -592,7 +592,9 @@ in parallel, with a hard exit at 40 s; the compose `stop_grace_period` must be a
 ```
 
 Errors: `{ "error": { "code": "snake_case", "message": "human sentence", "field": "…" } }`
-with the matching HTTP status.
+with the matching HTTP status. An address with no route is a `404` whose message names the closest
+endpoints, and a method that a route does not take is a `405` with code `method_not_allowed` and
+`Allow`. `GET /robots.txt` on the API lets every crawler in and names the documentation.
 
 Time budgets: 5 s for the collection routes (`/api/track*`, `/api/log/edge`, `/api/log/mcp`,
 `/mf.js`, `/api/flags/evaluate`), 30 s for everything else, none for the import upload. A request
@@ -1015,18 +1017,24 @@ GET|POST /api/oauth/consent             GET /api/oauth/grants   DELETE /api/oaut
 Protocol revisions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`, negotiated;
 `initialize` answers with `Mcp-Session-Id` (the session keeps the client's name, version and
 the revision, 24 h) and `DELETE /api/mcp` with it ends the session. A request whose
-`MCP-Protocol-Version` header names another revision gets `400`. A `401` carries
+`MCP-Protocol-Version` header names another revision gets `400` with code `-32022` and the
+supported ones in `data`. The `2026-07-28` revision is answered beside them, with no `initialize`
+and no session (`routes/mcp_modern.rs`): a request that names it in `params._meta` must repeat
+the revision, the method and the name in `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
+(else `400`, `-32020`); its results carry `resultType`, and the lists `ttlMs` and `cacheScope`;
+an unknown method is a `404`. A `401` carries
 `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/api/mcp"`.
-Without an `Authorization` header, `initialize`, `notifications/initialized`, `ping`,
+Without an `Authorization` header, `initialize`, `server/discover`, `notifications/initialized`, `ping`,
 `tools/list`, `prompts/list`, `resources/list` and `resources/templates/list` answer (the full
 lists); anything else gets the `401`. A session belongs to the key
 or OAuth grant that opened it, or, when opened without one, to the first that uses it (until
 then it lives 10 minutes); another credential reads it as unknown.
-Methods: `initialize`, `ping`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`
+Methods: `initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`
 (`weekly_summary`, `citation_gap_audit`, `find_what_broke`, `mcp_server_health`; argument
 `site`, and `range` or `server`), `resources/list`, `resources/templates/list` (empty),
 `resources/read` (`micaforge://reference/query-language`, markdown).
 
+An argument that a tool's `inputSchema` does not list is refused by name (`mcp_shape::only_known`).
 Every tool has `title` and `annotations` (`readOnlyHint`, `destructiveHint`,
 `idempotentHint`, `openWorldHint`; a tool that declares none is a read). A result carries
 the payload as `structuredContent` (a list as `{ items }`) and as compact JSON text; the

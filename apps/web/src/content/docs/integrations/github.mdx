@@ -1,5 +1,6 @@
 ---
 title: "GitHub"
+seoTitle: "Set up the GitHub App"
 description: "Put a site's deploys, releases and pushes on its charts, and open feedback as GitHub issues, with a GitHub App."
 group: "integrations"
 order: 4
@@ -9,7 +10,7 @@ updated: 2026-10-09
 The GitHub App puts what you ship next to what happened to your traffic. Each successful
 deployment, published release or push to the default branch of a site's repository becomes
 an annotation on the site's charts, with a link to the release or commit on GitHub. The [AI
-analyst](/docs/dashboard/ask-ai) and agents over [MCP](/docs/api/mcp-server) can read the
+analyst](/docs/dashboard/ask-ai/) and agents over [MCP](/docs/api/mcp-server/) can read the
 same list, so they can answer "did traffic change after Tuesday's deploy?".
 
 One GitHub App serves the whole install: the operator creates it once. An organisation admin
@@ -18,7 +19,7 @@ then connects it to a GitHub account, and a site admin picks the site's reposito
 It is off until its six variables are set. With them unset, nothing is sent to GitHub, and
 nothing GitHub sends is acted on.
 
-This is not the same as [GitHub sign-in](/docs/self-hosting/google-and-github-sign-in).
+This is not the same as [GitHub sign-in](/docs/self-hosting/google-and-github-sign-in/).
 Sign-in uses an OAuth app and `MICAFORGE_GITHUB_CLIENT_ID`; this uses a GitHub App and
 `MICAFORGE_GITHUB_APP_*`. An install can use either one without the other.
 
@@ -33,7 +34,7 @@ Sign-in uses an OAuth app and `MICAFORGE_GITHUB_CLIENT_ID`; this uses a GitHub A
 - Records pushes. A push to the default branch is recorded with its last twenty commits.
   It becomes an annotation only when the site asks for it, because a busy branch can mean
   dozens of notes a day.
-- Opens issues from feedback. A [feedback](/docs/api/feedback) report about a site with a
+- Opens issues from feedback. A [feedback](/docs/api/feedback/) report about a site with a
   linked repository can be opened as an issue there. See
   [feedback to GitHub issues](#feedback-to-github-issues).
 
@@ -148,7 +149,7 @@ Who may:
 | A repository is taken out of the installation | Sites that followed it stop following it. |
 | A repository is renamed, or its default branch changes | The link follows, by GitHub's repository id. |
 
-Each of these is written to the [audit log](/docs/dashboard/audit-log) under the system actor,
+Each of these is written to the [audit log](/docs/dashboard/audit-log/) under the system actor,
 beside the changes people make: connecting, disconnecting, linking, changing and unlinking a
 repository, and opening an issue. **Disconnect** in Micaforge removes the connection, and when
 no organisation on the server uses the installation any more, uninstalls the App from the

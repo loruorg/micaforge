@@ -1,6 +1,7 @@
 ---
 title: "What counts as an agent"
-description: "How Micaforge sorts traffic into people, named agents and suspected bots, and the signals it uses."
+seoTitle: "How AI crawlers and bots are detected"
+description: "How Micaforge sorts traffic into people, named AI crawlers and suspected bots: the catalog, the purposes and the signals behind each score."
 group: "agents"
 order: 1
 updated: 2026-08-22
@@ -61,7 +62,7 @@ and the second fetches a page for a person who asked a question.
 Two catalog entries, `Google-Extended` and `Applebot-Extended`, carry no user-agent token.
 Their operators document them as `robots.txt` controls. They never appear in a request, and
 only change what may be done with pages another crawler already fetched. They are in the
-catalog so that the [policy report](/docs/agents/robots-and-llms-txt) can tell you whether
+catalog so that the [policy report](/docs/agents/robots-and-llms-txt/) can tell you whether
 your `robots.txt` opts out of training.
 
 ## Suspected bots
@@ -99,7 +100,7 @@ Each row also gets a class:
 | `suspect` | No declaration: the request only looked wrong |
 
 The counts by class for the last week are under
-[Ingest guards](/docs/dashboard/ingest-guards).
+[Ingest guards](/docs/dashboard/ingest-guards/).
 
 The variant is called `SuspectedBot`, because a score over a set of headers is evidence and
 not proof. Bot rows expire after three months. Named agent rows do not.
@@ -119,4 +120,4 @@ On agent rows the filter dimensions are `agent_id`, `operator`, `purpose`, `veri
 
 Agents do not run JavaScript, so a script tag cannot record them. Every agent row comes from
 your server's own log or from the server SDK. See [shipping server
-logs](/docs/agents/shipping-server-logs).
+logs](/docs/agents/shipping-server-logs/).

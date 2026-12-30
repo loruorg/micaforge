@@ -1,5 +1,6 @@
 ---
 title: "Short links"
+seoTitle: "Short links with UTMs and click counts"
 description: "Short links with UTM parameters, device targets, preview cards and QR codes, and click counts that never store an address."
 group: "dashboard"
 order: 11
@@ -96,7 +97,7 @@ https://go.example.com/launch
 
 The scheme follows `MICAFORGE_PUBLIC_URL`. The `/l/` address keeps working, and the
 dashboard shows the short domain form. See
-[configuration](/docs/self-hosting/configuration).
+[configuration](/docs/self-hosting/configuration/).
 
 Point the host's DNS at the server. In the compose stack, also add a site block for it to
 `infra/caddy/Caddyfile`, after the main one, that sends everything to the server:
@@ -142,4 +143,4 @@ This answers an SVG image of the short URL, made on the server, with error corre
 M and a quiet zone of 4 modules. The Links screen downloads it from there.
 
 An agent can list links and read their counts through the
-[MCP server](/docs/api/mcp-server), with `list_links` and `get_link_stats`.
+[MCP server](/docs/api/mcp-server/), with `list_links` and `get_link_stats`.

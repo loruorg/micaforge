@@ -30,6 +30,7 @@ const places = [
   ["packages/sdk-server/src/index.ts", /^export const VERSION = "([^"]+)";/m],
   ["packages/sdk-server/bin/micaforge-shipper.mjs", /^const VERSION = "([^"]+)";/m],
   ["packages/mcp/src/bridge.mjs", /^export const VERSION = "([^"]+)";/m],
+  ["packages/cli/src/cli.mjs", /^export const VERSION = "([^"]+)";/m],
   ["packages/scan/src/cli.ts", /^export const VERSION = "([^"]+)";/m],
   ["packages/sdk-swift/Sources/Micaforge/Engine.swift", /static let version = "([^"]+)"/],
 ];

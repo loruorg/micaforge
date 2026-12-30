@@ -1,5 +1,6 @@
 ---
 title: "Ask AI"
+seoTitle: "Ask AI about your web analytics"
 description: "Questions about a site, answered by a model that runs the dashboard's own queries, with every query shown."
 group: "dashboard"
 order: 9
@@ -43,8 +44,8 @@ the model made is listed with:
 - how many rows came back and how long it took
 - the error, when a call failed
 
-The request is the same one the [stats API](/docs/api/stats-api) answers. Copy it into
-`curl` with [an API key](/docs/api/authentication) and you get the same rows the model read.
+The request is the same one the [stats API](/docs/api/stats-api/) answers. Copy it into
+`curl` with [an API key](/docs/api/authentication/) and you get the same rows the model read.
 When an answer and its rows disagree, trust the rows.
 
 ## What the model can call
@@ -60,16 +61,16 @@ as the dashboard.
 | `get_pages` | Pages with entries, exits, scroll depth and time on page. |
 | `get_sources` | Channels, sources and campaigns. The `answer_engine` channel is AI answers. |
 | `get_agent_traffic` | AI crawler totals, and a breakdown by agent, operator, purpose or page. |
-| `get_citation_gap` | Per page, AI crawler fetches against visits from AI answers. See [the Citation Gap](/docs/agents/the-citation-gap). |
+| `get_citation_gap` | Per page, AI crawler fetches against visits from AI answers. See [the Citation Gap](/docs/agents/the-citation-gap/). |
 | `get_goals` | Conversions, rate and revenue per goal. |
 | `get_funnel` | Step counts and drop-off for one funnel. |
 | `get_retention` | The cohort grid. |
-| `list_annotations` | The [annotations](/docs/dashboard/annotations) in the window, so a change can be matched to a release or a campaign you noted. |
-| `get_search_queries` | Google Search terms, pages or totals from [Google Search Console](/docs/integrations/google-search-console), when the site has connected a property. |
-| `get_mcp_servers` | Your [MCP servers](/docs/tracking/mcp-server-analytics): calls, error rate, latency, the busiest tools, the clients and the latest failed calls. Your page filters do not apply to it, and it says so. |
+| `list_annotations` | The [annotations](/docs/dashboard/annotations/) in the window, so a change can be matched to a release or a campaign you noted. |
+| `get_search_queries` | Google Search terms, pages or totals from [Google Search Console](/docs/integrations/google-search-console/), when the site has connected a property. |
+| `get_mcp_servers` | Your [MCP servers](/docs/tracking/mcp-server-analytics/): calls, error rate, latency, the busiest tools, the clients and the latest failed calls. Your page filters do not apply to it, and it says so. |
 
-The same tools serve the MCP `ask` tool, the [chat apps](/docs/integrations/slack) and the
-explanations on [investigations](/docs/dashboard/insights).
+The same tools serve the MCP `ask` tool, the [chat apps](/docs/integrations/slack/) and the
+explanations on [investigations](/docs/dashboard/insights/).
 
 ## What it can reach
 
@@ -123,7 +124,7 @@ MICAFORGE_LLM_DAILY_LIMIT=0                        # questions per organisation 
 
 The base URL and the model turn it on together. The model must support tool calling: a model
 that cannot call tools cannot run a query. Every variable is described in
-[configuration](/docs/self-hosting/configuration#ai-analyst-off-by-default).
+[configuration](/docs/self-hosting/configuration/#ai-analyst-off-by-default).
 
 ## What is sent to the provider
 
@@ -143,7 +144,7 @@ data may leave your network, point `MICAFORGE_LLM_BASE_URL` at a model you run y
 ## The API
 
 The screen uses these routes. They take a session, so a program uses the MCP `ask` tool
-instead. See [MCP server](/docs/api/mcp-server).
+instead. See [MCP server](/docs/api/mcp-server/).
 
 ```http
 GET    /api/ai/status                  configured, model, daily_limit
@@ -154,7 +155,7 @@ DELETE /api/ai/conversations/:id       delete one
 ```
 
 `POST /api/ai/ask` takes `site`, `question`, an optional `conversation_id` to continue one,
-and the window, `filters` and `audience` of the [query envelope](/docs/api/stats-api). With
+and the window, `filters` and `audience` of the [query envelope](/docs/api/stats-api/). With
 `Accept: text/event-stream` it answers as a stream of events: `conversation` first, then a
 `tool_start` and a `tool_end` for each query, then `answer` with the stored message, or
 `error` when it failed. Without that header it answers once, with the finished message.

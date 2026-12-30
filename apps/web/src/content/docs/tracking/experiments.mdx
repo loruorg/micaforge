@@ -1,6 +1,7 @@
 ---
 title: "Experiments"
-description: "A/B tests, the two columns they write to, and which install can write them."
+seoTitle: "A/B testing with web analytics"
+description: "Run an A/B test in Micaforge: assign a variant, record the exposure, read the result and end the experiment."
 group: "tracking"
 order: 10
 updated: 2026-08-22
@@ -12,7 +13,7 @@ The `events` table holds two columns, `experiment` and `variant`, and both are f
 dimensions.
 
 Assignment uses the same deterministic bucketing as
-[feature flags](/docs/tracking/feature-flags), so a variant is a pure function of the
+[feature flags](/docs/tracking/feature-flags/), so a variant is a pure function of the
 subject and the key. Nothing is stored on the client to remember it.
 
 ## Assigning a variant
@@ -29,7 +30,7 @@ render(variant);
 <aside class="doc-annot" data-tone="gap">
 
 **Read this before you start a test.** The browser payload has no `experiment` or
-`variant` field: see the payload in [pageviews](/docs/tracking/pageviews). A browser-only
+`variant` field: see the payload in [pageviews](/docs/tracking/pageviews/). A browser-only
 install cannot fill those two columns, so the experiment report cannot read a test that
 was recorded from the browser alone.
 
@@ -64,7 +65,7 @@ the experiment report, so you compare two filtered views by hand.
 
 ## Reading the result
 
-Point the experiment at a [goal](/docs/dashboard/goals): a path, an event, an outbound
+Point the experiment at a [goal](/docs/dashboard/goals/): a path, an event, an outbound
 click, a file, or revenue. The comparison is conversion rate per arm over the same window
 with the same filters.
 

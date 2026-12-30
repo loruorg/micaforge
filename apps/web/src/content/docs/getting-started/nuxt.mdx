@@ -1,6 +1,7 @@
 ---
 title: "Nuxt"
-description: "@micaforge/nuxt: the tag, router pageviews, useMicaforge(), useFlag() and Nitro helpers."
+seoTitle: "Nuxt analytics module"
+description: "Add cookieless analytics to Nuxt with @micaforge/nuxt: the tag, router pageviews, useMicaforge(), useFlag() and Nitro helpers."
 group: "getting-started"
 order: 5
 updated: 2026-10-09
@@ -37,12 +38,12 @@ and `NUXT_PUBLIC_MICAFORGE_HOST`.
 | --- | --- | --- |
 | `siteKey` | none | The numeric site id. Required. |
 | `host` | none | Your Micaforge server. Required. |
-| `scriptSrc` | `<host>/mf.js` | Where the tracker is loaded from. Set it when you [proxy the script](/docs/tracking/proxying-the-script). |
+| `scriptSrc` | `<host>/mf.js` | Where the tracker is loaded from. Set it when you [proxy the script](/docs/tracking/proxying-the-script/). |
 | `plugins` | vitals only | Tracker plugins: `["errors", "frustration", "forms", "track404", "tags", "copy"]`, or an object such as `{ vitals: false, errors: true }`. |
 | `enabled` | `true` | `false` adds nothing to the page and turns every call into a no-op. |
 | `routeTracking` | `true` | Report route changes from the Nuxt router. |
-| `devtools` | `false` | Load the [DevTools overlay](/docs/getting-started/devtools) in development. |
-| `tracker` | none | The tag's other settings: `exclude`, `mask`, `stripQuery`, `sample`, `respectDnt`, `hash`, `debug`, `outbound`, `downloads`, `scroll`, `engagement`, `release`. Each is the [attribute](/docs/getting-started/script-tag) of the same name. |
+| `devtools` | `false` | Load the [DevTools overlay](/docs/getting-started/devtools/) in development. |
+| `tracker` | none | The tag's other settings: `exclude`, `mask`, `stripQuery`, `sample`, `respectDnt`, `hash`, `debug`, `outbound`, `downloads`, `scroll`, `engagement`, `release`. Each is the [attribute](/docs/getting-started/script-tag/) of the same name. |
 | `flags` | none | For `useFlag()`: `bootstrap`, `environment`, `context`, `ttlMs`, `stats`. |
 
 ## Route changes are counted once
@@ -80,7 +81,7 @@ replayed when it starts.
 `useFlag(key, fallback)` returns read-only refs: `enabled`, `variant`, `payload` and the
 whole `record`. On the server it answers from `flags.bootstrap`, the client hydrates with
 the same value, and the evaluated answer from [`GET
-/api/flags/evaluate`](/docs/tracking/feature-flags) replaces it once the app is ready. This
+/api/flags/evaluate`](/docs/tracking/feature-flags/) replaces it once the app is ready. This
 order prevents hydration mismatches. `identify()` moves the flags to the identified id, so a
 percentage rollout stays with the person.
 
@@ -95,7 +96,7 @@ export default defineEventHandler((event) => {
 });
 ```
 
-- `useMicaforgeServer()` is the [server SDK](/docs/agents/shipping-server-logs) client.
+- `useMicaforgeServer()` is the [server SDK](/docs/agents/shipping-server-logs/) client.
   It records server-rendered pageviews and the AI crawler fetches a browser tag can never
   see. It needs the site's ingest key in `NUXT_MICAFORGE_INGEST_KEY`.
 - `useMicaforgeFlags()` decides flags on the server from a cached ruleset, with no

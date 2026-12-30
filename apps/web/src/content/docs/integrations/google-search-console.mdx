@@ -1,5 +1,6 @@
 ---
 title: "Google Search Console"
+seoTitle: "Connect Google Search Console"
 description: "See what people searched on Google before they arrived: search terms, pages, countries and devices, with clicks, impressions and position."
 group: "integrations"
 order: 4
@@ -80,7 +81,7 @@ the same property is connected again.
 - The search data: per day, search term, page, country and device, the clicks,
   impressions and position Google reports, in ClickHouse beside the site's events. Search
   Console data is aggregated by Google and holds no visitor. It follows the install's
-  [retention](/docs/privacy/data-retention) setting like every other table.
+  [retention](/docs/privacy/data-retention/) setting like every other table.
 
 ## Set it up on your own install
 
@@ -109,7 +110,7 @@ The operator creates one Google OAuth client for the whole install.
 
 Set both or neither; one alone stops the server at boot with the missing one named.
 
-This is a separate client from [Google sign-in](/docs/self-hosting/google-and-github-sign-in).
+This is a separate client from [Google sign-in](/docs/self-hosting/google-and-github-sign-in/).
 Sign-in uses only scopes Google does not review; Search Console's scope puts the consent
 screen it is added to through Google's review. Two clients keep sign-in working while that
 review runs, and let an install offer one without the other. If you prefer one client, paste
@@ -117,8 +118,8 @@ it into both pairs and register both redirect addresses on it.
 
 ## From the API and from an agent
 
-The same figures are in the [stats API](/docs/api/stats-api) under `/api/stats/search/*` (an
-API key needs `stats:read`), and in the [MCP server](/docs/api/mcp-server) as
+The same figures are in the [stats API](/docs/api/stats-api/) under `/api/stats/search/*` (an
+API key needs `stats:read`), and in the [MCP server](/docs/api/mcp-server/) as
 `get_search_overview`, `get_search_queries` and `get_search_breakdown`. The [AI
-analyst](/docs/dashboard/ask-ai) reads them too, so "which search terms bring people to the
+analyst](/docs/dashboard/ask-ai/) reads them too, so "which search terms bring people to the
 pricing page?" is a question it can answer. API keys and agents cannot connect a property.

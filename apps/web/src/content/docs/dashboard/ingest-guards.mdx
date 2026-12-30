@@ -1,6 +1,7 @@
 ---
 title: "Ingest guards"
-description: "Allow and deny lists of IP ranges, extra hostnames, blocked counts and a daily email."
+seoTitle: "Block spam and internal traffic by IP"
+description: "Keep office visits and unwanted networks out of your analytics with IP allow and deny lists and extra hostnames, and see what was blocked."
 group: "dashboard"
 order: 10
 updated: 2026-10-09
@@ -41,7 +42,7 @@ address. A range is stored in its normal form, so `203.0.113.9/24` is saved as
 `203.0.113.0/24`. The same range twice is refused.
 
 The address is the one the server sees after its proxy rules: put Micaforge behind your
-proxy as [the configuration page](/docs/self-hosting/configuration#who-the-visitor-is) describes, or every hit
+proxy as [the configuration page](/docs/self-hosting/configuration/#who-the-visitor-is) describes, or every hit
 will carry the proxy's address.
 
 ## Extra hostnames
@@ -60,7 +61,7 @@ Below them, **Not counted as people** shows the hits of the same seven days that
 recorded apart from your visitors, by class: AI agents in a browser, crawlers, uptime
 monitors, link previews, scripts and HTTP tools, automated browsers, fake crawler names and
 other suspected bots. The classes are explained in
-[what Micaforge counts as an agent](/docs/agents/what-micaforge-counts-as-an-agent). The API
+[what Micaforge counts as an agent](/docs/agents/what-micaforge-counts-as-an-agent/). The API
 answer has them as `non_human`.
 
 Set a threshold to get an email: when at least that many requests were blocked on a day, the

@@ -1,6 +1,7 @@
 ---
 title: "GDPR and consent"
-description: "What the product does, what that means for consent, and where our answer stops."
+seoTitle: "GDPR and consent for web analytics"
+description: "What Micaforge does with visitor data, what that means for consent and the GDPR, and where our answer stops."
 group: "privacy"
 order: 3
 updated: 2026-10-08
@@ -20,7 +21,7 @@ wrote it are not your lawyers. Ask your regulator or your counsel what you have 
 - No raw IP is stored on a human event row. The address is read, resolved to
   country/region/city/ASN, folded into a rotating hash and dropped.
 - No persistent identifier: the visitor hash rotates daily on a salt kept for at most 48
-  hours. See [cookieless identification](/docs/privacy/cookieless-identification).
+  hours. See [cookieless identification](/docs/privacy/cookieless-identification/).
 - By default, no visitor data leaves a self-hosted install. Locations come from a database on
   disk. The features that send data out are listed under [processors and
   transfers](#processors-and-transfers).
@@ -84,7 +85,7 @@ machine. The server makes these calls on its own, and none of them carries visit
 
 - It reads the `robots.txt`, `llms.txt`, sitemap and pages of the sites you add, once a day.
 - It downloads the IP ranges that crawler operators publish, every 12 hours, to [verify
-  agents](/docs/agents/verifying-agents).
+  agents](/docs/agents/verifying-agents/).
 - With a domain set, Caddy orders the TLS certificate.
 
 If you send mail (sign-in codes, invitations and reports) through an SMTP relay or through
@@ -96,10 +97,10 @@ These features make calls too, and each is off until you configure it:
   each question, the site's domain and name, the aggregate query results the model asks for,
   and the earlier messages of the conversation. Visitor ids and identified ids are never sent. Point it at a model
   you run yourself and nothing leaves your network. See
-  [Ask AI](/docs/dashboard/ask-ai#what-is-sent-to-the-provider).
+  [Ask AI](/docs/dashboard/ask-ai/#what-is-sent-to-the-provider).
 - Chat apps: with Slack, Discord or Telegram configured, that platform receives the
   answers, the daily numbers and the investigations posted to the channels a member linked.
-  See [integrations](/docs/integrations/slack).
+  See [integrations](/docs/integrations/slack/).
 - Webhooks for alerts and for feedback go to the addresses you enter.
 - Uptime checks request the URLs you monitor.
 - Google Search Console, Google and GitHub sign-in, the GitHub App, Stripe billing, crypto
@@ -109,7 +110,7 @@ These features make calls too, and each is off until you configure it:
 ## Retention
 
 Set one that matches your policy. `MICAFORGE_RETENTION_DAYS=0` means forever and is the
-default. See [data retention](/docs/privacy/data-retention), and make your backup rotation
+default. See [data retention](/docs/privacy/data-retention/), and make your backup rotation
 match it.
 
 ## What we will not do

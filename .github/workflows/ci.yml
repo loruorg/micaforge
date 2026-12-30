@@ -277,6 +277,10 @@ jobs:
       - name: Typecheck
         run: pnpm --filter @micaforge/web typecheck
 
+      # The key facts in the README and the guide that the CLI prints.
+      - name: Copies agree with their source
+        run: node scripts/copies.mjs --check
+
       # The Markdown copies and the answers to wrong addresses.
       - name: Test
         run: pnpm --filter @micaforge/web test
@@ -288,6 +292,10 @@ jobs:
           PUBLIC_API_URL: http://localhost:8330
           PUBLIC_SITE_URL: http://localhost:4330
         run: pnpm --filter @micaforge/web build
+
+      # Dead links, redirected links, repeated titles and other search faults.
+      - name: Search checks
+        run: pnpm --filter @micaforge/web check:seo
 
   # ---------------------------------------------------------------------
   stack:

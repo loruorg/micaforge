@@ -1,6 +1,7 @@
 ---
 title: "Exporting raw data"
-description: "Every recorded event, error and web vital for a site and date range, as a streamed ZIP of CSV or JSON."
+seoTitle: "Export raw analytics data as CSV or JSON"
+description: "Download every recorded event, error and web vital for a site and date range as a streamed ZIP of CSV or JSON."
 group: "api"
 order: 6
 updated: 2026-10-08
@@ -22,7 +23,7 @@ JSON**. They use the site and the date range on screen.
 | Parameter | Default | What it does |
 | --- | --- | --- |
 | `site` | required | The numeric site id. |
-| `start`, `end` or `range` | `30d` | The window, as in the [query envelope](/docs/api/stats-api). |
+| `start`, `end` or `range` | `30d` | The window, as in the [query envelope](/docs/api/stats-api/). |
 | `format` | `csv` | `csv`, or `json` for one JSON object per line. |
 | `tables` | all three | A comma-separated subset of `events`, `errors`, `vitals`. |
 

@@ -1,5 +1,6 @@
 ---
 title: "Error tracking"
+seoTitle: "JavaScript error tracking"
 description: "Capturing uncaught errors and unhandled rejections, what is sent, and how the Errors screen groups them."
 group: "tracking"
 order: 7
@@ -34,7 +35,7 @@ One `error` event per failure, with the error's type as its name and these prope
 | `release` | Your `data-release`, when set. |
 
 The page is the event's own URL, so [`data-mask` and
-`data-strip-query`](/docs/tracking/sampling-and-masking) apply to it as they do to a
+`data-strip-query`](/docs/tracking/sampling-and-masking/) apply to it as they do to a
 pageview. Before anything is sent, the query string is removed from every URL in the file
 name and the stack, and anything shaped like an email address in the message or the stack is
 replaced with `[email]`. An error message is free text and can hold anything.
@@ -87,7 +88,7 @@ try {
 ## From the API
 
 `GET /api/stats/errors` returns the groups with totals and the four facets, under the
-standard [query envelope](/docs/api/stats-api), and `?release=` narrows to one release.
+standard [query envelope](/docs/api/stats-api/), and `?release=` narrows to one release.
 `GET /api/stats/errors?fingerprint=…` returns one group in full.
 `POST /api/stats/errors/{fingerprint}/status` with `{"status": "resolved"}`, `"ignored"`
 or `"open"` sets its state; it needs the `member` role.

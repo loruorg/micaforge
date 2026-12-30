@@ -1,6 +1,7 @@
 ---
 title: "What we store"
-description: "Every column, and the three things that are never written down."
+seoTitle: "What data Micaforge stores"
+description: "Every column Micaforge stores for a visitor event and for an AI crawler hit, and the three things it never writes down."
 group: "privacy"
 order: 1
 updated: 2026-10-08
@@ -64,17 +65,17 @@ in your event store. Nothing strips it. Send opaque values.
 
 A URL can carry a customer name, an invite token or an unreleased product name. Use
 `data-exclude` for paths that should never be reported, and remember that a [shared
-dashboard](/docs/dashboard/sharing) publishes the pages report.
+dashboard](/docs/dashboard/sharing/) publishes the pages report.
 
 You can mask paths. `data-mask="/users/*"` reports `/users/12345` as `/users/*`, and
 `data-strip-query` drops query parameters, both in the browser before anything is sent. See
-[Sampling and masking](/docs/tracking/sampling-and-masking).
+[Sampling and masking](/docs/tracking/sampling-and-masking/).
 
 Nothing attaches an id unless you call it. When you do, each `identify()` or `setTraits()`
 call that changes something is kept as an `identify` event with the traits you passed, so
 the profile can show their history; and that day's visitor hash is linked to the id, because
 your call put the two side by side. Nothing links a hash your site never named. See
-[identify() and setTraits()](/docs/tracking/identify).
+[identify() and setTraits()](/docs/tracking/identify/).
 
 ## Optional recorders
 
@@ -98,9 +99,9 @@ On a self-hosted install: on your machine, in your ClickHouse and your Postgres,
 else by default. Locations come from a database on disk, so no address goes to a lookup
 service. Features you set up, such as mail, an AI model, chat apps and webhooks, send data to
 the service you choose. See [processors and
-transfers](/docs/privacy/gdpr#processors-and-transfers).
+transfers](/docs/privacy/gdpr/#processors-and-transfers).
 
 ## How long
 
 Forever by default. If you set a policy, it is applied as a ClickHouse TTL that drops whole
-partitions. See [data retention](/docs/privacy/data-retention).
+partitions. See [data retention](/docs/privacy/data-retention/).

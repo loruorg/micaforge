@@ -1,6 +1,7 @@
 ---
 title: "The Citation Gap"
-description: "Fetches per arrival, per URL: how it is computed, what each verdict means, and what it cannot see."
+seoTitle: "The Citation Gap: AI crawls against AI visits"
+description: "How often AI crawlers fetched each page, against how many people came from an AI answer: the formula, the four verdicts and the limits."
 group: "agents"
 order: 5
 updated: 2026-08-22
@@ -52,7 +53,7 @@ A page with two arrivals and nineteen fetches is `quiet`, because the data is to
 
 The fetches are in `agent_events`, which is filled from your server log or the server SDK.
 With no log shipped, the count is zero and every page reads `quiet`. See [shipping server
-logs](/docs/agents/shipping-server-logs).
+logs](/docs/agents/shipping-server-logs/).
 
 The arrivals are `events` rows whose channel is `answer_engine`: a session whose referrer
 host belongs to a known answer surface. ChatGPT, Perplexity, Claude, Gemini, Copilot, Grok,
@@ -93,5 +94,5 @@ and the interface says so.
 
 ## Related
 
-[Content decay](/docs/agents/content-decay) lists the pages whose human traffic fell while
+[Content decay](/docs/agents/content-decay/) lists the pages whose human traffic fell while
 the machines kept reading them.

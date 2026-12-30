@@ -9,6 +9,15 @@
 /status/* /status/ 200
 # The address most tools try first.
 /sitemap.xml /sitemap-index.xml 301
+# The notes are part of the docs now, and the blog has its own host.
+/blog/an-ai-crawler-is-not-a-bot/ /why-agent-analytics/ 301
+/blog/an-ai-crawler-is-not-a-bot  /why-agent-analytics/ 301
+/blog/half-an-install/ /docs/getting-started/installation/ 301
+/blog/half-an-install  /docs/getting-started/installation/ 301
+/blog/the-citation-gap/ /docs/agents/the-citation-gap/ 301
+/blog/the-citation-gap  /docs/agents/the-citation-gap/ 301
+/blog/ https://blog.micaforge.com/ 301
+/blog  https://blog.micaforge.com/ 301
 # Addresses that people and AI agents make up. The Worker finds most of them by their
 # words; these name more than one page, or a place that is not a page.
 /api                /docs/api/stats-api/                   301

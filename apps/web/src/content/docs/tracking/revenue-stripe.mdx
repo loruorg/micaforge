@@ -1,12 +1,13 @@
 ---
 title: "Revenue from Stripe"
+seoTitle: "Track Stripe revenue by traffic source"
 description: "The webhook endpoint to create in Stripe, the three events Micaforge reads, and what each one records."
 group: "tracking"
 order: 13
 updated: 2026-10-08
 ---
 
-This page connects a Stripe account to [revenue](/docs/tracking/revenue). It needs the admin
+This page connects a Stripe account to [revenue](/docs/tracking/revenue/). It needs the admin
 role on the site in Micaforge, and access to Developers in Stripe.
 
 ## Setup
@@ -24,7 +25,7 @@ role on the site in Micaforge, and access to Developers in Stripe.
    `charge.refunded`. Micaforge reads no others.
 4. Save the endpoint. Copy its signing secret, which starts with `whsec_`, and paste it into
    the integration in Micaforge.
-5. Pass the [checkout reference](/docs/tracking/revenue#the-checkout-reference) when your
+5. Pass the [checkout reference](/docs/tracking/revenue/#the-checkout-reference) when your
    server creates a Checkout Session.
 
 Micaforge seals the secret and never shows it again. To change it, paste the new one into
@@ -63,11 +64,11 @@ What is not counted:
 Micaforge reads the checkout reference from `client_reference_id` or `metadata.mf_ref` on
 the Checkout Session, from `subscription_data.metadata.mf_ref`, or from the reference it
 remembered for the customer. The Node sample on the
-[revenue page](/docs/tracking/revenue#stripe-checkout-in-node) sets both
+[revenue page](/docs/tracking/revenue/#stripe-checkout-in-node) sets both
 `client_reference_id` and `subscription_data.metadata`.
 
 Without a reference, the customer's email is matched against ids sent with
-[`identify()`](/docs/tracking/identify). The customer is the Stripe customer id (`cus_…`);
+[`identify()`](/docs/tracking/identify/). The customer is the Stripe customer id (`cus_…`);
 without one, a keyed hash of the email. The email itself is never stored.
 
 ## Signature verification

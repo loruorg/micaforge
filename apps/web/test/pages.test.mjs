@@ -23,6 +23,7 @@ const assets = {
     if (pathname === "/pages.json") return Response.json(PAGES);
     if (pathname === "/pricing/") return new Response("<h1>Pricing</h1>", { headers: { "content-type": "text/html" } });
     if (pathname === "/pricing.md") return new Response("# Pricing", { headers: { "content-type": "text/markdown" } });
+    if (pathname === "/llms.txt") return new Response("# Micaforge", { headers: { "content-type": "text/plain" } });
     if (pathname === "/404/") return new Response(`<main>${SLOT}</main>`, { headers: { "content-type": "text/html", etag: '"x"' } });
     if (pathname === "/pricing") return new Response(null, { status: 307, headers: { location: "/pricing/" } });
     return new Response(null, { status: 404 });
@@ -46,8 +47,11 @@ test("a page and its copy name each other in the Link header", async () => {
   assert.equal(page.headers.get("vary"), "accept");
   const copy = await get("/pricing.md");
   assert.equal(copy.headers.get("link"), '<https://micaforge.com/pricing/>; rel="canonical"');
+  assert.equal(copy.headers.get("content-type"), "text/markdown; charset=utf-8");
   const asked = await get("/pricing/", "text/markdown");
   assert.equal(await asked.text(), "# Pricing");
+  assert.equal(asked.headers.get("content-type"), "text/markdown; charset=utf-8");
+  assert.equal((await get("/llms.txt")).headers.get("content-type"), "text/plain; charset=utf-8");
   assert.equal(asked.headers.get("link"), '<https://micaforge.com/pricing/>; rel="canonical"');
 });
 

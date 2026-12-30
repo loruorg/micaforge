@@ -337,6 +337,7 @@ body:has(.mf-head) { background: var(--mf-ground-2); }
 .mf-prose em { font-style: normal; font-weight: 500; color: var(--mf-ink); }
 
 .mf-prose a {
+  overflow-wrap: anywhere;
   color: var(--mf-ink);
   text-decoration: underline;
   text-decoration-color: var(--mf-rule-strong);

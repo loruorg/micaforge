@@ -1,6 +1,7 @@
 ---
 title: "Rate limits"
-description: "What is limited, by how much, and what a limited request looks like."
+seoTitle: "API rate limits"
+description: "The limits on ingest, sign-in and read requests, what a limited response looks like, and how to stay under them."
 group: "api"
 order: 5
 updated: 2026-10-08
@@ -50,8 +51,8 @@ This may change, so handle a `429` in code that calls the read API often.
 
 | What | Limit |
 | --- | --- |
-| Questions to the [AI analyst](/docs/dashboard/ask-ai) | `MICAFORGE_LLM_DAILY_LIMIT` per organisation per UTC day, shared by the dashboard, the MCP `ask` tool, the chat apps and investigation explanations. `0`, the default, is no limit. |
-| [Feedback](/docs/api/feedback) reports | 20 per hour per reporter. |
+| Questions to the [AI analyst](/docs/dashboard/ask-ai/) | `MICAFORGE_LLM_DAILY_LIMIT` per organisation per UTC day, shared by the dashboard, the MCP `ask` tool, the chat apps and investigation explanations. `0`, the default, is no limit. |
+| [Feedback](/docs/api/feedback/) reports | 20 per hour per reporter. |
 
 Both answer `429 rate_limited`, and the AI limit sends `Retry-After` with it. A question
 costs a call to a model the operator pays for or runs.

@@ -14,7 +14,9 @@
 //! server-sent streams). The protocol revision is negotiated in `initialize`
 //! from [`SUPPORTED_VERSIONS`], and a later request whose
 //! `MCP-Protocol-Version` header names a revision this server does not speak
-//! is refused with `400`. The methods: `initialize`, `ping`, `tools/list`,
+//! is refused with `400`. The 2026-07-28 revision, which has no `initialize`,
+//! is answered beside them ([`super::mcp_modern`]). The methods: `initialize`,
+//! `server/discover`, `ping`, `tools/list`,
 //! `tools/call`, `prompts/list`, `prompts/get` ([`super::mcp_prompts`]),
 //! `resources/list`, `resources/templates/list` and `resources/read`
 //! ([`super::mcp_resources`]). Batches are accepted, and a notification (a
@@ -107,18 +109,20 @@ use std::sync::OnceLock;
 use uuid::Uuid;
 
 use super::agents::{agent_envelope, json_body};
-use super::{mcp_meter, mcp_prompts, mcp_resources, mcp_session, mcp_shape};
+use super::{mcp_meter, mcp_modern, mcp_prompts, mcp_resources, mcp_session, mcp_shape};
 use crate::error::ApiError;
 use crate::extract::{AuthMethod, AuthUser, KeyGrant};
 use crate::state::AppState;
 
-/// The protocol revisions this server speaks, newest first.
+/// The protocol revisions with an `initialize` that this server speaks, newest
+/// first.
 pub const SUPPORTED_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 /// What a client may send without a credential: enough to connect and list
 /// what `initialize` advertises.
-const OPEN_METHODS: [&str; 7] = [
+const OPEN_METHODS: [&str; 8] = [
     "initialize",
+    "server/discover",
     "notifications/initialized",
     "ping",
     "tools/list",
@@ -126,6 +130,10 @@ const OPEN_METHODS: [&str; 7] = [
     "resources/list",
     "resources/templates/list",
 ];
+
+/// The methods, for the answer to one that does not exist.
+const METHODS: &str = "initialize, server/discover, ping, tools/list, tools/call, prompts/list, \
+prompts/get, resources/list, resources/templates/list and resources/read";
 
 /// The product's site and logo, for `serverInfo`.
 const WEBSITE_URL: &str = "https://micaforge.com";
@@ -381,29 +389,24 @@ async fn handle(
         return Ok(challenge(&st));
     }
 
-    // After `initialize`, a client names the revision it speaks on every
-    // request. One this server does not speak is refused, as the
-    // specification asks, rather than answered in a dialect it cannot read.
-    let protocol_header = header_text(&headers, "mcp-protocol-version");
-    if let Some(version) = protocol_header.as_deref() {
-        if !SUPPORTED_VERSIONS.contains(&version) {
-            let err = RpcError::protocol(
-                INVALID_REQUEST,
-                format!(
-                    "MCP-Protocol-Version `{version}` is not one this server speaks: {}",
-                    SUPPORTED_VERSIONS.join(", ")
-                ),
-            );
-            let mut response = json_response(rpc_fail(Value::Null, &err));
-            *response.status_mut() = StatusCode::BAD_REQUEST;
-            return Ok(response);
-        }
-    }
-
     let Some(payload) = payload else {
         let err = RpcError::protocol(PARSE_ERROR, "the request body is not valid JSON");
         return Ok(json_response(rpc_fail(Value::Null, &err)));
     };
+
+    // Which rules the request is written for. One in a revision this server
+    // does not speak, or whose headers and body disagree, is refused rather
+    // than answered in a dialect the client cannot read.
+    let protocol_header = header_text(&headers, "mcp-protocol-version");
+    match mcp_modern::speaks(&headers, &payload) {
+        Ok(true) => return Ok(answer_modern(&st, auth.as_ref(), &payload, protocol_header).await),
+        Ok(false) => {}
+        Err(error) => {
+            let id = payload.get("id").cloned().unwrap_or(Value::Null);
+            let refused = Json(rpc_fail(id, &error));
+            return Ok((StatusCode::BAD_REQUEST, refused).into_response());
+        }
+    }
 
     // A session the client was given by `initialize`, and what it registered
     // there. Unknown or absent is no session, not an error; a session of a
@@ -501,7 +504,9 @@ fn challenge(st: &AppState) -> Response {
         StatusCode::UNAUTHORIZED,
         Json(json!({ "error": {
             "code": "unauthorized",
-            "message": "the MCP endpoint takes an API key (`Authorization: Bearer mfg_...`) or an OAuth access token",
+            "message": "the MCP endpoint takes an API key (`Authorization: Bearer mfg_...`) or an OAuth access token. \
+                A client that supports MCP sign-in opens it by itself; a person makes a key in Settings, API keys: \
+                https://micaforge.com/docs/api/mcp-server.md",
         }})),
     )
         .into_response();
@@ -529,6 +534,26 @@ fn open_to_anyone(payload: &Value) -> bool {
         Value::Array(items) => !items.is_empty() && items.iter().all(open),
         item => open(item),
     }
+}
+
+/// Answer a request of the 2026-07-28 revision: one request, and no session.
+async fn answer_modern(
+    st: &AppState,
+    auth: Option<&AuthUser>,
+    payload: &Value,
+    protocol_header: Option<String>,
+) -> Response {
+    let caller = mcp_session::Caller {
+        client: Some(mcp_modern::client(payload)),
+        protocol_header,
+        ..mcp_session::Caller::default()
+    };
+    let Some(mut reply) = mcp_session::scope(caller, dispatch(st, auth, payload)).await else {
+        return accepted();
+    };
+    let method = payload["method"].as_str().unwrap_or_default();
+    let status = mcp_modern::finish(method, &mut reply);
+    (status, Json(reply)).into_response()
 }
 
 /// Answer a parsed payload: one request or a batch. `auth` is `None` only for
@@ -595,6 +620,7 @@ async fn dispatch(st: &AppState, auth: Option<&AuthUser>, item: &Value) -> Optio
     let mut tool_error: Option<&'static str> = None;
     let outcome = match method {
         "initialize" => Ok(initialize_result(&params)),
+        "server/discover" => Ok(mcp_modern::discover(capabilities(), INSTRUCTIONS)),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({ "tools": tool_definitions() })),
         "tools/call" => match auth {
@@ -618,7 +644,7 @@ async fn dispatch(st: &AppState, auth: Option<&AuthUser>, item: &Value) -> Optio
         }
         other => Err(RpcError::protocol(
             METHOD_NOT_FOUND,
-            format!("`{other}` is not a method this server implements"),
+            format!("`{other}` is not a method this server implements; it answers {METHODS}"),
         )),
     };
 
@@ -714,42 +740,55 @@ pub(crate) fn require_write(auth: &AuthUser) -> micaforge_core::Result<()> {
 // initialize
 // ---------------------------------------------------------------------------
 
-/// What the server tells a client on connection.
+/// What an agent has to know before the first number.
 ///
-/// The `instructions` field is not filler. An agent reading these numbers has
-/// two ways to be badly wrong about them — mistaking crawler traffic for
-/// readers, and reading a Citation Gap ratio as a performance score — and this
-/// is the only place to say so before the first call is made.
+/// This is not filler. An agent reading these numbers has two ways to be badly
+/// wrong about them, mistaking crawler traffic for readers and reading a
+/// Citation Gap ratio as a performance score, and this is the only place to
+/// say so before the first call is made.
+const INSTRUCTIONS: &str = "Micaforge is cookieless web and product analytics that treats machine \
+readers as a first-class audience. Two things to hold on to before reading any number here. \
+First, `audience` selects the population: `human` (people in browsers, the default), `agent` \
+(named crawlers and AI fetchers), or `all`. A tool called without it reports on people only. \
+Second, the Citation Gap compares `agent_fetches` (how much AI agents took from a URL) with \
+`answer_arrivals` (how many readers came back to it from an answer engine). A high ratio is \
+not success; it means the page is being consumed without returning readers. Every verdict is \
+drawn against thresholds that travel with the answer. Start with `list_sites` to learn the \
+numeric site ids every other tool needs, and `get_site_schema` to learn the event names, \
+property keys, flags and campaigns a site has. `run_report` answers most questions: up to \
+four dimensions, several metrics, conditions on both, ordering, paging, totals and the \
+comparison window. A failed call says how to fix it. The prompts are ready-made analyses. \
+`ask` answers a question in plain words with the queries it ran. If something in Micaforge \
+itself is broken, confusing or missing, report it with `submit_feedback`.";
+
+/// What this server offers.
+fn capabilities() -> Value {
+    json!({
+        "tools": { "listChanged": false },
+        "prompts": { "listChanged": false },
+        "resources": { "listChanged": false, "subscribe": false },
+    })
+}
+
+/// Which software answers.
+pub(crate) fn server_info() -> Value {
+    json!({
+        "name": mcp_meter::SERVER_NAME,
+        "title": "Micaforge",
+        "version": env!("CARGO_PKG_VERSION"),
+        "websiteUrl": WEBSITE_URL,
+        "icons": [{ "src": ICON_URL, "mimeType": "image/svg+xml", "sizes": ["any"] }],
+    })
+}
+
+/// What the server tells a client on connection.
 fn initialize_result(params: &Value) -> Value {
     let version = negotiate(params.get("protocolVersion").and_then(Value::as_str));
     json!({
         "protocolVersion": version,
-        "capabilities": {
-            "tools": { "listChanged": false },
-            "prompts": { "listChanged": false },
-            "resources": { "listChanged": false, "subscribe": false },
-        },
-        "serverInfo": {
-            "name": mcp_meter::SERVER_NAME,
-            "title": "Micaforge",
-            "version": env!("CARGO_PKG_VERSION"),
-            "websiteUrl": WEBSITE_URL,
-            "icons": [{ "src": ICON_URL, "mimeType": "image/svg+xml", "sizes": ["any"] }],
-        },
-        "instructions": "Micaforge is cookieless web and product analytics that treats machine \
-    readers as a first-class audience. Two things to hold on to before reading any number here. \
-    First, `audience` selects the population: `human` (people in browsers, the default), `agent` \
-    (named crawlers and AI fetchers), or `all`. A tool called without it reports on people only. \
-    Second, the Citation Gap compares `agent_fetches` (how much AI agents took from a URL) with \
-    `answer_arrivals` (how many readers came back to it from an answer engine). A high ratio is \
-    not success; it means the page is being consumed without returning readers. Every verdict is \
-    drawn against thresholds that travel with the answer. Start with `list_sites` to learn the \
-    numeric site ids every other tool needs, and `get_site_schema` to learn the event names, \
-    property keys, flags and campaigns a site has. `run_report` answers most questions: up to \
-    four dimensions, several metrics, conditions on both, ordering, paging, totals and the \
-    comparison window. A failed call says how to fix it. The prompts are ready-made analyses. \
-    `ask` answers a question in plain words with the queries it ran. If something in Micaforge \
-    itself is broken, confusing or missing, report it with `submit_feedback`.",
+        "capabilities": capabilities(),
+        "serverInfo": server_info(),
+        "instructions": INSTRUCTIONS,
     })
 }
 
@@ -1143,13 +1182,13 @@ async fn call_tool(
             "`tools/call` needs the tool's `name`",
         ));
     };
-    if !tool_definitions().iter().any(|t| t["name"] == name) {
+    let Some(tool) = tool_definitions().iter().find(|t| t["name"] == name) else {
         return Err(RpcError {
             code: INVALID_PARAMS,
             message: format!("unknown tool `{name}`; call `tools/list` for the tools"),
             data: Some(json!({ "code": "unknown_tool", "tool": name })),
         });
-    }
+    };
 
     let arguments = match params.get("arguments") {
         None | Some(Value::Null) => json!({}),
@@ -1162,9 +1201,12 @@ async fn call_tool(
         }
     };
 
-    let outcome = match call_extension(st, auth, name, &arguments).await {
-        Some(done) => done,
-        None => run_tool(st, auth, name, &arguments).await,
+    let outcome = match mcp_shape::only_known(tool, &arguments) {
+        Err(unknown) => Err(unknown),
+        Ok(()) => match call_extension(st, auth, name, &arguments).await {
+            Some(done) => done,
+            None => run_tool(st, auth, name, &arguments).await,
+        },
     };
     match outcome {
         Ok(payload) => Ok(ToolAnswer {
@@ -1613,6 +1655,8 @@ mod tests {
             );
             assert_eq!(tool["inputSchema"]["type"], "object");
             assert!(tool["inputSchema"]["properties"].is_object());
+            // A misspelt argument is refused by this list ([`mcp_shape::only_known`]).
+            assert_eq!(tool["inputSchema"]["additionalProperties"], false, "{name}");
         }
 
         // Every site-scoped read requires the site, and `list_sites` is the one
@@ -1843,6 +1887,96 @@ mod live {
             .as_array()
             .cloned()
             .unwrap_or_default()
+    }
+
+    /// A request of the 2026-07-28 revision, with the headers it needs.
+    fn modern(method: &str, mut params: Value, token: Option<&str>) -> Request<Body> {
+        let name = params["name"].as_str().map(str::to_string);
+        params["_meta"] = json!({
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": { "name": "Modern", "version": "1" },
+            "io.modelcontextprotocol/clientCapabilities": {}
+        });
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+        let mut request = post(&body, token, None);
+        let headers = request.headers_mut();
+        headers.insert("mcp-protocol-version", "2026-07-28".parse().unwrap());
+        headers.insert("mcp-method", method.parse().unwrap());
+        if let Some(name) = name {
+            headers.insert("mcp-name", name.parse().unwrap());
+        }
+        request
+    }
+
+    #[tokio::test]
+    #[ignore = "needs Postgres and Valkey"]
+    async fn a_client_of_the_stateless_revision_needs_no_session() {
+        let h = Harness::new().await;
+        let ada = h.person("ada@example.com").await;
+        let (token, _) = key(&h, ada.org).await;
+
+        // It may ask what the server is and list the tools without a credential.
+        let (status, headers, body) = h.send(modern("server/discover", json!({}), None)).await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body["result"]["supportedVersions"], json!(["2026-07-28"]));
+        assert_eq!(body["result"]["resultType"], "complete");
+        assert!(headers.get("mcp-session-id").is_none());
+        let (status, _, body) = h.send(modern("tools/list", json!({}), None)).await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body["result"]["cacheScope"], "public");
+
+        // A call needs one, and is answered without `initialize`.
+        let call = json!({ "name": "list_sites", "arguments": {} });
+        let (status, headers, _) = h.send(modern("tools/call", call.clone(), None)).await;
+        assert_eq!(status, 401);
+        assert!(headers.get("www-authenticate").is_some());
+        let (status, _, body) = h.send(modern("tools/call", call, Some(&token))).await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body["result"]["isError"], false);
+        assert_eq!(body["result"]["resultType"], "complete");
+
+        // A wrong argument is refused by name, a wrong method and revision by status.
+        let wrong = json!({ "name": "get_pages", "arguments": { "site": 1, "top_k": 5 } });
+        let (_, _, body) = h.send(modern("tools/call", wrong, Some(&token))).await;
+        assert_eq!(body["result"]["isError"], true);
+        assert_eq!(
+            body["result"]["_meta"]["micaforge.com/error"]["field"],
+            "top_k"
+        );
+        let (status, _, body) = h
+            .send(modern("logging/setLevel", json!({}), Some(&token)))
+            .await;
+        assert_eq!((status, &body["error"]["code"]), (404, &json!(-32601)));
+        let mut old = post(&request("tools/list", Some(1)), Some(&token), None);
+        old.headers_mut()
+            .insert("mcp-protocol-version", "1999-01-01".parse().unwrap());
+        let (status, _, body) = h.send(old).await;
+        assert_eq!((status, &body["error"]["code"]), (400, &json!(-32022)));
+
+        h.finish().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "needs Postgres and Valkey"]
+    async fn a_wrong_address_or_method_says_what_to_call() {
+        let h = Harness::new().await;
+        let get = |path: &str| Request::get(path).body(Body::empty()).unwrap();
+        let (status, _, body) = h.send(get("/api/stats/visitor")).await;
+        assert_eq!((status, &body["error"]["code"]), (404, &json!("not_found")));
+        let text = body["error"]["message"].as_str().unwrap();
+        assert!(text.contains("/api/stats/visitors"), "{text}");
+
+        let (status, headers, body) = h.send(get("/api/mcp")).await;
+        assert_eq!(status, 405, "{body}");
+        assert_eq!(body["error"]["code"], "method_not_allowed");
+        assert!(headers["allow"].to_str().unwrap().contains("POST"));
+
+        let (status, _, body) = h.send(get("/api/stats/overview?site=1")).await;
+        assert_eq!(status, 401);
+        let text = body["error"]["message"].as_str().unwrap();
+        assert!(text.contains("Authorization: Bearer mfg_"), "{text}");
+
+        h.finish().await;
     }
 
     #[tokio::test]

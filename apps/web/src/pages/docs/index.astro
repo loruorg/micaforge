@@ -11,6 +11,7 @@ import CodeBlock from "../../components/CodeBlock.astro";
 import KeyFacts from "../../components/KeyFacts.astro";
 import { getCollection } from "astro:content";
 import { docHref, sections } from "../../lib/docs";
+import { breadcrumbNode, collectionNode, graph } from "../../lib/schema";
 import { GUIDES_HREF, guideHref, ordered } from "../../lib/guides";
 
 const snippet = `<script defer data-site="1" src="https://api.micaforge.com/mf.js"></script>`;
@@ -18,16 +19,30 @@ const snippet = `<script defer data-site="1" src="https://api.micaforge.com/mf.j
 const entries = await getCollection("docs");
 const register = sections(entries);
 const guides = ordered(await getCollection("guides"));
+const description =
+  "How to install Micaforge, what it records, how AI crawlers and visits from AI answers are counted, the API, and how to self-host.";
+const jsonLd = graph(
+  collectionNode({
+    path: "/docs/",
+    name: "Micaforge documentation",
+    description,
+    items: [
+      ...register.flatMap((s) => s.docs.map((d) => ({ name: d.data.title, href: docHref(d.id) }))),
+      ...guides.map((g) => ({ name: g.data.title, href: guideHref(g.id) })),
+    ],
+  }),
+  breadcrumbNode("/docs/", [{ name: "Documentation", href: "/docs/" }]),
+);
 const pages = register.reduce((n, s) => n + s.docs.length, 0) + guides.length;
 ---
 
 <Docs
-  title="Documentation · Micaforge"
-  description="How to install Micaforge, what it records, how agent traffic and the Citation Gap are measured, and how to self-host."
-  section="docs"
+  title="Micaforge documentation: install, API, self-hosting"
+  description={description}
   rail={false}
   prose={false}
 >
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <div class="doc-open">
     <header class="doc-open__head">
       <h1 class="doc-open__title">Documentation</h1>
@@ -54,7 +69,7 @@ const pages = register.reduce((n, s) => n + s.docs.length, 0) + guides.length;
       {
         register.map((section, i) => (
           <>
-            <section class="doc-register__row">
+            <section class="doc-register__row" id={section.group.key}>
               <div>
                 <h2 class="doc-register__name">{section.group.label}</h2>
                 <p class="doc-register__gloss">{section.group.gloss}</p>

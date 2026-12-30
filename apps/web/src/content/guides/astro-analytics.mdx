@@ -130,7 +130,7 @@ interface Window {
 ```
 
 For a click without any script, add `data-tags` to the tracker tag and `data-track` to the
-element: `<a href="/pricing" data-track="pricing_click">`. To count a form only when it
+element: `<a href="/pricing/" data-track="pricing_click">`. To count a form only when it
 succeeds, follow [how to track form submissions](/docs/guides/track-form-submissions/).
 
 ## 5. Mark your 404 page
@@ -160,7 +160,7 @@ depends on where the site is served:
 | Astro output and host | Use |
 | --- | --- |
 | Static or server output on Cloudflare Pages | The Pages middleware in [how to track AI crawlers on Cloudflare](/docs/guides/track-ai-crawlers-cloudflare/). For Astro, exclude `/_astro/*` in `_routes.json`. |
-| Any output on Vercel | A [Vercel log drain](/docs/agents/vercel-log-drains) |
+| Any output on Vercel | A [Vercel log drain](/docs/agents/vercel-log-drains/) |
 | Static files behind nginx, Apache or Caddy, or the Node adapter behind a proxy | The log shipper in [how to see which AI crawlers visit your website](/docs/guides/see-ai-crawlers/) |
 
 For Cloudflare Pages, put `_routes.json` in `public/`: Astro copies that folder to the
@@ -177,9 +177,9 @@ line on **Tracking setup** changes to **This site is live**.
 | What you see | Cause and fix |
 | --- | --- |
 | Nothing arrives from `astro dev` or `astro preview` | Both run on `localhost`, where the tracker is silent. Add `data-debug` to the tag while you test, and remove it before you deploy. |
-| Nothing arrives from the live site | View the page source and check that the tag is in `<head>` with your site id. Then follow [verify it works](/docs/getting-started/verify-it-works). |
+| Nothing arrives from the live site | View the page source and check that the tag is in `<head>` with your site id. Then follow [verify it works](/docs/getting-started/verify-it-works/). |
 | The browser console reports a Content Security Policy error | Allow `https://api.micaforge.com` in `script-src` and in `connect-src`. |
 | Page changes after the first do not count | The router does not use the History API, or the tag has `data-spa="false"`. Remove the attribute. |
 | `window.micaforge` has a type error | Add the `Window` declaration from step 4. |
 
-Every attribute the tag accepts is in [the script tag](/docs/getting-started/script-tag).
+Every attribute the tag accepts is in [the script tag](/docs/getting-started/script-tag/).

@@ -1,5 +1,6 @@
 ---
 title: "identify() and setTraits()"
+seoTitle: "identify() and setTraits() for known users"
 description: "Attaching your own id to events, recording traits and their history, and what that means for privacy."
 group: "tracking"
 order: 3
@@ -70,12 +71,12 @@ An identified row is personal data:
 - Send an opaque id. `u_123`, not an email address, not a name. If your id is reversible
   only through your own database, the event store still holds nothing readable on its own.
 - Tell your visitors. An identified analytics stream belongs in your privacy notice. See
-  [GDPR](/docs/privacy/gdpr) for what the rest of the system does and does not store.
+  [GDPR](/docs/privacy/gdpr/) for what the rest of the system does and does not store.
 - Traits are personal data too. An email address in a trait is stored on the profile and
   is what makes the email search work. If you do not need to find people by email, do not
   send it.
 - Retention still applies. Identified rows expire with everything else under your
-  [retention setting](/docs/privacy/data-retention).
+  [retention setting](/docs/privacy/data-retention/).
 - Erasure reaches everything linked. Erasing a person by their id on the visitor screen
   deletes their identified events, their trait history, and the anonymous activity of every
   daily hash an `identify()` call linked to them.

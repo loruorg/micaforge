@@ -16,6 +16,7 @@ import Base from "../../layouts/Base.astro";
 import { articleNode, breadcrumbNode, graph } from "../../lib/schema";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import Prose from "../../components/Prose.astro";
 import SheetRegister from "../../components/SheetRegister.astro";
 import { IconCheck, IconPartial, IconClose, IconInfo, IconOut } from "../../components/react/icons.tsx";
@@ -57,7 +58,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
     ],
   },
   {
-    q: "Cookieless, no personal data",
+    q: "Counts visitors without cookies",
     cells: [
       { s: "yes", w: "Yes", n: "Daily-rotating salted hash. No raw IP on a human event row." },
       { s: "yes", w: "Yes" },
@@ -172,19 +173,21 @@ const sections = [
   { id: "move-h", label: "Moving between them" },
 ];
 
+const title = "Micaforge vs Plausible: what differs, with sources";
+const description =
+  "Plausible started in 2018 and does human analytics better than Micaforge does today. What differs, sourced from Plausible's own README and docs.";
+const path = "/vs/plausible/";
+const trail = [
+  { name: "Compare", href: "/compare/" },
+  { name: "Micaforge vs Plausible", href: path },
+];
 const jsonLd = graph(
-  articleNode({ path: "/vs/plausible/", headline: "Micaforge vs Plausible", description: "Micaforge and Plausible, row by row.", published: "2026-10-08" }),
-  breadcrumbNode("/vs/plausible/", [
-    { name: "Compare", href: "/compare/" },
-    { name: "Micaforge vs Plausible", href: "/vs/plausible/" },
-  ]),
+  articleNode({ path, headline: "Micaforge vs Plausible", description, published: "2026-10-08" }),
+  breadcrumbNode(path, trail),
 );
 ---
 
-<Base
-  title="Micaforge vs Plausible"
-  description="Micaforge compared with Plausible. Plausible started in 2018 and does human analytics better than Micaforge does today. What differs, sourced from Plausible's own README and documentation."
->
+<Base title={title} description={description}>
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <SiteHeader />
 
@@ -193,6 +196,7 @@ const jsonLd = graph(
       <SheetRegister sections={sections} />
 
       <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
         <h1 class="mf-doc__title">Micaforge vs Plausible</h1>
         <p class="mf-doc__lede">
           Plausible started in 2018, its users pay for it, and it is the more finished
@@ -312,7 +316,7 @@ const jsonLd = graph(
               <tr>
                 <th scope="row">Next</th>
                 <td>
-                  <a class="mf-btn mf-btn--primary" href="/self-host">
+                  <a class="mf-btn mf-btn--primary" href="/self-host/">
                     <span class="mf-btn__label">Install Micaforge</span>
                   </a>
                 </td>
@@ -380,7 +384,7 @@ const jsonLd = graph(
             <li>You are comfortable with new software.</li>
           </ul>
           <div class="mf-pick__foot">
-            <a class="mf-btn mf-btn--primary" href="/self-host">
+            <a class="mf-btn mf-btn--primary" href="/self-host/">
               <span class="mf-btn__label">Install it</span>
             </a>
           </div>
@@ -388,9 +392,9 @@ const jsonLd = graph(
       </div>
 
       <div class="mf-next">
-        <a class="mf-link" href="/why-agent-analytics">Why count AI traffic<IconOut size={13} /></a>
-        <a class="mf-link" href="/docs/migrating/from-plausible">Importing your Plausible history<IconOut size={13} /></a>
-        <a class="mf-link" href="/vs/google-analytics">Micaforge vs Google Analytics<IconOut size={13} /></a>
+        <a class="mf-link" href="/why-agent-analytics/">Why count AI traffic<IconOut size={13} /></a>
+        <a class="mf-link" href="/docs/migrating/from-plausible/">Importing your Plausible history<IconOut size={13} /></a>
+        <a class="mf-link" href="/vs/google-analytics/">Micaforge vs Google Analytics<IconOut size={13} /></a>
       </div>
     </article>
   </main>

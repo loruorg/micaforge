@@ -1,6 +1,7 @@
 ---
 title: "The npm package"
-description: "@micaforge/sdk, its framework wrappers, and when to use it instead of the tag."
+seoTitle: "npm package for React, Next.js, Vue and Svelte"
+description: "Install analytics from npm with @micaforge/sdk: setup, every function, and the wrappers for React, Next.js, Vue and Svelte."
 group: "getting-started"
 order: 3
 updated: 2026-08-22
@@ -48,7 +49,7 @@ flush();
 ```
 
 Every one of them takes the same arguments as its counterpart on the global. `init()`
-accepts everything the [script tag attributes](/docs/getting-started/script-tag) accept,
+accepts everything the [script tag attributes](/docs/getting-started/script-tag/) accept,
 in camelCase, plus two the tag has no need for:
 
 - `autoStart: false`: build the tracker and wire nothing up until you call `start()`
@@ -138,7 +139,7 @@ import { micaforge } from "@micaforge/sdk/vue";
 createApp(App).use(micaforge, { site: 1, host: "https://analytics.example.com" });
 ```
 
-In Nuxt, use [the Nuxt module](/docs/getting-started/nuxt) instead: it adds the tag,
+In Nuxt, use [the Nuxt module](/docs/getting-started/nuxt/) instead: it adds the tag,
 reports route changes from the router and gives you `useMicaforge()` and `useFlag()`.
 
 Inside a component the tracker is available as `this.$micaforge`, by `inject("micaforge")`,

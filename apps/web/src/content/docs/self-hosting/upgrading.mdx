@@ -1,6 +1,7 @@
 ---
 title: "Upgrading"
-description: "One script, a dump before anything changes, and a rollback note when it is done."
+seoTitle: "Upgrade a self-hosted install"
+description: "Upgrade a self-hosted install with one script: a dump before anything changes, automatic migrations, and a rollback note at the end."
 group: "self-hosting"
 order: 3
 updated: 2026-08-22
@@ -32,7 +33,7 @@ ClickHouse is not dumped by the update. Its schema only gains tables and columns
 nothing is dropped or retyped, so an update cannot destroy event data. Postgres migrations
 can, so Postgres is dumped every time.
 
-For a full backup of both, run [`./backup.sh`](/docs/self-hosting/backups). The update does
+For a full backup of both, run [`./backup.sh`](/docs/self-hosting/backups/). The update does
 not do it for you, because it would turn a two-minute update into a long one.
 
 ## Rolling back

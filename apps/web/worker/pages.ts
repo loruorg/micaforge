@@ -110,6 +110,11 @@ async function missing(request: Request, assets: Assets): Promise<Response> {
   return new Response(request.method === "HEAD" ? null : html, { status: 404, headers });
 }
 
+/** The asset layer names no charset, and a browser then reads "·" and "é" in the old Western one. */
+const textType = (pathname: string): Record<string, string> => ({
+  "content-type": `text/${pathname.endsWith(".md") ? "markdown" : "plain"}; charset=utf-8`,
+});
+
 /** The answer to a request for the public site. */
 export async function answer(request: Request, assets: Assets): Promise<Response> {
   const { pathname, origin } = new URL(request.url);
@@ -117,13 +122,14 @@ export async function answer(request: Request, assets: Assets): Promise<Response
 
   if (isPage && wantsMarkdown(request.headers.get("accept"))) {
     const copy = await assets.fetch(new Request(new URL(copyPath(pathname), request.url), request));
-    if (copy.ok || copy.status === 304) return withHeaders(copy, { vary: "accept", link: `<${origin}${pathname}>; rel="canonical"` });
+    if (copy.ok || copy.status === 304) return withHeaders(copy, { ...textType(".md"), vary: "accept", link: `<${origin}${pathname}>; rel="canonical"` });
   }
   const file = await assets.fetch(request);
   if (file.status === 404) return missing(request, assets);
   if (!file.ok) return permanentMove(file);
   if (isPage)
     return withHeaders(file, { vary: "accept", link: `<${origin}${copyPath(pathname)}>; rel="alternate"; type="text/markdown"` });
-  if (pathname.endsWith(".md")) return withHeaders(file, { link: `<${origin}${pagePath(pathname)}>; rel="canonical"` });
+  if (pathname.endsWith(".md")) return withHeaders(file, { ...textType(pathname), link: `<${origin}${pagePath(pathname)}>; rel="canonical"` });
+  if (pathname.endsWith(".txt")) return withHeaders(file, textType(pathname));
   return file;
 }

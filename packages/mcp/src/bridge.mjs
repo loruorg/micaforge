@@ -10,6 +10,8 @@
  *
  * The `Mcp-Session-Id` that `initialize` answers with, and the negotiated protocol revision,
  * both sent on every later request. Nothing else: no cache, no retries, no state on disk.
+ * A client of the 2026-07-28 revision has no session: each message says which revision it
+ * speaks, and this repeats that in the headers that revision asks for.
  *
  * # Errors pass through
  *
@@ -169,6 +171,20 @@ export async function* sseMessages(body) {
   yield* take("");
 }
 
+/** The headers of the 2026-07-28 revision for a message that speaks it, or `null` for an older one. */
+export function modernHeaders(/** @type {any} */ message) {
+  const version = message?.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
+  if (typeof version != "string" || typeof message.method != "string") return null;
+  /** @type {Record<string, string>} */
+  const headers = { "mcp-protocol-version": version, "mcp-method": message.method };
+  const name = message.method === "resources/read" ? message.params.uri : message.params.name;
+  if (typeof name == "string" && ["tools/call", "prompts/get", "resources/read"].includes(message.method)) {
+    // A header holds visible ASCII. Other text travels as Base64.
+    headers["mcp-name"] = /^[!-~]([ -~]*[!-~])?$/.test(name) ? name : `=?base64?${Buffer.from(name).toString("base64")}?=`;
+  }
+  return headers;
+}
+
 /** True when a message holds an `initialize` request. */
 function opensSession(/** @type {unknown} */ message) {
   const items = Array.isArray(message) ? message : [message];
@@ -263,8 +279,12 @@ export class Bridge {
       accept: "application/json, text/event-stream",
       "user-agent": `micaforge-mcp/${VERSION}`,
     };
-    if (this.session) headers["mcp-session-id"] = this.session;
-    if (this.protocol) headers["mcp-protocol-version"] = this.protocol;
+    const modern = modernHeaders(message);
+    if (modern) Object.assign(headers, modern);
+    else {
+      if (this.session) headers["mcp-session-id"] = this.session;
+      if (this.protocol) headers["mcp-protocol-version"] = this.protocol;
+    }
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);

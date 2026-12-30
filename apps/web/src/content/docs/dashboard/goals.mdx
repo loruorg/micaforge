@@ -1,6 +1,7 @@
 ---
 title: "Goals"
-description: "Five kinds of conversion, what each one matches, and how value is attached."
+seoTitle: "Goals and conversion tracking"
+description: "Track conversions with five kinds of goal, from a page address to revenue: what each one matches, and how to attach a value."
 group: "dashboard"
 order: 2
 updated: 2026-08-22
@@ -22,7 +23,7 @@ click to a similar URL.
 ## Conditions
 
 Each kind takes an operator and a value, using the same operators as
-[filters](/docs/dashboard/filters-and-segments): `is`, `contains`, `starts_with`,
+[filters](/docs/dashboard/filters-and-segments/): `is`, `contains`, `starts_with`,
 `matches` and the rest.
 
 ```text
@@ -41,7 +42,7 @@ A goal can carry a fixed worth. Use this when you know what a conversion is wort
 event carries no amount, such as a newsletter signup.
 
 Real money belongs in `revenue` on the event itself, sent from your server after the
-payment settled. See [custom events](/docs/tracking/custom-events).
+payment settled. See [custom events](/docs/tracking/custom-events/).
 
 ## Reading them
 
@@ -60,5 +61,5 @@ goal's own row.
 ## Goals and agents
 
 Goals are measured on human events, so the goal report is empty when you switch the audience
-to agents. For crawlers, use [the Citation Gap](/docs/agents/the-citation-gap): it shows
+to agents. For crawlers, use [the Citation Gap](/docs/agents/the-citation-gap/): it shows
 whether the crawling ever sent a reader back.

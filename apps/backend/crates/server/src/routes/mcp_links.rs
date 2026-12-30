@@ -22,7 +22,7 @@ use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
 use super::mcp::{acting_user, authorize_site, require_write, site_argument, string_argument};
-use super::mcp_flags::{only_known, require_confirm};
+use super::mcp_flags::require_confirm;
 use crate::extract::AuthUser;
 use crate::routes::links::{self, LinkBody};
 use crate::routes::orgs::{require_at_least, MEMBER};
@@ -148,14 +148,7 @@ pub async fn call(
 
 /// A link body from the arguments laid over `base` (the link as it is, for an
 /// update; nothing, for a create). A field sent as `null` is cleared.
-fn link_body(args: &Value, base: Value, for_update: bool) -> Result<LinkBody> {
-    let mut allowed: Vec<&str> = vec!["site"];
-    if for_update {
-        allowed.push("link");
-    }
-    allowed.extend_from_slice(FIELDS);
-    only_known(args, &allowed)?;
-
+fn link_body(args: &Value, base: Value) -> Result<LinkBody> {
     let mut body = match base {
         Value::Object(map) => map,
         _ => Map::new(),
@@ -205,7 +198,7 @@ fn answer(mut link: Value, site: &Site) -> Value {
 
 async fn create(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Value> {
     require_write(auth)?;
-    let body = link_body(args, Value::Null, false)?;
+    let body = link_body(args, Value::Null)?;
     let site = writable_site(st, auth, args).await?;
     Ok(answer(
         links::create_in(st, auth, site.org_id, Some(&site), &body).await?,
@@ -215,12 +208,9 @@ async fn create(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Value> {
 
 async fn update(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Value> {
     require_write(auth)?;
-    // Checked before anything is read, then again over the stored link.
-    let allowed: Vec<&str> = ["site", "link"].iter().chain(FIELDS).copied().collect();
-    only_known(args, &allowed)?;
     let site = writable_site(st, auth, args).await?;
     let link = site_link(st, &site, args).await?;
-    let body = link_body(args, links::editable(&link), true)?;
+    let body = link_body(args, links::editable(&link))?;
     Ok(answer(
         links::update_in(st, auth, &link, &body).await?,
         &site,
@@ -229,7 +219,6 @@ async fn update(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Value> {
 
 async fn delete(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Value> {
     require_write(auth)?;
-    only_known(args, &["site", "link", "confirm"])?;
     require_confirm(args, "a short link")?;
     let site = writable_site(st, auth, args).await?;
     let link = site_link(st, &site, args).await?;
@@ -265,32 +254,21 @@ mod tests {
     #[test]
     fn a_create_needs_a_target_and_known_arguments() {
         assert_eq!(
-            link_body(&json!({ "site": 1 }), Value::Null, false)
+            link_body(&json!({ "site": 1 }), Value::Null)
                 .unwrap_err()
                 .field(),
             Some("target_url")
         );
-        assert_eq!(
-            link_body(
-                &json!({ "site": 1, "target_url": "https://example.com", "url": "x" }),
-                Value::Null,
-                false
-            )
-            .unwrap_err()
-            .field(),
-            Some("url")
-        );
-        // `link` names the link to change; it is not a create argument.
-        assert!(link_body(
-            &json!({ "site": 1, "target_url": "https://example.com", "link": "x" }),
-            Value::Null,
-            false
-        )
-        .is_err());
+        // `link` names the link to change; it is not a create argument. The
+        // endpoint refuses what a schema does not list.
+        let create = tools()
+            .into_iter()
+            .find(|t| t["name"] == "create_link")
+            .unwrap();
+        assert!(create["inputSchema"]["properties"].get("link").is_none());
         assert!(link_body(
             &json!({ "site": 1, "target_url": "https://example.com", "utm": { "source": "x" } }),
             Value::Null,
-            false
         )
         .is_ok());
         // A wrongly typed field is refused before anything is written.
@@ -298,7 +276,6 @@ mod tests {
             link_body(
                 &json!({ "site": 1, "target_url": "https://example.com", "expires_at": "soon" }),
                 Value::Null,
-                false
             )
             .unwrap_err()
             .field(),
@@ -317,7 +294,6 @@ mod tests {
         let body = link_body(
             &json!({ "site": 1, "link": "id", "title": null, "target_url": "https://example.com/new" }),
             base.clone(),
-            true,
         )
         .unwrap();
         let debug = format!("{body:?}");
@@ -328,7 +304,6 @@ mod tests {
         assert!(link_body(
             &json!({ "site": 1, "link": "id", "target_url": null }),
             base,
-            true
         )
         .is_err());
     }
