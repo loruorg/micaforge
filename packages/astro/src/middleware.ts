@@ -21,7 +21,11 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
   // One client for each fetch: on an edge runtime a queue can outlive the request that filled it.
   const client = new Micaforge({ ...__MICAFORGE__, ingestKey: key, timeout: 2000, retries: 0, flushOnExit: false });
-  client.pageview(context.request, {
+  const { method, headers } = context.request;
+  // Not `request` itself: without `security.allowedDomains`, Astro puts "localhost" in its URL. The
+  // SDK then takes the host from the header, and Micaforge refuses a host that is not the site's.
+  const url = context.url.pathname + context.url.search;
+  client.pageview({ method, headers, url, ip: context.clientAddress }, {
     status: response.status,
     contentType: response.headers.get("content-type") ?? undefined,
     durationMs: Date.now() - startedAt,

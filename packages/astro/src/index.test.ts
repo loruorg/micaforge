@@ -44,9 +44,11 @@ it("adds the middleware only when asked", () => {
 const GPTBOT = "Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)";
 const visit = async (userAgent: string, isPrerendered = false) => {
   const { onRequest } = await import("./middleware.js");
-  const request = new Request("https://example.com/docs?a=1", { headers: { "user-agent": userAgent, "x-forwarded-for": "203.0.113.9" } });
+  // As in Astro's Node adapter: the host of the visitor is only in the header.
+  const url = new URL("http://localhost/docs?a=1");
+  const request = { method: "GET", url: url.href, headers: new Headers({ "user-agent": userAgent, host: "example.com:4321" }) };
   const page = new Response("x", { status: 404, headers: { "content-type": "text/html" } });
-  expect(await onRequest({ request, isPrerendered, locals: {} } as never, async () => page)).toBe(page);
+  expect(await onRequest({ request, url, isPrerendered, clientAddress: "203.0.113.9", locals: {} } as never, async () => page)).toBe(page);
 };
 
 beforeEach(() => {
