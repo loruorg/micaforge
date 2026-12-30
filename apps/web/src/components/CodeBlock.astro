@@ -27,7 +27,7 @@ const lang = match ? match[1].toLowerCase() : "";
 <figure class="mf-code">
   <div class="mf-code__bar">
     <span class="mf-code__lang">{lang || "text"}</span>
-    <button type="button" class="mf-code__copy" data-state="idle">
+    <button type="button" class="mf-code__copy" data-state="idle" aria-label="Copy the code">
       <span class="mf-code__mark" aria-hidden="true">
         <IconCopy size={13} />
         <IconCheck size={13} />

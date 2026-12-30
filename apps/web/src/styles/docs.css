@@ -334,7 +334,7 @@
 
 /* Not built yet. The words carry it; the tone only agrees with them. */
 .doc-prose .doc-annot[data-tone="gap"] { background: var(--mf-danger-wash); }
-.doc-prose .doc-annot[data-tone="gap"] strong { color: var(--mf-danger); }
+.doc-prose .doc-annot[data-tone="gap"] strong { color: var(--mf-danger-deep); }
 
 .doc-prose .doc-annot[data-tone="keep"] { background: var(--mf-success-wash); }
 

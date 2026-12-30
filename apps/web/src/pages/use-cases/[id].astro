@@ -54,7 +54,7 @@ const jsonLd = graph(
         </div>
       </header>
 
-      {data.shot && <Screenshot {...data.shot} />}
+      {data.shot && <Screenshot {...data.shot} first />}
 
       <Prose class="ref-body">
         <Content components={{ pre: CodeBlock }} />

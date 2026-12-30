@@ -5,19 +5,15 @@
  * A long-form report in five sections. Not a stack of feature cards, and not a
  * headline with a kicker over it.
  *
- * The one figure is a live record fed demonstration data. It is here because the
- * argument turns on a SHAPE (bursts of machine fetches against a weekly human
- * rhythm) and not on a percentage. This project has measured nobody's site, so
- * it quotes nobody's percentage.
+ * This project has measured nobody's site, so it quotes nobody's percentage.
  */
 import Base from "../layouts/Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
+import Screenshot from "../components/Screenshot.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import Breadcrumbs from "../components/Breadcrumbs.astro";
 import Prose from "../components/Prose.astro";
-import { TimeChart } from "../components/react/TimeChart.tsx";
 import { IconAlert, IconInfo, IconOut } from "../components/react/icons.tsx";
-import { demoRecord } from "../lib/demo";
 import { articleNode, breadcrumbNode, graph } from "../lib/schema";
 
 const title = "AI traffic analytics: crawlers and AI referrals · Micaforge";
@@ -36,23 +32,6 @@ const jsonLd = graph(
   breadcrumbNode(path, trail),
 );
 
-const rec = demoRecord(60);
-
-const series = [
-  {
-    id: "crawlers",
-    label: "Fetches by AI crawlers",
-    color: "var(--mf-ai)",
-    shape: "step" as const,
-    values: rec.machines,
-  },
-  {
-    id: "answers",
-    label: "Visits from AI answers",
-    color: "var(--mf-people)",
-    values: rec.answers,
-  },
-];
 
 const verdicts = [
   {
@@ -99,9 +78,6 @@ const verdicts = [
           arrives from an answer written from that page, and nothing connects that visit to the
           crawl.
         </p>
-        <div class="mf-doc__meta">
-          <span>The chart shows demo data</span>
-        </div>
       </header>
 
       <section class="mf-mv" aria-labelledby="mv-1">
@@ -150,25 +126,11 @@ const verdicts = [
         </Prose>
       </section>
 
-      <figure class="mf-fig">
-        <div class="arg-record" data-no-copy>
-          <TimeChart
-            client:idle
-            times={rec.times}
-            timeZone="UTC"
-            series={series}
-            layout="rows"
-            height={320}
-            animated={false}
-            demo
-          />
-        </div>
-        <figcaption class="mf-fig__cap">
-          <strong>Demo data, not measured traffic.</strong> Sixty days of AI crawler fetches, and
-          the visits from AI answers in the same days. Crawls arrive in bursts after a publish.
-          Each row has its own scale, because fetches are about a hundred times the visits.
-        </figcaption>
-      </figure>
+      <Screenshot
+        file="citation-gap"
+        alt="Two charts of 30 days in Micaforge: page fetches by AI crawlers above, and visits from AI answers below, each with its own scale"
+        caption="Crawls jump after a publish. Fetches are many times the visits, so each row has its own scale."
+      />
 
       <section class="mf-mv" aria-labelledby="mv-2">
         <Prose class="mf-mv__body">
@@ -342,15 +304,3 @@ const verdicts = [
   <SiteFooter />
 </Base>
 
-<style>
-  /* The chart stands apart from the text on the quiet inset tone. */
-  .arg-record {
-    padding: var(--mf-6) var(--mf-6) var(--mf-5);
-    background: var(--mf-ground-3);
-    border-radius: var(--mf-r-lg);
-  }
-
-  @media (max-width: 700px) {
-    .arg-record { padding: var(--mf-4) var(--mf-4) var(--mf-3); }
-  }
-</style>

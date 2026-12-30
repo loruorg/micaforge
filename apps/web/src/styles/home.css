@@ -593,6 +593,7 @@
 }
 .crawl tr[data-state="spoofed"] th,
 .crawl tr[data-state="spoofed"] td { background: var(--mf-danger-wash); }
+.crawl tr[data-state="spoofed"] th span { color: var(--mf-ink-2); }
 .crawl tr[data-state="spoofed"] .crawl__id { color: var(--mf-danger-deep); }
 .crawl__rules { display: inline-block; font-size: var(--mf-t-xs); color: var(--mf-ink-2); white-space: nowrap; }
 .crawl__rules[data-rules="ignored"] { font-weight: 500; color: var(--mf-danger-deep); }

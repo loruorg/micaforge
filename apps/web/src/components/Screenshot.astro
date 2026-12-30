@@ -15,18 +15,21 @@ interface Props {
 const { file, alt, caption, first = false } = Astro.props;
 const small = files[`../assets/shots/${file}.webp`]?.default;
 const large = files[`../assets/shots/${file}@2x.webp`]?.default;
-if (!small || !large) throw new Error(`src/assets/shots has no ${file}.webp with an @2x copy`);
+const phone = files[`../assets/shots/${file}@small.webp`]?.default;
+if (!small || !large || !phone) throw new Error(`src/assets/shots has no ${file}.webp with an @2x and an @small copy`);
+const srcset = [phone, small, large].map((image) => `${image.src} ${image.width}w`).join(", ");
 ---
 
 <figure class="shot-fig">
   <img
     src={small.src}
-    srcset={`${small.src} ${small.width}w, ${large.src} ${large.width}w`}
+    srcset={srcset}
     sizes="(max-width: 1180px) calc(100vw - 32px), 1116px"
     width={small.width}
     height={small.height}
     alt={alt}
     loading={first ? "eager" : "lazy"}
+    fetchpriority={first ? "high" : undefined}
     decoding="async"
   />
   <figcaption>{caption} Demo data.</figcaption>

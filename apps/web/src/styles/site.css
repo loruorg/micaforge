@@ -834,7 +834,7 @@ body:has(.mf-head) { background: var(--mf-ground-2); }
   font-size: var(--mf-t-md);
   font-weight: 600;
 }
-.mf-verdicts__name[data-verdict="extracted"] { color: var(--mf-danger); }
+.mf-verdicts__name[data-verdict="extracted"] { color: var(--mf-danger-deep); }
 .mf-verdicts__name[data-verdict="compounding"] { color: var(--mf-success); }
 .mf-verdicts__name[data-verdict="invisible"] { color: var(--mf-accent-ink); }
 .mf-verdicts__name[data-verdict="quiet"] { color: var(--mf-ink-2); }
