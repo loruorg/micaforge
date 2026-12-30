@@ -82,6 +82,7 @@ pub mod keys;
 pub mod links;
 pub mod log_drain;
 pub mod log_drains;
+pub mod mail_prefs;
 pub mod mcp;
 pub mod mcp_ai;
 pub mod mcp_annotations;
@@ -176,6 +177,7 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(audit_log::router())
         .merge(billing::router())
         .merge(billing_crypto::router())
+        .merge(mail_prefs::router())
         .merge(flags::router())
         .merge(guards::router())
         .merge(oauth_sign_in::router())
@@ -338,7 +340,7 @@ pub(crate) mod tests {
             .filter_map(|rest| rest.strip_suffix(';'))
             .filter(|module| !module.starts_with("mcp_"))
             .collect();
-        assert_eq!(declared.len(), 49, "a module was added or removed");
+        assert_eq!(declared.len(), 50, "a module was added or removed");
 
         for module in declared {
             // Preceded by `(` or a space, so `auth` is not counted inside `oauth`.

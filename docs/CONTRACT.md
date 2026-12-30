@@ -1233,6 +1233,7 @@ otherwise the free plan → `plan`.
 | `org_billing` | `org_id` pk, `plan_id`, `stripe_customer_id` unique, `stripe_subscription_id`, `status`, `billing_interval` (`month`\|`year`, 0058), `current_period_end`, `cancel_at_period_end`, `payment_failed_at`, `updated_at` |
 | `billing_usage` | `org_id`, `month`, `events` (metered), `agent_events`, `quota`, `overage_events`, `warned_80_at`, `warned_100_at`, `measured_at` |
 | `stripe_events` | `id` pk, `type`, `received_at` |
+| `help_mail` | (0061) `user_id` pk, `unsubscribed_at`, `setup_sent_at` |
 | `prepaid_orders` | (0060) `id` pk (Turmite's `order_id`), `org_id`, `plan_id`, `billing_interval`, `amount` (minor units), `currency`, `invoice_id`, `status` (`open`\|`paid`\|`refunded`), `period_start`, `period_end`, `reminded_at`, `created_at`, `updated_at` |
 
 ```
@@ -1241,6 +1242,8 @@ GET  /api/billing?org=        org admin: { enabled, stripe, crypto, standing, gr
 POST /api/billing/checkout    owner: { org_id, plan, interval: "month"|"year" } → { url }
 POST /api/billing/portal      owner: { org_id } → { url }
 POST /api/billing/webhook     signed by Stripe (as §3.3)
+GET|POST  /api/mail/unsubscribe?user=&token=   no session: `token` is an HMAC of the account id; GET shows a button
+GET|PATCH /api/mail/preferences   session: { help: bool | null } (null: billing is off, no help email exists)
 POST /api/billing/crypto/checkout  owner: { org_id, plan, interval } → { url }, a Turmite invoice
 POST /api/billing/crypto/webhook   signed by Turmite: `x-turmite-timestamp`, `x-turmite-signature`
 ```
@@ -1251,6 +1254,8 @@ current_period_end, cancel_at_period_end }`. Paid-for
 time (`prepaid`, now and later, in order): `{ plan_id, interval, starts_at, ends_at }`. The
 Turmite webhook acts on `finished` (settles the order once; its time starts now or when the
 paid time ends) and `refunded`. `remind_prepaid` mails the owner once, 7 days before the end.
+`remind_setup` mails the owner of an account of 3 to 14 days whose sites have no `events` or
+`agent_events` row, once per person (`help_mail`), with `List-Unsubscribe` headers.
 The Stripe webhook handles
 `checkout.session.completed`, `customer.subscription.created|updated|deleted` (either price
 maps to its plan and interval), `invoice.paid` (clears `payment_failed_at`) and

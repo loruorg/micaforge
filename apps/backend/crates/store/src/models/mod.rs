@@ -42,6 +42,7 @@ pub mod flags;
 pub mod funnels;
 pub mod github;
 pub mod goals;
+pub mod help_mail;
 pub mod imports;
 pub mod investigations;
 pub mod jobs;
