@@ -1,0 +1,52 @@
+---
+name: "Bytespider"
+operator: "ByteDance"
+kind: training
+title: "Bytespider user agent and how to block it"
+description: "Bytespider is the crawler of ByteDance, the company behind TikTok. Its user agent, why you cannot verify it by IP, and two ways to block it."
+answer: "Bytespider is the web crawler of ByteDance, the company behind TikTok. ByteDance publishes no list of IP ranges that we could find, so a request with this name cannot be proven real or fake."
+userAgents:
+  - "Mozilla/5.0 (iPhone; CPU iPhone OS 7_1_2 like Mac OS X) AppleWebKit/537.36 (KHTML, like Gecko) Version/7.0 Mobile Safari/537.36 (compatible; Bytespider; https://bytedance.sg.larkoffice.com/docx/K5bxdypulop3IIxrJb0lOjLVgFe)"
+  - "Mozilla/5.0 (compatible; Bytespider; spider-feedback@bytedance.com) AppleWebKit/537.36"
+robots: "No public statement found"
+effect: "Unknown. Add a rule at your server when the block must hold."
+related: [ccbot, meta-externalagent, gptbot]
+faq:
+  - q: "What is Bytespider for?"
+    a: "ByteDance has no public documentation page for it that we could find. Micaforge files it under training crawlers, next to GPTBot and CCBot."
+  - q: "Is Bytespider an attack?"
+    a: "It is a crawler, but anyone can use its name. Many requests in a short time from changing addresses deserve a rate limit whoever sends them."
+  - q: "Does a block of Bytespider hide my site on TikTok?"
+    a: "Your profile and videos on TikTok do not come from a crawl of your website, so a block does not touch them."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## The iPhone in the user agent
+
+The string that we see in our own server log claims to be an iPhone with iOS 7, a system from 2014. A
+filter that reads only the start of the string files Bytespider as an old phone. The word `Bytespider`
+is in the brackets at the end. The link beside it goes to a document on ByteDance's Lark service that
+asks for a sign-in.
+
+## One of the most blocked crawlers
+
+In [our survey of 5,658 robots.txt files](/research/ai-crawlers-robots-txt/), 918 sites block
+Bytespider by name. Only CCBot is blocked more often.
+
+## Block it at the server
+
+A robots.txt rule is the polite step, and it costs nothing. To be sure, answer the requests with 403.
+In nginx:
+
+```nginx
+if ($http_user_agent ~* "Bytespider") {
+  return 403;
+}
+```
+
+In a Cloudflare custom rule with the action Block:
+
+```txt
+(http.user_agent contains "Bytespider")
+```

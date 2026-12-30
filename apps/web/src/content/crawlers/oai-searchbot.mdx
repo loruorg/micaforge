@@ -1,0 +1,52 @@
+---
+name: "OAI-SearchBot"
+operator: "OpenAI"
+kind: search
+title: "OAI-SearchBot user agent and robots.txt rules"
+description: "OAI-SearchBot decides if your pages show in ChatGPT search. Its user agent, its IP ranges, and how to block GPTBot and keep OAI-SearchBot."
+answer: "OAI-SearchBot is OpenAI's search crawler. It decides if your pages can show in the search answers of ChatGPT. Training has a different crawler, GPTBot."
+userAgents:
+  - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot"
+ranges: "https://openai.com/searchbot.json"
+docs: "https://developers.openai.com/api/docs/bots"
+robots: "Yes"
+effect: "Your site is not shown in ChatGPT search answers. It can still appear there as a plain navigational link."
+related: [gptbot, chatgpt-user, claude-searchbot, perplexitybot]
+faq:
+  - q: "Is OAI-SearchBot the same as GPTBot?"
+    a: "No. OAI-SearchBot is for ChatGPT search and GPTBot is for training. OpenAI treats the two settings in robots.txt as independent."
+  - q: "How long does a change in robots.txt take?"
+    a: "OpenAI says that its search systems can need about 24 hours after you change the file."
+  - q: "My firewall challenges bots. Does that matter?"
+    a: "Yes. OpenAI asks site owners to allow OAI-SearchBot in robots.txt and to let its published IP ranges through. A challenge page looks like an empty site to a crawler."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Block training and stay in ChatGPT search
+
+This is the most common reason to look up OAI-SearchBot. Name both crawlers, each with its own rule:
+
+```txt
+User-agent: GPTBot
+Disallow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+```
+
+In [our survey of 5,658 robots.txt files](/research/ai-crawlers-robots-txt/),
+880 sites block GPTBot by name, and 624 of them leave OAI-SearchBot open.
+
+## Why the user agent looks like Chrome
+
+OAI-SearchBot sends a Chrome user agent with its name near the end. A filter that only looks at the
+start of the string counts it as a person on a Mac. Search for the word `OAI-SearchBot` instead.
+Requests for robots.txt can carry an extra `robots.txt;` marker.
+
+## From crawl to visitor
+
+A search crawl is the step before a click. If OAI-SearchBot reads a page often and nobody arrives
+from `chatgpt.com`, the page is in the index but not in the answers, or the answer is enough
+without a click. The [guide to ChatGPT traffic](/docs/guides/track-chatgpt-traffic/) shows how to
+count the visits.

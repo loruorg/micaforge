@@ -36,6 +36,10 @@ curl -fsSLO https://raw.githubusercontent.com/loruorg/micaforge/main/packages/sd
 node micaforge-shipper.mjs --dry-run --from-beginning --no-follow --no-state /var/log/nginx/access.log
 ```
 
+No Node.js on the server? Copy the log to your computer and drop it into the
+[AI crawler log analyzer](/tools/ai-crawler-log-analyzer/). It works in the browser and uploads nothing.
+[The crawler list](/ai-crawlers/) says who runs each name and what it is for.
+
 A dry run sends nothing and needs no account. If your user cannot read the log, run both
 commands with `sudo`. The output looks like this:
 
@@ -66,6 +70,7 @@ key. Which sender you use depends on where the site runs:
 | Your own server with nginx, Apache or Caddy | The log shipper, steps 3 and 4 below |
 | Vercel | A [Vercel log drain](/docs/agents/vercel-log-drains/), with no change to the site |
 | Cloudflare Pages or Workers | A middleware: see [how to track AI crawlers on Cloudflare](/docs/guides/track-ai-crawlers-cloudflare/) |
+| WordPress | The [WordPress plugin](/integrations/wordpress/) |
 | Anything else that can run code | Your own signed requests, as the [Events API](/docs/api/events-api/) describes |
 
 <aside class="doc-annot" data-tone="gap">

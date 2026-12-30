@@ -1,0 +1,5 @@
+Page,Source,Medium,Campaign,Content,Owner,Start date,Tagged link
+https://example.com/pricing,newsletter,email,october-launch,header-button,Marketing,2027-10-01,https://example.com/pricing?utm_source=newsletter&utm_medium=email&utm_campaign=october-launch&utm_content=header-button
+https://example.com/,linkedin,social,october-launch,post-1,Marketing,2027-10-01,https://example.com/?utm_source=linkedin&utm_medium=social&utm_campaign=october-launch&utm_content=post-1
+https://example.com/pricing,google,cpc,brand,,Ads,2027-10-01,https://example.com/pricing?utm_source=google&utm_medium=cpc&utm_campaign=brand
+https://example.com/docs,custom-gpt,ai,support-gpt,,Support,2027-10-01,https://example.com/docs?utm_source=custom-gpt&utm_medium=ai&utm_campaign=support-gpt

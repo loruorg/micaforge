@@ -1,0 +1,52 @@
+---
+name: "CCBot"
+operator: "Common Crawl"
+kind: training
+title: "CCBot (Common Crawl): user agent and robots.txt"
+description: "CCBot collects pages for Common Crawl, the open archive that many AI models learned from. How to verify it, block it, and what a block misses."
+answer: "CCBot is the crawler of Common Crawl, a non-profit that publishes a free archive of the web. AI companies and researchers use that archive, so one rule for CCBot has an effect on many of them."
+userAgents:
+  - "CCBot/2.0 (https://commoncrawl.org/faq/)"
+ranges: "https://index.commoncrawl.org/ccbot.json"
+rdns: "crawl.commoncrawl.org"
+docs: "https://commoncrawl.org/ccbot"
+robots: "Yes"
+effect: "New crawls leave your pages out. Pages in the archives that are already published stay there."
+related: [gptbot, claudebot, bytespider]
+faq:
+  - q: "Is Common Crawl an AI company?"
+    a: "No. It is a non-profit foundation that keeps an open repository of web crawl data."
+  - q: "Can I take my pages out of old archives?"
+    a: "A robots.txt rule works for new crawls only. Common Crawl also has an opt-out registry, which its CCBot page links to."
+  - q: "Should I block CCBot?"
+    a: "The archive also serves research and small projects. Block it when you do not want your text in any public dataset."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## The most blocked AI crawler
+
+In [our survey of 5,658 robots.txt files](/research/ai-crawlers-robots-txt/), CCBot is the crawler
+that most sites block by name: 922, which is 16.3%. GPTBot has 880.
+
+## Fake CCBots are common
+
+Common Crawl warns that it knows of crawlers that falsely use the name. Real requests come from its
+own address ranges, and an IPv4 address resolves to a host under `crawl.commoncrawl.org`:
+
+```sh
+host 18.97.14.84
+# 84.14.97.18.in-addr.arpa domain name pointer 18-97-14-84.crawl.commoncrawl.org.
+```
+
+Then look up that host name again. It must give the same address. For IPv6, use the JSON file,
+because reverse DNS is not supported there yet.
+
+## Block some of it
+
+CCBot reads normal robots.txt rules, so you can keep it out of a part of the site:
+
+```txt
+User-agent: CCBot
+Disallow: /members/
+```

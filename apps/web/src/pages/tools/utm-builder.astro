@@ -1,0 +1,111 @@
+---
+import Tool from "../../layouts/Tool.astro";
+
+const FIELDS = [
+  { id: "utm_source", label: "Source", hint: "Who sends the visit", example: "newsletter" },
+  { id: "utm_medium", label: "Medium", hint: "The kind of link, which sets the channel", example: "email" },
+  { id: "utm_campaign", label: "Campaign", hint: "The campaign it belongs to", example: "october-launch" },
+  { id: "utm_term", label: "Term", hint: "A keyword, for paid search", example: "" },
+  { id: "utm_content", label: "Content", hint: "Which link in the message", example: "" },
+];
+
+const FAQ = [
+  {
+    q: "Which parameters do I need?",
+    a: "Source and medium. Add a campaign when you want to compare one push with another. Term and content are for paid search and for tests of two links in one message.",
+  },
+  {
+    q: "Should I tag links inside my own site?",
+    a: "No. A tag on an internal link replaces the real source of the visit, so a reader from a search engine becomes a reader from your own banner.",
+  },
+  {
+    q: "Are the values case sensitive?",
+    a: "In most tools, yes: Newsletter and newsletter become two rows. Write everything in lower case.",
+  },
+  {
+    q: "Can I tag links for AI assistants?",
+    a: "Only the links that you control, for example in a custom GPT. Use the medium ai. You cannot tag a link that an assistant writes, but most of those visits carry the assistant's address as the referrer.",
+  },
+];
+---
+
+<Tool
+  id="utm-builder"
+  h1="Tag a link and see its channel"
+  lede="Fill in the source and the medium. The link updates as you type, and you see the channel that the visit will be counted in."
+  faq={FAQ}
+>
+  <form slot="tool" class="tool__form" id="utm">
+    <label class="tool__field">
+      <span>Address of the page</span>
+      <input id="address" type="url" inputmode="url" autocapitalize="none" spellcheck="false" value="https://example.com/pricing" />
+    </label>
+    <div class="tool__grid">
+      {
+        FIELDS.map((f) => (
+          <label class="tool__field">
+            <span>{f.label}</span>
+            <input id={f.id} name={f.id} type="text" autocapitalize="none" autocomplete="off" spellcheck="false" value={f.example} />
+            <small>{f.hint}</small>
+          </label>
+        ))
+      }
+    </div>
+    <div class="tool__out">
+      <pre class="tool__text" id="out" tabindex="0" aria-label="Your link"></pre>
+      <p class="tool__note" id="channel" aria-live="polite"></p>
+      <div class="tool__row"><button class="mf-cta" type="button" id="copy">Copy the link</button></div>
+    </div>
+  </form>
+
+  <h2>Media that set a channel</h2>
+  <p>The channel in the preview is the one that Micaforge uses. A medium outside this table leaves the decision to the referrer.</p>
+  <table>
+    <thead><tr><th>Medium</th><th>Channel</th></tr></thead>
+    <tbody>
+      <tr><td>email, newsletter, mail</td><td>Email</td></tr>
+      <tr><td>social, social-media, sm</td><td>Social</td></tr>
+      <tr><td>cpc, ppc, paid, cpm, display, retargeting</td><td>Paid</td></tr>
+      <tr><td>organic, search</td><td>Search</td></tr>
+      <tr><td>ai, llm, genai, answer_engine</td><td>AI answers</td></tr>
+      <tr><td>referral, affiliate, link</td><td>Referral</td></tr>
+    </tbody>
+  </table>
+  <h2>Keep one list for the whole team</h2>
+  <p>
+    Campaign reports go wrong when two people write the same source in two ways. The <a href="/templates/#utm-sheet">UTM naming sheet</a>{" "}
+    is a CSV file for that list. The guide to <a href="/docs/guides/track-utm-campaigns/">tracking UTM campaigns</a> covers the
+    reports, and <a href="/docs/dashboard/short-links/">short links</a> hide the long address.
+  </p>
+</Tool>
+
+<script>
+  import { UTM_FIELDS, channelOf, tag } from "../../lib/utm";
+  import { copyButton, need, ready } from "../../scripts/tool-dom";
+
+  const form = need("#utm", HTMLFormElement);
+  const address = need("#address", HTMLInputElement);
+  const out = need("#out", HTMLPreElement);
+  const channel = need("#channel", HTMLParagraphElement);
+  const field = (id: string) => need(`#${id}`, HTMLInputElement);
+
+  function write() {
+    const link = tag(address.value, Object.fromEntries(UTM_FIELDS.map((id) => [id, field(id).value])));
+    out.textContent = link ?? "Enter a web address, for example https://example.com/pricing.";
+    const medium = field("utm_medium").value.trim();
+    const known = channelOf(medium);
+    const values = UTM_FIELDS.map((id) => field(id).value);
+    channel.textContent = [
+      !link ? "" : known ? `Channel in Micaforge: ${known}.` : medium ? `"${medium}" sets no channel. The referrer decides.` : "Without a medium, the referrer decides the channel.",
+      values.some((v) => /[A-Z]/.test(v)) ? "Use lower case: most tools count Email and email as two values." : "",
+      values.some((v) => /\s/.test(v.trim())) ? "Use a hyphen in place of a space." : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+  form.addEventListener("input", write);
+  form.addEventListener("submit", (event) => event.preventDefault());
+  copyButton(need("#copy", HTMLButtonElement), () => out.textContent ?? "");
+  write();
+  ready();
+</script>

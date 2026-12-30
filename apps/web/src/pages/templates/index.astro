@@ -1,0 +1,129 @@
+---
+/** Files to copy: robots.txt, llms.txt, a UTM sheet, a tracking plan and an nginx log. They are in `public/templates`. */
+import { readFileSync } from "node:fs";
+import { TITLE_SUFFIX } from "../../content.config";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import CodeBlock from "../../components/CodeBlock.astro";
+import Prose from "../../components/Prose.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import { breadcrumbNode, collectionNode, graph } from "../../lib/schema";
+import "../../styles/reference.css";
+
+const TEMPLATES = [
+  {
+    id: "robots-training",
+    file: "robots-ai-training-off.txt",
+    lang: "txt",
+    name: "robots.txt: no AI training, search stays open",
+    text: "For a site that wants to be found and cited, and does not want its text in training data. It names the training crawlers and the two settings of Google and Apple.",
+    next: { href: "/tools/robots-txt-generator/", label: "Change the list in the generator" },
+  },
+  {
+    id: "robots-all",
+    file: "robots-ai-off.txt",
+    lang: "txt",
+    name: "robots.txt: no AI at all",
+    text: "For a site whose text is the product. It also takes you out of AI answers, and some fetchers that act for a person do not follow it.",
+    next: { href: "/ai-crawlers/", label: "What each name does" },
+  },
+  {
+    id: "llms-txt",
+    file: "llms.txt",
+    lang: "md",
+    name: "llms.txt",
+    text: "The skeleton of a file that tells an assistant what your site is and what to read first. Replace each line, and delete the sections that you do not need.",
+    next: { href: "/tools/llms-txt-generator/", label: "Fill it in and check the format" },
+  },
+  {
+    id: "nginx-log",
+    file: "nginx-ai-crawlers.conf",
+    lang: "nginx",
+    name: "nginx: a log with AI crawlers only",
+    text: "It writes a second access log that has only requests with the name of an AI crawler, so you can read it without searching a large file.",
+    next: { href: "/tools/ai-crawler-log-analyzer/", label: "Analyze the log" },
+  },
+  {
+    id: "utm-sheet",
+    file: "utm-naming-sheet.csv",
+    name: "UTM naming sheet",
+    text: "One row for each tagged link, with the people and dates behind it. It keeps two people from writing the same source in two ways. Open it in a spreadsheet.",
+    next: { href: "/tools/utm-builder/", label: "Build a link" },
+  },
+  {
+    id: "tracking-plan",
+    file: "tracking-plan.csv",
+    name: "Tracking plan for events",
+    text: "One row for each event: when it fires, its properties, whether it is a goal and who owns it. Write the plan before the code, and names stay the same in every place.",
+    next: { href: "/docs/tracking/event-scanner/", label: "Compare your code with the plan" },
+  },
+].map((t) => ({ ...t, content: readFileSync(`public/templates/${t.file}`, "utf8").trimEnd() }));
+
+/** Rows of a CSV file with quoted cells. */
+const rows = (csv: string) =>
+  csv.split("\n").map((line) => [...line.matchAll(/(?:^|,)(?:"([^"]*)"|([^,]*))/g)].map((m) => m[1] ?? m[2] ?? ""));
+
+const title = "Templates: robots.txt, llms.txt, UTM sheet";
+const description =
+  "Six files to copy: two robots.txt versions for AI crawlers, llms.txt, an nginx log for AI crawlers, a UTM naming sheet and a tracking plan.";
+const path = "/templates/";
+const trail = [{ name: "Templates", href: path }];
+const jsonLd = graph(
+  collectionNode({ path, name: title, description, items: TEMPLATES.map((t) => ({ name: t.name, href: `${path}#${t.id}` })) }),
+  breadcrumbNode(path, trail),
+);
+---
+
+<Base title={`${title}${TITLE_SUFFIX}`} description={description} preloadMono>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+  <main id="main">
+    <div class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">Templates to copy</h1>
+        <p class="mf-doc__lede">Six files for AI crawlers, campaigns and events. Take them, change them, and keep no credit line.</p>
+      </header>
+
+      {
+        TEMPLATES.map((t) => (
+          <section class="tp" aria-labelledby={t.id}>
+            <Prose>
+              <h2 id={t.id}>{t.name}</h2>
+              <p>{t.text}</p>
+            </Prose>
+            {t.lang ? (
+              <CodeBlock>
+                <code class={`language-${t.lang}`} set:text={t.content} />
+              </CodeBlock>
+            ) : (
+              <div class="ref-scroll tp__sheet" tabindex="0" role="region" aria-label={t.name}>
+                <table class="ref-table">
+                  <thead><tr>{rows(t.content)[0]!.map((c) => <th scope="col">{c}</th>)}</tr></thead>
+                  <tbody>
+                    {rows(t.content).slice(1).map(([first, ...rest]) => (
+                      <tr><th scope="row">{first}</th>{rest.map((c) => <td>{c}</td>)}</tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div class="mf-next">
+              <a class="mf-cta mf-cta--ghost" href={`/templates/${t.file}`} download>Download {t.file}</a>
+              <a class="mf-link" href={t.next.href}>{t.next.label}</a>
+            </div>
+          </section>
+        ))
+      }
+    </div>
+  </main>
+  <SiteFooter />
+</Base>
+
+<style>
+  .tp { max-width: 60rem; margin-top: var(--mf-16); }
+  .tp :global(.mf-code__pre) { max-height: 24rem; overflow: auto; }
+  .tp__sheet { margin-top: var(--mf-6); }
+  .tp__sheet :global(td), .tp__sheet :global(th) { min-width: 7rem; max-width: 18rem; overflow-wrap: anywhere; }
+</style>

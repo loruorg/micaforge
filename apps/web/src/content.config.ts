@@ -1,8 +1,8 @@
 /**
  * Content collections.
  *
- * The manual (`docs`), the task guides (`guides`), the comparisons (`compare`) and the legal
- * pages (`legal`). All are file-backed and static. There is no CMS, no API call at build time, and nothing here
+ * The manual (`docs`), the task guides (`guides`), the comparisons (`compare`), the AI
+ * crawlers (`crawlers`), the use cases (`useCases`) and the legal pages (`legal`). All are file-backed and static. There is no CMS, no API call at build time, and nothing here
  * reaches the network.
  *
  * The schemas are deliberately strict. A page that forgets its `group` would silently
@@ -112,6 +112,53 @@ const compare = defineCollection({
   }),
 });
 
+/** AI crawlers, one page for each name that a site owner looks up: `/ai-crawlers/<id>/`. */
+const crawlers = defineCollection({
+  loader: glob({ base: "./src/content/crawlers", pattern: "*.mdx" }),
+  schema: z.object({
+    /** The name as its operator writes it, which is also the name in robots.txt. */
+    name: z.string(),
+    operator: z.string(),
+    /** `user`: fetches a page for a waiting person. `control`: a robots.txt name that never appears in a request. */
+    kind: z.enum(["training", "search", "user", "control"]),
+    title: z.string().refine(fits, "the <title> must be under 60 characters"),
+    description: z.string().min(80).max(154),
+    answer: z.string(),
+    userAgents: z.array(z.string()),
+    /** The operator's own list of IP ranges. */
+    ranges: z.url().optional(),
+    /** The host name that a real address resolves to. */
+    rdns: z.string().optional(),
+    docs: z.url().optional(),
+    /** What the operator says about robots.txt. */
+    robots: z.string(),
+    /** What a block does, in the operator's words. */
+    effect: z.string(),
+    related: z.array(z.string()).min(2).max(4),
+    faq: z.array(z.object({ q: z.string(), a: z.string() })).min(3),
+    published: z.coerce.date(),
+    updated: z.coerce.date(),
+  }),
+});
+
+/** Who Micaforge is for, one page for each kind of site: `/use-cases/<id>/`. */
+const useCases = defineCollection({
+  loader: glob({ base: "./src/content/use-cases", pattern: "*.mdx" }),
+  schema: z.object({
+    /** The name in lists and breadcrumbs. */
+    name: z.string().max(34),
+    title: z.string().refine(fits, "the <title> must be under 60 characters"),
+    h1: z.string().max(80),
+    description: z.string().min(80).max(154),
+    answer: z.string(),
+    order: z.number().int(),
+    shot: z.object({ file: z.string(), alt: z.string(), caption: z.string() }).optional(),
+    faq: z.array(z.object({ q: z.string(), a: z.string() })).min(3),
+    published: z.coerce.date(),
+    updated: z.coerce.date(),
+  }),
+});
+
 /** One page for each integration that has its own package, at `/integrations/<id>/`. */
 const integrations = defineCollection({
   loader: glob({ base: "./src/content/integrations", pattern: "*.mdx" }),
@@ -141,4 +188,4 @@ const legal = defineCollection({
   }),
 });
 
-export const collections = { docs, guides, compare, integrations, legal };
+export const collections = { docs, guides, compare, crawlers, useCases, integrations, legal };

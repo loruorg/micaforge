@@ -1,0 +1,320 @@
+{
+  "date": "2026-12-30",
+  "list": {
+    "name": "Tranco",
+    "id": "797ZX",
+    "url": "https://tranco-list.eu/list/797ZX"
+  },
+  "asked": 10000,
+  "answered": 7861,
+  "files": 5658,
+  "filesTop1000": 505,
+  "namesAnyAi": 1788,
+  "blocksAnyAiByName": 1256,
+  "blocksGptbot": {
+    "sites": 880,
+    "searchbotOpen": 624,
+    "chatgptUserOpen": 530
+  },
+  "blocksClaudebot": {
+    "sites": 816,
+    "searchbotOpen": 572
+  },
+  "blocksRetiredAnthropic": {
+    "sites": 704,
+    "claudebotOpen": 60
+  },
+  "blocksEveryCrawler": 237,
+  "contentSignal": 416,
+  "sitemap": 3993,
+  "llms": {
+    "answered": 7808,
+    "files": 1184,
+    "fullFormat": 1073,
+    "answeredTop1000": 720,
+    "filesTop1000": 136,
+    "medianBytes": 7954
+  },
+  "crawlers": [
+    {
+      "token": "CCBot",
+      "named": 1208,
+      "blockedByName": 922,
+      "partlyByName": 237,
+      "blocked": 1128,
+      "blockedByNameTop1000": 89
+    },
+    {
+      "token": "Bytespider",
+      "named": 1126,
+      "blockedByName": 918,
+      "partlyByName": 186,
+      "blocked": 1133,
+      "blockedByNameTop1000": 92
+    },
+    {
+      "token": "GPTBot",
+      "named": 1357,
+      "blockedByName": 880,
+      "partlyByName": 343,
+      "blocked": 1062,
+      "blockedByNameTop1000": 86
+    },
+    {
+      "token": "ClaudeBot",
+      "named": 1251,
+      "blockedByName": 816,
+      "partlyByName": 323,
+      "blocked": 1012,
+      "blockedByNameTop1000": 84
+    },
+    {
+      "token": "meta-externalagent",
+      "named": 1020,
+      "blockedByName": 745,
+      "partlyByName": 232,
+      "blocked": 950,
+      "blockedByNameTop1000": 71
+    },
+    {
+      "token": "Applebot-Extended",
+      "named": 966,
+      "blockedByName": 710,
+      "partlyByName": 210,
+      "blocked": 912,
+      "blockedByNameTop1000": 69
+    },
+    {
+      "token": "Amazonbot",
+      "named": 956,
+      "blockedByName": 703,
+      "partlyByName": 210,
+      "blocked": 908,
+      "blockedByNameTop1000": 56
+    },
+    {
+      "token": "Google-Extended",
+      "named": 1138,
+      "blockedByName": 697,
+      "partlyByName": 293,
+      "blocked": 885,
+      "blockedByNameTop1000": 71
+    },
+    {
+      "token": "Diffbot",
+      "named": 842,
+      "blockedByName": 697,
+      "partlyByName": 134,
+      "blocked": 917,
+      "blockedByNameTop1000": 65
+    },
+    {
+      "token": "anthropic-ai",
+      "named": 809,
+      "blockedByName": 678,
+      "partlyByName": 88,
+      "blocked": 895,
+      "blockedByNameTop1000": 50
+    },
+    {
+      "token": "cohere-ai",
+      "named": 767,
+      "blockedByName": 673,
+      "partlyByName": 72,
+      "blocked": 895,
+      "blockedByNameTop1000": 58
+    },
+    {
+      "token": "omgili",
+      "named": 783,
+      "blockedByName": 647,
+      "partlyByName": 130,
+      "blocked": 873,
+      "blockedByNameTop1000": 64
+    },
+    {
+      "token": "Claude-Web",
+      "named": 647,
+      "blockedByName": 558,
+      "partlyByName": 52,
+      "blocked": 780,
+      "blockedByNameTop1000": 50
+    },
+    {
+      "token": "PerplexityBot",
+      "named": 794,
+      "blockedByName": 433,
+      "partlyByName": 217,
+      "blocked": 622,
+      "blockedByNameTop1000": 64
+    },
+    {
+      "token": "Google-CloudVertexBot",
+      "named": 443,
+      "blockedByName": 405,
+      "partlyByName": 27,
+      "blocked": 623,
+      "blockedByNameTop1000": 39
+    },
+    {
+      "token": "omgilibot",
+      "named": 525,
+      "blockedByName": 394,
+      "partlyByName": 126,
+      "blocked": 622,
+      "blockedByNameTop1000": 47
+    },
+    {
+      "token": "FacebookBot",
+      "named": 571,
+      "blockedByName": 393,
+      "partlyByName": 150,
+      "blocked": 611,
+      "blockedByNameTop1000": 44
+    },
+    {
+      "token": "YouBot",
+      "named": 465,
+      "blockedByName": 381,
+      "partlyByName": 59,
+      "blocked": 600,
+      "blockedByNameTop1000": 48
+    },
+    {
+      "token": "ChatGPT-User",
+      "named": 726,
+      "blockedByName": 356,
+      "partlyByName": 232,
+      "blocked": 543,
+      "blockedByNameTop1000": 38
+    },
+    {
+      "token": "Timpibot",
+      "named": 478,
+      "blockedByName": 355,
+      "partlyByName": 119,
+      "blocked": 581,
+      "blockedByNameTop1000": 47
+    },
+    {
+      "token": "ImagesiftBot",
+      "named": 460,
+      "blockedByName": 337,
+      "partlyByName": 121,
+      "blocked": 565,
+      "blockedByNameTop1000": 54
+    },
+    {
+      "token": "AI2Bot",
+      "named": 425,
+      "blockedByName": 288,
+      "partlyByName": 132,
+      "blocked": 515,
+      "blockedByNameTop1000": 43
+    },
+    {
+      "token": "meta-externalfetcher",
+      "named": 344,
+      "blockedByName": 281,
+      "partlyByName": 45,
+      "blocked": 495,
+      "blockedByNameTop1000": 39
+    },
+    {
+      "token": "Claude-User",
+      "named": 477,
+      "blockedByName": 276,
+      "partlyByName": 144,
+      "blocked": 477,
+      "blockedByNameTop1000": 40
+    },
+    {
+      "token": "Perplexity-User",
+      "named": 454,
+      "blockedByName": 275,
+      "partlyByName": 124,
+      "blocked": 487,
+      "blockedByNameTop1000": 42
+    },
+    {
+      "token": "DuckAssistBot",
+      "named": 362,
+      "blockedByName": 259,
+      "partlyByName": 84,
+      "blocked": 472,
+      "blockedByNameTop1000": 40
+    },
+    {
+      "token": "cohere-training-data-crawler",
+      "named": 387,
+      "blockedByName": 258,
+      "partlyByName": 128,
+      "blocked": 492,
+      "blockedByNameTop1000": 40
+    },
+    {
+      "token": "OAI-SearchBot",
+      "named": 630,
+      "blockedByName": 249,
+      "partlyByName": 229,
+      "blocked": 434,
+      "blockedByNameTop1000": 33
+    },
+    {
+      "token": "Claude-SearchBot",
+      "named": 476,
+      "blockedByName": 237,
+      "partlyByName": 182,
+      "blocked": 438,
+      "blockedByNameTop1000": 41
+    },
+    {
+      "token": "MistralAI-User",
+      "named": 295,
+      "blockedByName": 227,
+      "partlyByName": 51,
+      "blocked": 450,
+      "blockedByNameTop1000": 35
+    },
+    {
+      "token": "PanguBot",
+      "named": 238,
+      "blockedByName": 225,
+      "partlyByName": 12,
+      "blocked": 458,
+      "blockedByNameTop1000": 38
+    },
+    {
+      "token": "img2dataset",
+      "named": 314,
+      "blockedByName": 193,
+      "partlyByName": 121,
+      "blocked": 426,
+      "blockedByNameTop1000": 34
+    },
+    {
+      "token": "Kangaroo Bot",
+      "named": 193,
+      "blockedByName": 187,
+      "partlyByName": 6,
+      "blocked": 422,
+      "blockedByNameTop1000": 34
+    },
+    {
+      "token": "FirecrawlAgent",
+      "named": 183,
+      "blockedByName": 169,
+      "partlyByName": 5,
+      "blocked": 401,
+      "blockedByNameTop1000": 15
+    },
+    {
+      "token": "SemrushBot-OCOB",
+      "named": 82,
+      "blockedByName": 75,
+      "partlyByName": 7,
+      "blocked": 308,
+      "blockedByNameTop1000": 12
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+---
+import { getCollection } from "astro:content";
+import CodeBlock from "../../components/CodeBlock.astro";
+import Tool from "../../layouts/Tool.astro";
+import { aiCrawlers } from "../../lib/crawlers";
+
+const crawlers = aiCrawlers(await getCollection("crawlers"));
+const GROUPS = [
+  { id: "training", kinds: ["training", "control"], label: "Collect pages for training", checked: true },
+  { id: "search", kinds: ["search"], label: "Build an AI search index", checked: false },
+  { id: "user", kinds: ["user"], label: "Open a page because a person asked", checked: false },
+].map((g) => ({ ...g, crawlers: crawlers.filter((c) => g.kinds.includes(c.kind)) }));
+
+const FAQ = [
+  {
+    q: "Where do I put the file?",
+    a: "At the root of the host, as /robots.txt. A subdomain is a host of its own and needs its own file.",
+  },
+  {
+    q: "Is robots.txt enough to keep AI out?",
+    a: "It is a request. The operators of most automatic crawlers say that they follow it. Fetchers that act for a person often do not, and a scraper with a false name never does. Use your firewall for those.",
+  },
+  {
+    q: "Will a block of AI crawlers hurt my place in Google?",
+    a: "Google-Extended is not a ranking signal, by Google's own statement, and the AI crawlers of other companies have nothing to do with Google Search. Never block Googlebot itself if you want search traffic.",
+  },
+  {
+    q: "How long does it take to work?",
+    a: "OpenAI, Perplexity and Meta say up to about 24 hours. DuckDuckGo says 72 hours, and Amazon can use a copy that is up to 30 days old.",
+  },
+];
+---
+
+<Tool
+  id="robots-txt-generator"
+  h1="A robots.txt that says what AI may do"
+  lede="Tick the crawlers that you want to keep out. The file starts with the most common choice: no training, but AI answers may still read and link to your pages."
+  faq={FAQ}
+>
+  <form slot="tool" class="tool__form" id="generator">
+    <div class="tool__row">
+      <button class="mf-cta mf-cta--ghost" type="button" data-preset="training">Block training only</button>
+      <button class="mf-cta mf-cta--ghost" type="button" data-preset="all">Block all AI</button>
+      <button class="mf-cta mf-cta--ghost" type="button" data-preset="none">Allow all AI</button>
+    </div>
+    {
+      GROUPS.map((g) => (
+        <fieldset class="tool__set" data-group={g.id}>
+          <legend class="tool__legend">{g.label}</legend>
+          <div class="tool__checks">
+            {g.crawlers.map((c) => (
+              <label class="tool__check">
+                <input type="checkbox" name="block" value={c.token} checked={g.checked} />
+                <span>
+                  {c.token} <small>{c.operator}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))
+    }
+    <div class="tool__grid">
+      <label class="tool__field">
+        <span>Paths that no crawler should read</span>
+        <input id="paths" type="text" autocapitalize="none" spellcheck="false" placeholder="/admin/ /cart/" />
+        <small>Separate them with spaces.</small>
+      </label>
+      <label class="tool__field">
+        <span>Address of your sitemap</span>
+        <input id="sitemap" type="url" autocapitalize="none" spellcheck="false" placeholder="https://example.com/sitemap.xml" />
+      </label>
+    </div>
+    <div class="tool__out">
+      <pre class="tool__text" id="out" tabindex="0" aria-label="Your robots.txt" aria-live="polite"></pre>
+      <div class="tool__row">
+        <button class="mf-cta" type="button" id="copy">Copy</button>
+        <button class="mf-cta mf-cta--ghost" type="button" id="download">Download robots.txt</button>
+      </div>
+    </div>
+  </form>
+
+  <h2>One rule for many names</h2>
+  <p>
+    Several User-agent lines above one Disallow share the rule, so the file stays short. The names are the ones that each
+    operator documents. <a href="/ai-crawlers/">The crawler list</a> has the purpose of each.
+  </p>
+  <h2>Why the group for all crawlers comes last</h2>
+  <p>
+    A crawler that finds its own name ignores the group with the star. So a path that nobody should read must be in both
+    groups. The generator repeats your paths for that reason:
+  </p>
+  <CodeBlock><code class="language-txt" set:text={"User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /admin/"} /></CodeBlock>
+  <p>
+    Then test the result with the <a href="/tools/robots-txt-checker/">AI crawler checker</a>, and see in your{" "}
+    <a href="/docs/agents/robots-and-llms-txt/">robots.txt report</a> which crawlers obeyed.
+  </p>
+</Tool>
+
+<script>
+  import { copyButton, need, ready } from "../../scripts/tool-dom";
+
+  const form = need("#generator", HTMLFormElement);
+  const paths = need("#paths", HTMLInputElement);
+  const sitemap = need("#sitemap", HTMLInputElement);
+  const out = need("#out", HTMLPreElement);
+  const boxes = [...form.querySelectorAll<HTMLInputElement>('input[name="block"]')];
+
+  function write() {
+    const blocked = boxes.filter((b) => b.checked).map((b) => b.value);
+    const kept = paths.value.split(/[\s,]+/).filter(Boolean).map((p) => (p.startsWith("/") || p.startsWith("*") ? p : `/${p}`));
+    const lines = [
+      ...(blocked.length > 0 ? ["# AI crawlers that may not read this site", ...blocked.map((b) => `User-agent: ${b}`), "Disallow: /", ""] : []),
+      "# Everyone else",
+      "User-agent: *",
+      ...(kept.length > 0 ? kept.map((p) => `Disallow: ${p}`) : ["Allow: /"]),
+      ...(sitemap.value.trim() ? ["", `Sitemap: ${sitemap.value.trim()}`] : []),
+    ];
+    out.textContent = `${lines.join("\n")}\n`;
+  }
+
+  form.addEventListener("input", write);
+  form.addEventListener("submit", (event) => event.preventDefault());
+  for (const button of form.querySelectorAll<HTMLButtonElement>("[data-preset]"))
+    button.addEventListener("click", () => {
+      for (const box of boxes) {
+        const training = box.closest("[data-group]")?.getAttribute("data-group") === "training";
+        box.checked = button.dataset.preset === "all" || (button.dataset.preset === "training" && training);
+      }
+      write();
+    });
+  copyButton(need("#copy", HTMLButtonElement), () => out.textContent ?? "");
+  need("#download", HTMLButtonElement).addEventListener("click", () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([out.textContent ?? ""], { type: "text/plain" }));
+    link.download = "robots.txt";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
+  write();
+  ready();
+</script>

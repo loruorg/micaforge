@@ -1,0 +1,192 @@
+---
+import { getCollection } from "astro:content";
+import CodeBlock from "../../components/CodeBlock.astro";
+import Tool from "../../layouts/Tool.astro";
+import { aiCrawlers } from "../../lib/crawlers";
+
+const crawlers = aiCrawlers(await getCollection("crawlers"));
+
+const FAQ = [
+  {
+    q: "Is my log uploaded?",
+    a: "No. The page reads the file in your browser and makes no request with its content. You can go offline after the page has loaded and it still works.",
+  },
+  {
+    q: "Which log formats work?",
+    a: "The combined format of nginx and Apache, with or without extra fields at the end, and the JSON log of Caddy. Files that end in .gz are unpacked for you.",
+  },
+  {
+    q: "Are these crawlers real?",
+    a: "The tool reads names, and anyone can send a name. To prove one, compare the IP address with the list of its operator. The page about each crawler has the link.",
+  },
+  {
+    q: "Why is Googlebot not in the table?",
+    a: "The table has crawlers that feed AI products. Googlebot is a search crawler whose pages can also reach Google's AI features, so its count would hide the others.",
+  },
+];
+---
+
+<Tool
+  id="ai-crawler-log-analyzer"
+  h1="Which AI crawlers are in your log?"
+  lede="Drop an access log and see which AI crawlers came, which pages they read and how many requests failed. The file stays on your computer."
+  faq={FAQ}
+>
+  <div slot="tool">
+    <div class="tool__drop" id="drop">
+      <label class="tool__field">
+        <span>Access log of nginx, Apache or Caddy</span>
+        <input id="file" type="file" accept=".log,.txt,.json,.gz,text/plain" multiple />
+      </label>
+      <button class="mf-cta mf-cta--ghost" type="button" id="sample">Try it with a sample log</button>
+    </div>
+    <div class="tool__out" id="out" aria-live="polite"></div>
+  </div>
+
+  <h2>Where the log is</h2>
+  <p>nginx writes it to <code>/var/log/nginx/access.log</code>, Apache to <code>/var/log/apache2/access.log</code> on Debian and Ubuntu. Copy it to your computer first:</p>
+  <CodeBlock><code class="language-sh" set:text={"scp you@your-server:/var/log/nginx/access.log ."} /></CodeBlock>
+  <p>A site on a CDN needs the log of the CDN, because pages from its cache never reach your server.</p>
+
+  <h2>How to read the result</h2>
+  <p>
+    Look at the pages first. A training crawler that reads your whole blog and a fetcher that opens your price page for a
+    person are different news. <a href="/ai-crawlers/">The crawler list</a> says which is which. Then look at the failed
+    requests: a status 404 or 403 means that the crawler left with nothing.
+  </p>
+  <p>
+    A log shows crawls and no readers. To see how many people came back from an AI answer to each page, both numbers have
+    to be in one place. That is what the <a href="/docs/agents/the-citation-gap/">Citation Gap</a> in Micaforge is, and
+    the <a href="/docs/agents/shipping-server-logs/">log shipper</a> keeps it up to date without copying files.
+  </p>
+  <script type="application/json" id="crawlers" is:inline set:html={JSON.stringify(crawlers)} />
+</Tool>
+
+<script>
+  import type { AiCrawler } from "../../lib/crawlers";
+  import { crawlerFinder, parseLogLine } from "../../lib/access-log";
+  import { el, need, ready, table } from "../../scripts/tool-dom";
+
+  const nf = new Intl.NumberFormat("en-US");
+  const drop = need("#drop", HTMLDivElement);
+  const input = need("#file", HTMLInputElement);
+  const out = need("#out", HTMLDivElement);
+  const ai = (JSON.parse(need("#crawlers", HTMLScriptElement).text) as AiCrawler[]).filter((c) => c.inRequests);
+  const find = crawlerFinder(ai);
+
+  interface Totals {
+    requests: number;
+    failed: number;
+    pages: Set<string>;
+  }
+
+  async function* linesOf(blob: Blob, zipped: boolean): AsyncGenerator<string> {
+    const bytes = zipped ? blob.stream().pipeThrough(new DecompressionStream("gzip")) : blob.stream();
+    const reader = bytes.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (rest + value).split("\n");
+      rest = lines.pop() ?? "";
+      yield* lines;
+    }
+    if (rest) yield rest;
+  }
+
+  const say = (text: string, kind = "tool__say") => out.replaceChildren(el("p", { class: kind }, text));
+
+  async function analyze(files: { name: string; blob: Blob }[]) {
+    const crawlers = new Map<string, Totals>();
+    const pages = new Map<string, { crawls: number; names: Set<string> }>();
+    let lines = 0;
+    let read = 0;
+    let hits = 0;
+    say("Reading…");
+    try {
+      for (const { name, blob } of files)
+        for await (const line of linesOf(blob, name.endsWith(".gz"))) {
+          if (!line.trim()) continue;
+          lines++;
+          const hit = parseLogLine(line);
+          if (!hit) continue;
+          read++;
+          const crawler = find(hit.agent);
+          if (!crawler) continue;
+          hits++;
+          const totals = crawlers.get(crawler.token) ?? { requests: 0, failed: 0, pages: new Set<string>() };
+          totals.requests++;
+          if (hit.status >= 400) totals.failed++;
+          totals.pages.add(hit.path);
+          crawlers.set(crawler.token, totals);
+          const page = pages.get(hit.path) ?? { crawls: 0, names: new Set<string>() };
+          page.crawls++;
+          page.names.add(crawler.token);
+          pages.set(hit.path, page);
+        }
+    } catch {
+      return say("The file could not be read. Unpack it and try again.", "tool__error");
+    }
+    if (read === 0) return say("No line of this file looks like an access log in the combined format or Caddy's JSON.", "tool__error");
+    if (hits === 0) return say(`${nf.format(read)} requests, and none of them names an AI crawler.`);
+    out.replaceChildren(
+      el("p", { class: "tool__say" }, `${nf.format(hits)} of ${nf.format(read)} requests name an AI crawler.`),
+      ...(read < lines ? [el("p", { class: "tool__note" }, `${nf.format(lines - read)} lines have another format and were skipped.`)] : []),
+      table(
+        "AI crawlers in your log",
+        [{ text: "Crawler" }, { text: "Operator" }, { text: "Purpose" }, { text: "Requests", num: true }, { text: "Pages", num: true }, { text: "Failed", num: true }],
+        [...crawlers]
+          .sort((a, b) => b[1].requests - a[1].requests)
+          .map(([token, t]) => {
+            const c = ai.find((x) => x.token === token)!;
+            return [c.href ? el("a", { href: c.href }, token) : token, c.operator, c.label, nf.format(t.requests), nf.format(t.pages.size), nf.format(t.failed)];
+          }),
+      ),
+      table(
+        "Pages that AI crawlers read most",
+        [{ text: "Page" }, { text: "Crawls", num: true }, { text: "Crawlers" }],
+        [...pages]
+          .sort((a, b) => b[1].crawls - a[1].crawls)
+          .slice(0, 25)
+          .map(([path, p]) => [el("code", {}, path), nf.format(p.crawls), [...p.names].join(", ")]),
+      ),
+    );
+  }
+
+  const start = (files: FileList | null | undefined) => {
+    if (files && files.length > 0) void analyze([...files].map((f) => ({ name: f.name, blob: f })));
+  };
+  input.addEventListener("change", () => start(input.files));
+  drop.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    drop.dataset.over = "";
+  });
+  drop.addEventListener("dragleave", () => delete drop.dataset.over);
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    delete drop.dataset.over;
+    start(event.dataTransfer?.files);
+  });
+
+  /** An invented log of an invented site. */
+  function sample(): Blob {
+    const agents: [string, number][] = [
+      ["Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot", 9],
+      ["Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)", 6],
+      ["Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot", 4],
+      ["Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)", 3],
+      ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15", 18],
+    ];
+    const paths = ["/", "/docs/install", "/docs/api", "/pricing", "/blog/launch", "/old-page"];
+    const lines = agents.flatMap(([agent, n], a) =>
+      Array.from({ length: n }, (_, i) => {
+        const path = paths[(i * (a + 2)) % paths.length]!;
+        return `192.0.2.${a + 1} - - [30/Dec/2026:10:${String(i).padStart(2, "0")}:00 +0000] "GET ${path} HTTP/1.1" ${path === "/old-page" ? 404 : 200} 5120 "-" "${agent}"`;
+      }),
+    );
+    return new Blob([lines.join("\n")]);
+  }
+  need("#sample", HTMLButtonElement).addEventListener("click", () => void analyze([{ name: "sample.log", blob: sample() }]));
+  start(input.files);
+  ready();
+</script>

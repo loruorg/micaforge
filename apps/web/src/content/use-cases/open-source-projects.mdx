@@ -1,0 +1,49 @@
+---
+name: "Open source projects"
+title: "Web analytics for open source projects"
+h1: "Analytics for open source projects"
+description: "Open source analytics for your project: self-host it or use the free plan, share a public dashboard, and see which AI tools read your docs."
+answer: "Micaforge is open source itself. You can run it on your own server with every feature, or use the free hosted plan, and publish the numbers of your project for everyone."
+order: 3
+shot:
+  file: "dashboard"
+  alt: "The Micaforge dashboard: visitors, sessions, pageviews and a chart of 30 days with one annotated peak"
+  caption: "A release shows as an annotation on the chart."
+faq:
+  - q: "What does it cost for a small project?"
+    a: "Nothing on the free plan, up to 10,000 events a month and two sites. Self-hosting has no limit and costs only the server."
+  - q: "Which licence does it have?"
+    a: "The server and the dashboard are AGPL-3.0. The tracker and the SDK, the parts that you put in your own site, are MIT."
+  - q: "Can contributors see the numbers without an account?"
+    a: "Yes. Make the site public, and anyone with the address can read the dashboard. It shows no settings, keys or single visitors."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Show your numbers
+
+Many projects publish their traffic. Make the site public in [sharing](/docs/dashboard/sharing/), and put a
+badge in the README:
+
+```markdown
+[![Visitors](https://analytics.example.com/api/share/your-slug/badge.svg)](https://analytics.example.com/share/your-slug)
+```
+
+The badge can show visitors, pageviews or AI crawls of the last 7, 30 or 90 days, or of 12 months.
+
+## See what a release did
+
+The [GitHub App](/docs/integrations/github/) puts releases, deploys and pushes on the chart. When traffic
+jumps, the cause stands next to it. The Sources screen then shows whether readers came from Hacker News,
+from a newsletter or from an AI answer.
+
+## Know who learns from your docs
+
+Coding assistants read the docs of a library so that developers do not have to. In your GitHub traffic page
+those reads do not exist. A [log or a middleware](/docs/agents/shipping-server-logs/) on the docs site counts
+them by name and page, and shows [which crawlers follow your robots.txt](/docs/agents/robots-and-llms-txt/).
+
+## Run it yourself
+
+One server with 4 GB of memory is enough to start: `install.sh` sets up five containers with Docker Compose.
+[The self-hosting page](/self-host/) has the requirements and the limits.

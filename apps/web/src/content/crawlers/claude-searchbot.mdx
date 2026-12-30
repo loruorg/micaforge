@@ -1,0 +1,50 @@
+---
+name: "Claude-SearchBot"
+operator: "Anthropic"
+kind: search
+title: "Claude-SearchBot user agent and robots.txt"
+description: "Claude-SearchBot reads pages to improve the search results that Claude shows. Its user agent, its robots.txt rule, and what a block costs."
+answer: "Claude-SearchBot reads web pages to make the search results inside Claude more relevant and accurate. It follows robots.txt."
+userAgents:
+  - "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +claudebot@anthropic.com)"
+ranges: "https://claude.com/crawling/bots.json"
+docs: "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+robots: "Yes"
+effect: "Anthropic does not index your content for search. It says that this may lower the visibility and accuracy of your site in search results."
+related: [claude-user, claudebot, oai-searchbot, perplexitybot]
+faq:
+  - q: "Is content from Claude-SearchBot used for training?"
+    a: "Anthropic describes its job as search quality and names ClaudeBot as the crawler for training."
+  - q: "I never wrote a rule for it. Is it allowed?"
+    a: "Yes, unless your rules for all crawlers (User-agent: *) block the page."
+  - q: "How do I see visits that come from Claude?"
+    a: "They arrive in a browser with claude.ai as the referrer. An analytics tool with an AI channel groups them."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## A new name that old rules miss
+
+Many robots.txt files were written when Anthropic had one or two crawlers. If your file names
+ClaudeBot and says nothing about Claude-SearchBot, search stays open. That is often what you want:
+in [our survey](/research/ai-crawlers-robots-txt/), 572 of the 816 sites that block ClaudeBot by name
+leave Claude-SearchBot open.
+
+A file that names each crawler to keep AI out needs a new line whenever an operator adds a crawler.
+If you want all three Anthropic crawlers out, list them:
+
+```txt
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+Disallow: /
+```
+
+## Search crawlers next to each other
+
+| Crawler | Where your page can show |
+| --- | --- |
+| Claude-SearchBot | Search inside Claude |
+| [OAI-SearchBot](/ai-crawlers/oai-searchbot/) | ChatGPT search |
+| [PerplexityBot](/ai-crawlers/perplexitybot/) | Perplexity |
+| MistralAI-Index | Search in Mistral's Vibe |

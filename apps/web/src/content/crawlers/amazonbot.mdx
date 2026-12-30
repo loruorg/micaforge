@@ -1,0 +1,47 @@
+---
+name: "Amazonbot"
+operator: "Amazon"
+kind: training
+title: "Amazonbot user agent, IP ranges and robots.txt"
+description: "Amazonbot is Amazon's crawler. Its user agent, IP range file and robots.txt rule, and how it differs from Amzn-SearchBot and Amzn-User."
+answer: "Amazonbot is a crawler that Amazon uses to improve its products and services, and its pages may be used to train Amazon AI models. It follows robots.txt, but not Crawl-delay."
+userAgents:
+  - "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot) Chrome/119.0.6045.214 Safari/537.36"
+ranges: "https://amzndevresources.com/amazonbot/amazonbot-ip-addresses.json"
+docs: "https://developer.amazon.com/amazonbot"
+robots: "Yes, not Crawl-delay"
+effect: "Amazonbot stops fetching the blocked paths. Search in Alexa is a separate setting, Amzn-SearchBot."
+related: [applebot-extended, meta-externalagent, ccbot]
+faq:
+  - q: "Does Amazonbot read Crawl-delay?"
+    a: "No. Amazon says that its crawlers do not support the directive. Limit the rate at your server."
+  - q: "How do I keep one page out of training?"
+    a: "Add a robots meta tag with noarchive to the page. Amazon reads it as: do not use the page for model training."
+  - q: "Does a block of Amazonbot affect my Amazon shop?"
+    a: "Amazon's page describes Amazonbot as a web crawler and does not name shop listings. The rule covers the pages of your own site."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Amazon has three names
+
+| Name | Job | Training |
+| --- | --- | --- |
+| Amazonbot | Improves Amazon products and services | May be used for training |
+| Amzn-SearchBot | Search experiences such as Alexa | No |
+| Amzn-User | Opens a page to answer a customer's question | No |
+
+Amzn-SearchBot has an unusual rule. If your robots.txt does not mention it but allows other search
+crawlers, it follows the rules that you gave to them. Amzn-User acts for a person and may not follow
+all robots.txt directives.
+
+## Old copies of robots.txt
+
+Amazon's crawlers can work from a copy of your robots.txt that is up to 30 days old. When they
+cannot load the file, they act as if you had none. So a robots.txt that answers with an error is an
+open door, and a change can take time.
+
+## Page-level rules
+
+Amazonbot also reads the robots meta tag. `noarchive` keeps the page out of model training, and
+`noindex` out of the index. It does not follow links with `rel="nofollow"`.

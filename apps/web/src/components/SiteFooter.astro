@@ -1,6 +1,6 @@
 ---
 /**
- * The site footer: the brand line, four short link columns, and the licence.
+ * The site footer: the brand line, short link columns, and the licence.
  */
 import "../styles/site.css";
 import { Mark, IconOut } from "./react/icons.tsx";
@@ -14,6 +14,8 @@ const COLUMNS: { title: string; links: { href: string; label: string; out?: bool
     links: [
       { href: "/#features", label: "Features" },
       { href: "/why-agent-analytics/", label: "AI traffic analytics" },
+      { href: "/use-cases/", label: "Use cases" },
+      { href: "/integrations/", label: "Integrations" },
       { href: "/pricing/", label: "Pricing" },
       { href: "/self-host/", label: "Self-host" },
       { href: "/about/", label: "About" },
@@ -30,10 +32,23 @@ const COLUMNS: { title: string; links: { href: string; label: string; out?: bool
     ],
   },
   {
+    title: "AI crawlers",
+    links: [
+      { href: "/ai-crawlers/", label: "All AI crawlers" },
+      { href: "/ai-crawlers/gptbot/", label: "GPTBot" },
+      { href: "/ai-crawlers/claudebot/", label: "ClaudeBot" },
+      { href: "/tools/robots-txt-checker/", label: "AI crawler checker" },
+      { href: "/research/ai-crawlers-robots-txt/", label: "Who blocks AI crawlers" },
+    ],
+  },
+  {
     title: "Resources",
     links: [
       { href: "/docs/", label: "Documentation" },
       { href: "/docs/guides/", label: "Guides" },
+      { href: "/tools/", label: "Free tools" },
+      { href: "/templates/", label: "Templates" },
+      { href: "/glossary/", label: "Glossary" },
       { href: "https://blog.micaforge.com/", label: "Blog" },
       { href: "/llms.txt", label: "llms.txt" },
       { href: REPO, label: "GitHub", out: true },
