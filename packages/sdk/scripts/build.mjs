@@ -7,6 +7,7 @@
  *   dist/p/*.js     the plugins the tracker loads on demand, served at
  *                   GET /api/track/p/<name>.js
  *   dist/index.js   the programmatic SDK (ESM)
+ *   dist/tag.js     the script tag as an attribute map, for framework integrations
  *   dist/vue.js  dist/svelte.js
  *   dist/react.js  dist/next.js   built apart so they can carry "use client"
  *
@@ -75,6 +76,7 @@ await build({
   ...common,
   entryPoints: {
     index: "src/index.ts",
+    tag: "src/tag.ts",
     vue: "src/vue/index.ts",
     svelte: "src/svelte/index.ts",
   },

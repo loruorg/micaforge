@@ -185,7 +185,9 @@ every domain.
 
 `packages/sdk` is the tracker, written in TypeScript and bundled to a dependency-free IIFE,
 with a typed npm package and wrappers for React, Next, Vue and Svelte. The build fails if it
-is over 3 KB gzipped. Beside it: [`packages/nuxt`](packages/nuxt), the Nuxt module;
+is over 3 KB gzipped. Beside it: [`packages/nuxt`](packages/nuxt),
+[`packages/astro`](packages/astro) and [`packages/docusaurus`](packages/docusaurus), which add
+the tag to those frameworks;
 [`packages/sdk-swift`](packages/sdk-swift), the Swift SDK for Apple platforms, which Swift
 Package Manager adds from this repository's URL through the root `Package.swift`; and
 [`packages/devtools`](packages/devtools), a development overlay that shows what the tracker
@@ -218,7 +220,7 @@ Full schemas, the API surface and the route map are in
 - The server, the dashboard and everything you run are AGPL-3.0-only. If you run a modified
   Micaforge as a service, the modifications are owed back. See [`LICENSE`](LICENSE).
 - The SDKs and the tracker are MIT. These are the parts you embed in your own site or app
-  (`packages/sdk`, `sdk-server`, `nuxt`, `sdk-swift`, `devtools`), so the AGPL does not
+  (`packages/sdk`, `sdk-server`, `nuxt`, `astro`, `docusaurus`, `sdk-swift`, `devtools`), so the AGPL does not
   reach your code. See [`packages/sdk/LICENSE`](packages/sdk/LICENSE).
 
 The self-hosted build has every feature. There is no reduced community edition.

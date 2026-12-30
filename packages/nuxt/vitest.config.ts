@@ -10,6 +10,7 @@ const src = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export default defineConfig({
   resolve: {
     alias: [
+      { find: /^@micaforge\/sdk\/tag$/, replacement: src("../sdk/src/tag.ts") },
       { find: /^@micaforge\/sdk$/, replacement: src("../sdk/src/index.ts") },
       { find: /^@micaforge\/sdk-server$/, replacement: src("../sdk-server/src/index.ts") },
       { find: /^@micaforge\/sdk-server\/flags$/, replacement: src("../sdk-server/src/flags.ts") },

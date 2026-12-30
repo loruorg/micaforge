@@ -317,6 +317,28 @@ importers:
         specifier: 1.7.0
         version: 1.7.0
 
+  packages/astro:
+    dependencies:
+      '@micaforge/sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      '@micaforge/sdk-server':
+        specifier: workspace:^
+        version: link:../sdk-server
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      astro:
+        specifier: ^7.5.1
+        version: 7.5.1(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      tsrs:
+        specifier: 7.1.0-rc.3
+        version: 7.1.0-rc.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/devtools:
     devDependencies:
       '@micaforge/sdk':
@@ -336,6 +358,22 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/cli: {}
+
+  packages/docusaurus:
+    dependencies:
+      '@micaforge/sdk':
+        specifier: workspace:^
+        version: link:../sdk
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      tsrs:
+        specifier: 7.1.0-rc.3
+        version: 7.1.0-rc.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/mcp: {}
 

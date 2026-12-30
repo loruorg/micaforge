@@ -47,6 +47,10 @@
       "types": "./dist/next/index.d.ts",
       "default": "./dist/next.js"
     },
+    "./tag": {
+      "types": "./dist/tag.d.ts",
+      "default": "./dist/tag.js"
+    },
     "./mf.js": "./dist/mf.js",
     "./package.json": "./package.json"
   },

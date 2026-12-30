@@ -1,0 +1,57 @@
+{
+  "name": "@micaforge/docusaurus",
+  "version": "1.1.0",
+  "description": "Web analytics for Docusaurus: counts docs readers without cookies, and the visitors that ChatGPT, Perplexity, Claude and Gemini send you",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://micaforge.com/integrations/docusaurus/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/loruorg/micaforge.git",
+    "directory": "packages/docusaurus"
+  },
+  "bugs": "https://github.com/loruorg/micaforge/issues",
+  "keywords": [
+    "docusaurus",
+    "docusaurus-plugin",
+    "analytics",
+    "web-analytics",
+    "docs-analytics",
+    "cookieless",
+    "micaforge"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsrs -p tsconfig.build.json",
+    "typecheck": "tsrs -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@micaforge/sdk": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsrs": "7.1.0-rc.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
