@@ -1971,6 +1971,24 @@ mod live {
         assert_eq!(body["error"]["code"], "method_not_allowed");
         assert!(headers["allow"].to_str().unwrap().contains("POST"));
 
+        // The `405` stays inside CORS: a browser asks with `OPTIONS` before
+        // each write of a dashboard on another origin.
+        let origin = h.st.cfg.dashboard_url.clone();
+        for path in ["/api/auth/code", "/api/sites", "/api/imports"] {
+            let preflight = Request::options(path)
+                .header("origin", &origin)
+                .header("access-control-request-method", "POST")
+                .header("access-control-request-headers", "content-type")
+                .body(Body::empty())
+                .unwrap();
+            let (status, headers, _) = h.send(preflight).await;
+            assert_eq!(status, 200, "{path}");
+            assert_eq!(
+                headers["access-control-allow-origin"].to_str().unwrap(),
+                origin
+            );
+        }
+
         let (status, _, body) = h.send(get("/api/stats/overview?site=1")).await;
         assert_eq!(status, 401);
         let text = body["error"]["message"].as_str().unwrap();

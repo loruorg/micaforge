@@ -92,6 +92,13 @@ grep -q 'fallback' <<<"$tracker" && fail "/mf.js is the compiled-in fallback tra
 grep -q 'Micaforge' <<<"$tracker" || fail "/mf.js does not look like the tracker" "$(head -c 200 <<<"$tracker")"
 pass "/mf.js is the real tracker ($(printf '%s' "$tracker" | wc -c | tr -d ' ') bytes)"
 
+# A dashboard on another origin than the API can write only after this answer.
+preflight=$(curl -sS -i -X OPTIONS "$BASE/api/auth/code" -H "origin: $BASE" \
+	-H 'access-control-request-method: POST' -H 'access-control-request-headers: content-type')
+grep -qi '^access-control-allow-origin:' <<<"$preflight" ||
+	fail "a browser preflight gets no CORS answer" "$(head -n 1 <<<"$preflight")"
+pass "a browser may write from the dashboard's address"
+
 # --- an account and a site ---------------------------------------------------
 
 EMAIL="${SMOKE_EMAIL:-smoke+$(date +%s)@example.com}"

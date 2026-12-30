@@ -198,6 +198,11 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(model_context::router())
         // The multi-dimension report.
         .merge(report::router())
+        // After the merges, because it reaches only the routes that are there
+        // already. Before the layers, because an `OPTIONS` that no route takes
+        // ends here: outside CORS it would answer every browser preflight with
+        // a `405`, and the dashboard could send nothing.
+        .method_not_allowed_fallback(crate::unknown::no_method)
         .layer(axum::middleware::from_fn(crate::extract::key_scope))
         // The caller's address and user agent, for the audit log.
         .layer(axum::middleware::from_fn(crate::audit::capture))
@@ -212,6 +217,7 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         // The upload is read chunk by chunk under `routes::imports`' own
         // ceiling, and this limit sits just above it, so the module's check is
         // the one a caller normally meets while nothing larger is ever read.
+        .method_not_allowed_fallback(crate::unknown::no_method)
         .layer(axum::middleware::from_fn(crate::extract::key_scope))
         .layer(axum::middleware::from_fn(crate::audit::capture))
         .layer(DefaultBodyLimit::max(imports::BODY_LIMIT))
@@ -229,9 +235,11 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(flag_delivery::router())
         .merge(log_drain::router())
         .merge(model_context::collection_router())
+        .method_not_allowed_fallback(crate::unknown::no_method)
         .layer(axum::middleware::from_fn(middleware::timeout));
 
     let oauth_public = oauth::public()
+        .method_not_allowed_fallback(crate::unknown::no_method)
         .layer(DefaultBodyLimit::max(OAUTH_BODY_LIMIT))
         .layer(axum::middleware::from_fn(middleware::timeout))
         .layer(
@@ -252,8 +260,6 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(uploads)
         .merge(collection)
         .merge(oauth_public)
-        // After the merges: it reaches only the routes that are there already.
-        .method_not_allowed_fallback(crate::unknown::no_method)
         .fallback(links::host_fallback)
 }
 
