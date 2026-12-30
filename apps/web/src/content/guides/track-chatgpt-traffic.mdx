@@ -82,30 +82,17 @@ count them by host. Micaforge does not guess at either case.
   caption="AI answers is a channel of its own on the Sources screen."
 />
 
-## 3. Find ChatGPT visits that arrived without a referrer
+## 3. Know how visits without a referrer are counted
 
-ChatGPT adds `utm_source=chatgpt.com` to the links in its search answers. Most of those
-clicks also carry a `chatgpt.com` referrer and land in AI answers. Some arrive with the
-parameter and no referrer.
+ChatGPT adds `utm_source=chatgpt.com` to the links in its answers, and many of those clicks arrive
+without a referrer. Micaforge reads the tag and files the visit under **AI answers**, source ChatGPT,
+the same as a visit with the referrer. You do not have to add the two together.
 
-Micaforge files a visit with a `utm_source` and no referrer under **Referral**, with the
-`utm_source` value as the source. Those ChatGPT visits are in **Referral**, as source
-`chatgpt.com`. To see them, select **Referral** in the channel table and look for
-`chatgpt.com` in the sources list.
+A self-hosted server older than version 1.1.0 filed those visits under **Referral**, with
+`chatgpt.com` as the source. Visits that it recorded before you upgrade stay there.
 
-To count both kinds together, filter on either condition. In the [Stats API](/docs/api/stats-api/),
-this filter group matches a visit from any assistant, and a ChatGPT visit with only the
-parameter:
-
-```json
-{
-  "logic": "or",
-  "filters": [
-    { "dimension": "channel", "op": "is", "value": "answer_engine" },
-    { "dimension": "utm_source", "op": "is", "value": "chatgpt.com" }
-  ]
-}
-```
+A visit with neither a referrer nor a tag is **Direct**. No tool can tell that it came from an
+assistant, so the number of AI visits is a minimum.
 
 If you tag your own links for an assistant (for example in a custom GPT), set
 `utm_medium=ai`. Micaforge reads `ai`, `llm`, `genai`, `answer_engine` and `answer-engine`

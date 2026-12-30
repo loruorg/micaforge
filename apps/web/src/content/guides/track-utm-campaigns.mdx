@@ -61,8 +61,9 @@ A medium that is not in this table does not set a channel. The visit then falls 
 to the referrer: a known search engine, social network or AI assistant, or Referral for
 any other site.
 
-A link with no referrer and no medium, but with a `utm_source`, goes to **Referral** with
-that source, so a tagged link never vanishes into Direct. A link with an ad click id such
+A link with no referrer and no medium, but with a `utm_source`, goes to the channel of that
+source when Micaforge knows it: `utm_source=chatgpt.com` is **AI answers**. Any other source goes
+to **Referral**, so a tagged link never vanishes into Direct. A link with an ad click id such
 as `gclid`, `fbclid` or `msclkid` goes to **Paid**, unless its `utm_medium` is one of the
 values above.
 
