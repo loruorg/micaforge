@@ -250,7 +250,7 @@ body:has(.mf-head) { background: var(--mf-ground-2); }
 
 .mf-foot__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) repeat(5, minmax(0, 1fr));
   gap: var(--mf-8);
 }
 .mf-foot__brand { display: flex; flex-direction: column; gap: var(--mf-3); align-items: flex-start; }

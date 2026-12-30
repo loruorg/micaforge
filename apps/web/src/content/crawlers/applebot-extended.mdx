@@ -1,0 +1,41 @@
+---
+name: "Applebot-Extended"
+operator: "Apple"
+kind: control
+title: "Applebot-Extended and Applebot in robots.txt"
+description: "Applebot-Extended tells Apple not to train its AI on your pages. How it differs from Applebot, the robots.txt rule, and what stays in Siri."
+answer: "Applebot-Extended is a robots.txt name that lets you opt out of training for Apple's foundation models. It does not crawl. Applebot fetches the pages, and a block of Applebot-Extended does not stop it."
+userAgents: []
+docs: "https://support.apple.com/en-us/119829"
+robots: "It is a robots.txt setting"
+effect: "Apple does not use your pages to train the models behind Apple Intelligence. They stay in Siri, Spotlight and Safari search."
+related: [google-extended, gptbot, amazonbot]
+faq:
+  - q: "Does a block of Applebot-Extended hurt my place in Apple's search?"
+    a: "No. Apple says that rules for Applebot-Extended are not considered in ranking for Search."
+  - q: "How do I check that a request is from Applebot?"
+    a: "Look up the host name of the IP address. Real requests resolve to applebot.apple.com. Apple also publishes its IP ranges as JSON."
+  - q: "Do I need a rule for Applebot as well?"
+    a: "Only when you want to leave Siri, Spotlight and Safari search too. A Disallow for Applebot does that."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Three levels of opting out
+
+Apple separates search, answers and training, and each one has its own switch:
+
+| You want to stop | Use |
+| --- | --- |
+| Training of Apple's foundation models | `Applebot-Extended` in robots.txt |
+| Your text in AI answers of Siri and Search | The `nosnippet` meta tag on the page |
+| Search in Siri, Spotlight and Safari | `Applebot` in robots.txt |
+
+Even with Applebot-Extended blocked and `nosnippet` set, Applebot can still crawl the page, and the
+page stays findable on Apple devices.
+
+## Pages for subscribers
+
+Apple reads one more signal. A page with the structured data `isAccessibleForFree: false` can appear
+in search results, but Apple does not use it as context for AI answers. The signal works for the
+whole page, not for a part of it.

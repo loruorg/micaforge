@@ -1,0 +1,48 @@
+---
+name: "Blogs and publishers"
+title: "Web analytics for blogs and publishers"
+h1: "Analytics for blogs and publishers"
+description: "AI crawlers read your articles. See which ones, how often, and how many readers AI answers send back, then decide what to block and what to keep open."
+answer: "Publishers have to decide which AI crawlers to let in. Micaforge gives you the numbers for that decision, article by article: what each crawler took, and how many readers came back."
+order: 4
+shot:
+  file: "citation-gap"
+  alt: "Two charts of 30 days: fetches by AI crawlers above, and visits from AI answers below"
+  caption: "What AI takes and what it returns, on two scales."
+faq:
+  - q: "Can I see which company takes the most?"
+    a: "Yes. The crawler report groups fetches by company and by purpose, such as training or search, and shows the pages and the bytes."
+  - q: "Does Micaforge block crawlers?"
+    a: "No. It measures them. You block with robots.txt or your firewall, and Micaforge shows whether the crawler obeyed."
+  - q: "Are visits from Google AI Overviews counted?"
+    a: "They count as search visits. A click there arrives with google.com as the referrer, the same as a normal result, so no analytics tool can separate them."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Decide crawler by crawler
+
+A block of all AI is simple, and it also removes you from the answers that link to sources. Look at the
+purpose first:
+
+- **Training crawlers** such as [GPTBot](/ai-crawlers/gptbot/) and [CCBot](/ai-crawlers/ccbot/) send no
+  readers. A block costs you no visits.
+- **Search crawlers** such as [OAI-SearchBot](/ai-crawlers/oai-searchbot/) decide whether an answer can link
+  to you.
+- **User fetchers** such as [ChatGPT-User](/ai-crawlers/chatgpt-user/) open an article because a person
+  asked, and several of them ignore robots.txt.
+
+In our [survey of 5,658 large sites](/research/ai-crawlers-robots-txt/), 22.2% block at least one AI crawler
+by name. The [generator](/tools/robots-txt-generator/) writes the file for your choice.
+
+## Find the articles that lose readers
+
+[Content decay](/docs/agents/content-decay/) lists pages where people fell by 30% or more while AI crawlers
+kept coming. Those articles still get read, in an answer. Update the part that an answer would quote, or give
+the reader something that an answer cannot carry: a table, a tool, the data.
+
+## Then check that the rule worked
+
+After a change in robots.txt, the [policy report](/docs/agents/robots-and-llms-txt/) shows each crawler that
+fetched a path it was told to leave. It checks addresses against published IP ranges, so you know whether the
+company did it or somebody with its name.

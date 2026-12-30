@@ -1,0 +1,164 @@
+---
+/** What the robots.txt files of the largest sites say to AI crawlers. The counts are in `src/data/robots-survey.json`. */
+import { getCollection } from "astro:content";
+import { TITLE_SUFFIX } from "../../content.config";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import Prose from "../../components/Prose.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import { CRAWLERS_HREF, SURVEY, SURVEY_HREF, count, crawlerHref, share, surveyOf } from "../../lib/crawlers";
+import { longDay } from "../../lib/docs";
+import { ORG_ID, abs, articleNode, breadcrumbNode, graph } from "../../lib/schema";
+import "../../styles/reference.css";
+
+const S = SURVEY;
+const pages = new Map((await getCollection("crawlers")).map((e) => [e.data.name, crawlerHref(e.id)]));
+const rows = S.crawlers.slice(0, 20);
+const most = rows[0]!.blockedByName;
+const gptbot = surveyOf("GPTBot")!;
+const day = longDay(new Date(S.date));
+
+const title = `${count(S.files)} robots.txt files: who blocks AI crawlers`;
+const description = `${share(S.blocksAnyAiByName)} of ${count(S.files)} large sites block an AI crawler by name. CCBot, Bytespider and GPTBot lead. Counts for each crawler, llms.txt, and the method.`;
+const trail = [
+  { name: "AI crawlers", href: CRAWLERS_HREF },
+  { name: "robots.txt survey", href: SURVEY_HREF },
+];
+const data = SURVEY_HREF.replace(/\/$/, ".json");
+const jsonLd = graph(
+  articleNode({ path: SURVEY_HREF, headline: title, description, published: S.date, updated: S.date }),
+  {
+    "@type": "Dataset",
+    "@id": `${abs(SURVEY_HREF)}#data`,
+    name: "AI crawlers in the robots.txt files of the 10,000 most popular sites",
+    description: `For ${S.crawlers.length} AI crawlers: how many of ${S.files} robots.txt files name them, block them by name, or block them with a rule for all crawlers.`,
+    url: abs(SURVEY_HREF),
+    datePublished: S.date,
+    creator: { "@id": ORG_ID },
+    distribution: { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: abs(data) },
+  },
+  breadcrumbNode(SURVEY_HREF, trail),
+);
+---
+
+<Base title={`${title}${TITLE_SUFFIX}`} description={description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+
+  <main id="main">
+    <article class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">Who blocks AI crawlers?</h1>
+        <p class="mf-doc__lede">
+          We read the robots.txt of the 10,000 most popular sites on {day}. {count(S.files)} had a valid file, and{" "}
+          {share(S.blocksAnyAiByName)} of those block at least one AI crawler by name.
+        </p>
+      </header>
+
+      <Prose class="ref-body">
+        <h2>What we found</h2>
+        <ul>
+          <li>
+            {count(S.blocksAnyAiByName)} sites ({share(S.blocksAnyAiByName)}) block at least one AI crawler by name. {count(S.namesAnyAi)}{" "}
+            ({share(S.namesAnyAi)}) name at least one, to block it, limit it or let it in.
+          </li>
+          <li>
+            Most sites that block training leave search open. {count(S.blocksGptbot.sites)} sites block GPTBot, and{" "}
+            {count(S.blocksGptbot.searchbotOpen)} of them ({share(S.blocksGptbot.searchbotOpen, S.blocksGptbot.sites)}) let OAI-SearchBot in.
+            For Anthropic it is {count(S.blocksClaudebot.searchbotOpen)} of {count(S.blocksClaudebot.sites)}.
+          </li>
+          <li>
+            Old rules stay. {count(S.blocksRetiredAnthropic.sites)} sites block <code>anthropic-ai</code> or <code>Claude-Web</code>, which
+            Anthropic's current page does not list. {count(S.blocksRetiredAnthropic.claudebotOpen)} of them do not block ClaudeBot.
+          </li>
+          <li>
+            Size changes little. Among the {count(S.filesTop1000)} files from the first 1,000 sites, {share(gptbot.blockedByNameTop1000, S.filesTop1000)}{" "}
+            block GPTBot. Among all of them it is {share(gptbot.blockedByName)}.
+          </li>
+          <li>
+            {count(S.contentSignal)} files ({share(S.contentSignal)}) have a <code>Content-Signal</code> line, which states how content may be used.
+          </li>
+        </ul>
+        <h2 id="crawlers">The most blocked AI crawlers</h2>
+        <p>The bar is the share of the {count(S.files)} files that keep the crawler out of the home page with a rule for its name.</p>
+      </Prose>
+
+      <div class="ref-scroll" tabindex="0" role="region" aria-label="The most blocked AI crawlers">
+        <table class="ref-table sv">
+          <thead>
+            <tr>
+              <th scope="col">Crawler</th>
+              <th scope="col">Blocked by name</th>
+              <th scope="col" class="is-num">Sites</th>
+              <th scope="col" class="is-num">Named at all</th>
+              <th scope="col" class="is-num">First 1,000</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => (
+              <tr>
+                <th scope="row">{pages.has(c.token) ? <a href={pages.get(c.token)}>{c.token}</a> : c.token}</th>
+                <td>
+                  <span class="sv__bar" style={`--w:${(c.blockedByName / most).toFixed(3)}`}><i aria-hidden="true" />{share(c.blockedByName)}</span>
+                </td>
+                <td class="is-num">{count(c.blockedByName)}</td>
+                <td class="is-num">{count(c.named)}</td>
+                <td class="is-num">{share(c.blockedByNameTop1000, S.filesTop1000)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <Prose class="ref-body">
+        <h2 id="llms-txt">llms.txt on the same sites</h2>
+        <p>
+          We asked the same sites for <code>/llms.txt</code>. {count(S.llms.answered)} answered, and {count(S.llms.files)} of them{" "}
+          ({share(S.llms.files, S.llms.answered)}) have a Markdown file there. {count(S.llms.fullFormat)} of the files have a heading, sections and
+          links, as <a href="https://llmstxt.org/">llmstxt.org</a> describes. Half of them are smaller than {Math.ceil(S.llms.medianBytes / 1000)} KB.
+          In the first 1,000 sites it is {count(S.llms.filesTop1000)} of {count(S.llms.answeredTop1000)} ({share(S.llms.filesTop1000, S.llms.answeredTop1000)}).
+        </p>
+
+        <h2>How we counted</h2>
+        <p>
+          The sites are the first 10,000 of the <a href={S.list.url}>{S.list.name} list {S.list.id}</a>, which ranks domains by popularity. We asked
+          each one for <code>/robots.txt</code> once, over HTTPS, and tried the name with www when the first one did not answer.
+          {" "}{count(S.answered)} domains answered. {count(S.files)} sent a text file with at least one User-agent line. The others had no file,
+          refused the request or sent a web page.
+        </p>
+        <p>
+          We read each file as RFC 9309 says: a group with the crawler's name replaces the group for all crawlers, the longest path wins, and
+          Allow wins a tie. "Blocked by name" means that a group with the crawler's name keeps it out of the home page. {count(S.blocksEveryCrawler)}{" "}
+          files also block every crawler that they do not name. Those are not in the table.
+        </p>
+        <h2>What the numbers cannot say</h2>
+        <ul>
+          <li>robots.txt is a request. A site can refuse crawlers in its firewall and say nothing in the file, and we did not test firewalls.</li>
+          <li>The list has domains with no website, such as those of CDNs and trackers. They are among the domains that did not answer.</li>
+          <li>All requests came from one place in the United States. Some sites answer other visitors in another way.</li>
+          <li>A block of the home page is not always a block of the whole site, and some files block only folders.</li>
+        </ul>
+        <h2>Use the data</h2>
+        <p>
+          <a href={data}>The counts for all {S.crawlers.length} AI crawlers</a> are a JSON file. If you quote them, link to this page, so that readers can see
+          the method. To check one site, use the <a href="/tools/robots-txt-checker/">AI crawler checker</a>, which reads the file in the same way.
+        </p>
+      </Prose>
+
+      <div class="mf-next">
+        <a class="mf-cta" href="/tools/robots-txt-checker/">Check your robots.txt</a>
+        <a class="mf-link" href={CRAWLERS_HREF}>What each crawler does</a>
+        <a class="mf-link" href="/docs/guides/block-ai-crawlers/">How to block AI crawlers</a>
+      </div>
+    </article>
+  </main>
+
+  <SiteFooter />
+</Base>
+
+<style>
+  .sv__bar { display: grid; grid-template-columns: minmax(6rem, 18rem) auto; align-items: center; justify-content: start; gap: var(--mf-3); font-variant-numeric: tabular-nums; }
+  .sv__bar i { display: block; width: calc(var(--w) * 100%); height: 12px; border-radius: 3px; background: var(--mf-ai); }
+</style>

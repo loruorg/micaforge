@@ -1,0 +1,150 @@
+---
+/** One AI crawler: who runs it, how to recognise it, how to block it and what a block changes. */
+import { type CollectionEntry, getCollection, render } from "astro:content";
+import type { GetStaticPaths } from "astro";
+import { TITLE_SUFFIX } from "../../content.config";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import CodeBlock from "../../components/CodeBlock.astro";
+import Prose from "../../components/Prose.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import { CRAWLERS_HREF, KINDS, SURVEY, SURVEY_HREF, count, crawlerHref, inCatalog, share, surveyOf } from "../../lib/crawlers";
+import { isoDay, longDay } from "../../lib/docs";
+import { articleNode, breadcrumbNode, faqNode, graph } from "../../lib/schema";
+import "../../styles/reference.css";
+
+export const getStaticPaths = (async () =>
+  (await getCollection("crawlers")).map((entry) => ({ params: { id: entry.id }, props: { entry } }))) satisfies GetStaticPaths;
+
+interface Props {
+  entry: CollectionEntry<"crawlers">;
+}
+
+const { entry } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+const path = crawlerHref(entry.id);
+const all = await getCollection("crawlers");
+const related = data.related.map((id) => {
+  const found = all.find((e) => e.id === id);
+  if (!found) throw new Error(`crawlers/${entry.id}: the related crawler "${id}" has no page`);
+  return found;
+});
+const sites = surveyOf(data.name);
+const checked = Boolean(inCatalog(entry.id)?.ranges);
+const requests = data.kind !== "control";
+const trail = [
+  { name: "AI crawlers", href: CRAWLERS_HREF },
+  { name: data.name, href: path },
+];
+const jsonLd = graph(
+  articleNode({
+    path,
+    headline: `What is ${data.name}?`,
+    description: data.description,
+    published: isoDay(data.published),
+    updated: isoDay(data.updated),
+    type: "TechArticle",
+  }),
+  faqNode(path, data.faq),
+  breadcrumbNode(path, trail),
+);
+const file = (url: string) => url.replace(/^https:\/\/(www\.)?/, "");
+const block = `User-agent: ${data.name}\nDisallow: /`;
+const topPages = `grep -i "${data.name}" access.log | awk '{print $7}' | sort | uniq -c | sort -rn | head`;
+---
+
+<Base title={`${data.title}${TITLE_SUFFIX}`} description={data.description} preloadMono>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+
+  <main id="main">
+    <article class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">What is {data.name}?</h1>
+        <p class="mf-doc__lede">{data.answer}</p>
+      </header>
+
+      <table class="ref-facts">
+        <tbody>
+          <tr><th scope="row">Operator</th><td>{data.operator}</td></tr>
+          <tr><th scope="row">Purpose</th><td>{KINDS[data.kind].label}. {KINDS[data.kind].gloss}</td></tr>
+          <tr><th scope="row">Name in robots.txt</th><td><code>{data.name}</code></td></tr>
+          <tr><th scope="row">Follows robots.txt</th><td>{data.robots}</td></tr>
+          <tr><th scope="row">A block means</th><td>{data.effect}</td></tr>
+          <tr>
+            <th scope="row">User agent</th>
+            <td>{data.userAgents.length === 0 ? "None. No request carries this name." : data.userAgents.map((ua) => <code class="ref-ua">{ua}</code>)}</td>
+          </tr>
+          <tr>
+            <th scope="row">IP ranges</th>
+            <td>{data.ranges ? <a href={data.ranges} rel="noopener">{file(data.ranges)}</a> : requests ? "Not published" : "None"}</td>
+          </tr>
+          {data.docs && (
+            <tr><th scope="row">Operator's page</th><td><a href={data.docs} rel="noopener">{file(data.docs).slice(0, 60)}</a></td></tr>
+          )}
+          {sites && (
+            <tr>
+              <th scope="row">Sites that block it</th>
+              <td>
+                {count(sites.blockedByName)} of {count(SURVEY.files)} large sites, {share(sites.blockedByName)}.{" "}
+                <a href={SURVEY_HREF}>See the survey</a>
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+
+      <Prose class="ref-body">
+        <h2>Block {data.name} in robots.txt</h2>
+        <p>
+          Put this in the robots.txt at the root of the host. {requests ? "It covers this name only." : "Your pages are still crawled by the operator's normal crawler."}
+        </p>
+        <CodeBlock><code class="language-txt" set:text={block} /></CodeBlock>
+        <p>
+          The <a href="/tools/robots-txt-checker/">robots.txt checker</a> shows which AI crawlers your file lets in.
+        </p>
+        <Content components={{ pre: CodeBlock }} />
+        {requests && (
+          <>
+            <h2>Find {data.name} in your server log</h2>
+            <p>This lists the pages that it asked for most, from an nginx or Apache log in the combined format:</p>
+            <CodeBlock><code class="language-sh" set:text={topPages} /></CodeBlock>
+            <p>
+              {data.ranges || data.rdns
+                ? `The name alone proves nothing, because anyone can send it. Compare the IP address with ${data.operator}'s list before you act on a request.`
+                : `The name alone proves nothing, because anyone can send it, and ${data.operator} gives you no list of addresses to compare with.`}{" "}
+              Micaforge names {data.name} in its <a href="/docs/agents/what-micaforge-counts-as-an-agent/">crawler report</a>
+              {checked ? ", checks each address for you" : ""} and puts the crawls of each page next to the visits that AI answers send to it.
+            </p>
+          </>
+        )}
+        <h2>Questions</h2>
+        {data.faq.map((f) => (
+          <>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </>
+        ))}
+        <h2>Related crawlers</h2>
+        <ul>
+          {related.map((r) => (
+            <li>
+              <a href={crawlerHref(r.id)}>{r.data.name}</a>, {r.data.operator}: {KINDS[r.data.kind].label.toLowerCase()}
+            </li>
+          ))}
+        </ul>
+        <p class="ref-updated">Updated <time datetime={isoDay(data.updated)}>{longDay(data.updated)}</time></p>
+      </Prose>
+
+      <div class="mf-next">
+        <a class="mf-cta" href="/app/">Count crawlers on your site</a>
+        <a class="mf-link" href={CRAWLERS_HREF}>All AI crawlers</a>
+      </div>
+    </article>
+  </main>
+
+  <SiteFooter />
+</Base>

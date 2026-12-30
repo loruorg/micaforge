@@ -1,0 +1,27 @@
+---
+/** A list of pages with one line about each. */
+interface Props {
+  items: { href: string; title: string; text: string }[];
+}
+---
+
+<ul class="links">
+  {
+    Astro.props.items.map((i) => (
+      <li>
+        <a href={i.href}>
+          <h2>{i.title}</h2>
+          <p>{i.text}</p>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .links { display: grid; gap: var(--mf-2); max-width: 60rem; margin: var(--mf-12) 0 0; padding: 0; list-style: none; }
+  .links a { display: block; margin-inline: calc(-1 * var(--mf-4)); padding: var(--mf-4); border-radius: var(--mf-r-md); text-decoration: none; transition: background-color var(--mf-dur-1) linear; }
+  .links a:hover { background: var(--mf-ground-3); }
+  .links h2 { font-size: var(--mf-t-lg); font-weight: 600; line-height: 1.25; color: var(--mf-ink-strong); }
+  .links p { margin-top: var(--mf-1); max-width: 68ch; font-size: var(--mf-t-base); line-height: 1.6; color: var(--mf-ink-2); }
+</style>

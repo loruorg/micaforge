@@ -12,11 +12,14 @@
  */
 import { reportAgentRead } from "./agents.ts";
 import { answer, type Assets } from "./pages.ts";
+import { type RateLimit, robotsFile } from "./robots-file.ts";
 
 interface Env {
   ASSETS: Assets;
   /** The ingest key of the site in `agents.ts`. Without it nothing is reported. */
   MICAFORGE_INGEST_KEY?: string;
+  /** Checks of other sites' robots.txt, for each visitor. */
+  ROBOTS_LIMIT?: RateLimit;
 }
 
 interface Context {
@@ -26,6 +29,8 @@ interface Context {
 export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
     const startedAt = Date.now();
+    const file = await robotsFile(request, env.ASSETS, env.ROBOTS_LIMIT);
+    if (file) return file;
     const response = await answer(request, env.ASSETS);
     // A build file is a part of a page, not a page that an agent read.
     const isBuildFile = new URL(request.url).pathname.startsWith("/_astro/");

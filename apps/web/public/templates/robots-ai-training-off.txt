@@ -1,0 +1,18 @@
+# AI training: no. AI search and answers: yes.
+# From https://micaforge.com/templates/
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Amazonbot
+User-agent: Bytespider
+User-agent: meta-externalagent
+User-agent: MistralAI-Training
+Disallow: /
+
+# Everyone else
+User-agent: *
+Allow: /
+
+Sitemap: https://example.com/sitemap.xml

@@ -1,0 +1,44 @@
+---
+name: "SaaS websites"
+title: "Web analytics for SaaS websites"
+h1: "Analytics for a SaaS website"
+description: "Find out which channel brings sign-ups: search, social or AI answers. Goals, funnels, Stripe revenue and AI crawlers in one cookieless dashboard."
+answer: "A small SaaS team needs to know which work brings customers. Micaforge follows a visit from its source to the sign-up and the first payment, and shows AI answers as a channel of their own."
+order: 2
+shot:
+  file: "channel-worth"
+  alt: "A table of channels with conversion rate and session time: search, direct, social, AI answers, referral and email"
+  caption: "The conversion rate of each channel, next to the average of the whole site."
+faq:
+  - q: "Can I measure the app behind the sign-in as well?"
+    a: "Yes. Install the npm package in the app, send events with track(), and call identify() with your own ID if you need to follow one account over days."
+  - q: "Which payment providers work?"
+    a: "Stripe and Paddle. Micaforge reads their webhooks and matches a payment to the visit that led to it."
+  - q: "Is it a product analytics suite?"
+    a: "It has funnels, retention, flags, experiments and replay. A product team that lives in long event analyses may still want PostHog, and the comparison page says where that tool is better."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## From the first visit to the payment
+
+1. **Name the result.** Make a [goal](/docs/dashboard/goals/) for the sign-up, as a page or as an event.
+2. **Look at the channel, not at the total.** The Sources screen has the conversion rate of each channel. A
+   small channel that converts well deserves more work than a large one that does not.
+3. **Find the step that loses people.** A [funnel](/docs/dashboard/funnels/) from the price page to the first
+   use shows where they leave.
+4. **Add the money.** [Revenue from Stripe or Paddle](/docs/tracking/revenue/) goes next to the source, so
+   you see what a channel is worth and not only how many people it sends.
+
+## What changes when buyers ask an AI first
+
+A buyer who asks ChatGPT for "a tool that does X" gets a short list. You cannot see the answer, but you can
+see its two traces: the fetcher that opened your page at that moment, and the visit if the person clicked.
+Compare them for your price page and your [comparison pages](/compare/). If AI reads the page and nobody
+arrives, check that prices and limits stand in the HTML and not only in a script.
+
+## One tag for the site, one package for the app
+
+The [script tag](/docs/getting-started/script-tag/) is enough for the marketing site. The
+[npm package](/docs/getting-started/npm/) has wrappers for React, Next.js, Vue and Svelte. Reports can go to
+[Slack](/docs/integrations/slack/), and [annotations](/docs/dashboard/annotations/) keep each release on the chart.

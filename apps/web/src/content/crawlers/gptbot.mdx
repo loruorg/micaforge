@@ -1,0 +1,44 @@
+---
+name: "GPTBot"
+operator: "OpenAI"
+kind: training
+title: "GPTBot user agent, IP ranges and robots.txt"
+description: "GPTBot is OpenAI's training crawler. Its user agent, its IP range file, the robots.txt rule that blocks it, and what a block does not change."
+answer: "GPTBot is the crawler that OpenAI uses to collect web pages for training its AI models. It follows robots.txt. A block of GPTBot does not touch ChatGPT search, which has its own crawler."
+userAgents:
+  - "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot"
+ranges: "https://openai.com/gptbot.json"
+docs: "https://developers.openai.com/api/docs/bots"
+robots: "Yes"
+effect: "OpenAI reads it as a wish that your content is not used to train its generative AI models."
+related: [oai-searchbot, chatgpt-user, claudebot]
+faq:
+  - q: "Does blocking GPTBot remove my site from ChatGPT?"
+    a: "No. ChatGPT search uses OAI-SearchBot, and ChatGPT-User fetches a page that somebody asks about. A block of GPTBot covers training only."
+  - q: "Should I block GPTBot?"
+    a: "Block it when the text itself is what you sell. Leave it open when you want models to know your product, for example your docs. You can also block some folders and leave the rest open."
+  - q: "Why does my analytics tool not show GPTBot?"
+    a: "GPTBot does not run JavaScript, so a tool that only has a script never sees it. The requests are in your server log."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## What GPTBot collects
+
+OpenAI's documentation says that GPTBot crawls content that may be used to train its generative
+AI foundation models. OpenAI runs four crawlers, and robots.txt has a separate setting for each:
+
+| Name in robots.txt | Its job |
+| --- | --- |
+| GPTBot | Collects pages for training |
+| [OAI-SearchBot](/ai-crawlers/oai-searchbot/) | Decides which sites show in ChatGPT search |
+| [ChatGPT-User](/ai-crawlers/chatgpt-user/) | Opens a page because a person asked ChatGPT about it |
+| OAI-AdsBot | Checks the landing pages of ads on ChatGPT |
+
+If you allow both GPTBot and OAI-SearchBot, OpenAI may use the result of one crawl for both jobs.
+A log can then show fewer GPTBot requests than you expect.
+
+## The robots.txt marker in the user agent
+
+When GPTBot fetches your robots.txt, OpenAI may add `robots.txt;` to the user agent. The marker
+helps when your log has no paths: a request with it asked for the rules, not for a page.

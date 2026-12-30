@@ -1,0 +1,47 @@
+---
+name: "Claude-User"
+operator: "Anthropic"
+kind: user
+title: "Claude-User: user agent and robots.txt rules"
+description: "Claude-User opens a page when a person asks Claude about it. Its user agent, how to block it in robots.txt, and what you lose when you do."
+answer: "Claude-User fetches a page when a person asks Claude something that needs it. Anthropic says that it follows robots.txt, which sets it apart from the user fetchers of OpenAI, Perplexity and Meta."
+userAgents:
+  - "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +claude-user@anthropic.com)"
+ranges: "https://claude.com/crawling/bots.json"
+docs: "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+robots: "Yes"
+effect: "Claude cannot open your pages to answer a question. Anthropic says that this may make your site less visible in user-directed web search."
+related: [claudebot, claude-searchbot, chatgpt-user]
+faq:
+  - q: "Is Claude-User a crawler?"
+    a: "It is a fetcher. It opens one page because a person asked, and does not walk through your site to build an index."
+  - q: "Do I need a separate rule for each Anthropic bot?"
+    a: "Yes. A rule for ClaudeBot does not cover Claude-User or Claude-SearchBot."
+  - q: "Does Claude Code use Claude-User?"
+    a: "Yes. In our own server log its requests have the version in the name, for example Claude-User (claude-code/2.1.330; +https://support.anthropic.com/). They show that a developer let the coding agent read the page."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Which pages it opens
+
+People ask Claude to read a page, to compare tools or to explain an error. Claude-User then opens
+the page that can answer.
+
+## Allow the answer, refuse the training
+
+To keep your pages out of training and still let Claude open them for a person, name both:
+
+```txt
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+Allow: /
+```
+
+## The browser agents have another name
+
+Anthropic also runs hosted browsers that complete tasks for people. Its help page names them
+Claude-Agent and describes them on a separate page, so a rule for Claude-User does not cover them.

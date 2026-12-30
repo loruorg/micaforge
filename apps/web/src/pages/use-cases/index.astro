@@ -1,0 +1,38 @@
+---
+/** Every use case in one list. */
+import { getCollection } from "astro:content";
+import { TITLE_SUFFIX } from "../../content.config";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import LinkList from "../../components/LinkList.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import { breadcrumbNode, collectionNode, graph } from "../../lib/schema";
+import { USE_CASES_HREF, inOrder, useCaseHref } from "../../lib/use-cases";
+
+const title = "Web analytics use cases by kind of site";
+const description =
+  "How docs teams, SaaS companies, open source projects, publishers and agencies use Micaforge to see their visitors and the AI crawlers next to them.";
+const trail = [{ name: "Use cases", href: USE_CASES_HREF }];
+const items = inOrder(await getCollection("useCases")).map((e) => ({ href: useCaseHref(e.id), title: e.data.name, text: e.data.description }));
+const jsonLd = graph(
+  collectionNode({ path: USE_CASES_HREF, name: title, description, items: items.map((i) => ({ name: i.title, href: i.href })) }),
+  breadcrumbNode(USE_CASES_HREF, trail),
+);
+---
+
+<Base title={`${title}${TITLE_SUFFIX}`} description={description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+  <main id="main">
+    <div class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">Web analytics for your kind of site</h1>
+        <p class="mf-doc__lede">Five kinds of site, and the questions that each one can answer with people and AI crawlers in one place.</p>
+      </header>
+      <LinkList items={items} />
+    </div>
+  </main>
+  <SiteFooter />
+</Base>

@@ -1,0 +1,84 @@
+---
+/** A free tool: the tool itself first, then what it does and does not do. */
+import { TITLE_SUFFIX } from "../content.config";
+import Base from "./Base.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+import Prose from "../components/Prose.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import { ORG_ID, abs, breadcrumbNode, faqNode, graph } from "../lib/schema";
+import { TOOLS, TOOLS_HREF, type ToolId, toolHref, toolOf } from "../lib/tools";
+import "../styles/reference.css";
+import "../styles/tools.css";
+
+interface Props {
+  id: ToolId;
+  h1: string;
+  lede: string;
+  faq: { q: string; a: string }[];
+}
+
+const { id, h1, lede, faq } = Astro.props;
+const tool = toolOf(id);
+const path = toolHref(id);
+const trail = [
+  { name: "Free tools", href: TOOLS_HREF },
+  { name: tool.name, href: path },
+];
+const jsonLd = graph(
+  {
+    "@type": "WebApplication",
+    "@id": `${abs(path)}#tool`,
+    name: tool.name,
+    url: abs(path),
+    description: tool.description,
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Web",
+    browserRequirements: "Requires JavaScript",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    publisher: { "@id": ORG_ID },
+  },
+  faqNode(path, faq),
+  breadcrumbNode(path, trail),
+);
+const others = TOOLS.filter((t) => t.id !== id);
+---
+
+<Base title={`${tool.title}${TITLE_SUFFIX}`} description={tool.description} preloadMono>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+
+  <main id="main">
+    <article class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">{h1}</h1>
+        <p class="mf-doc__lede">{lede}</p>
+      </header>
+
+      <div class="tool" data-no-copy>
+        <slot name="tool" />
+        <noscript><p class="tool__note">This tool runs in your browser and needs JavaScript.</p></noscript>
+      </div>
+
+      <Prose class="ref-body">
+        <slot />
+        <h2>Questions</h2>
+        {faq.map((f) => (
+          <>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </>
+        ))}
+        <h2>Other free tools</h2>
+        <ul>
+          {others.map((t) => (
+            <li><a href={toolHref(t.id)}>{t.name}</a></li>
+          ))}
+        </ul>
+      </Prose>
+    </article>
+  </main>
+
+  <SiteFooter />
+</Base>

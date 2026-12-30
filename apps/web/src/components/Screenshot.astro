@@ -1,0 +1,39 @@
+---
+/** A real dashboard screen with demo data. The names are the files in `src/assets/shots`. */
+import type { ImageMetadata } from "astro";
+
+const files = import.meta.glob<{ default: ImageMetadata }>("../assets/shots/*.webp", { eager: true });
+
+interface Props {
+  file: string;
+  alt: string;
+  caption: string;
+  /** The image is in the first view, so it must not wait for a scroll. */
+  first?: boolean;
+}
+
+const { file, alt, caption, first = false } = Astro.props;
+const small = files[`../assets/shots/${file}.webp`]?.default;
+const large = files[`../assets/shots/${file}@2x.webp`]?.default;
+if (!small || !large) throw new Error(`src/assets/shots has no ${file}.webp with an @2x copy`);
+---
+
+<figure class="shot-fig">
+  <img
+    src={small.src}
+    srcset={`${small.src} ${small.width}w, ${large.src} ${large.width}w`}
+    sizes="(max-width: 1180px) calc(100vw - 32px), 1116px"
+    width={small.width}
+    height={small.height}
+    alt={alt}
+    loading={first ? "eager" : "lazy"}
+    decoding="async"
+  />
+  <figcaption>{caption} Demo data.</figcaption>
+</figure>
+
+<style>
+  .shot-fig { max-width: 70rem; margin: var(--mf-12) 0 0; }
+  .shot-fig img { display: block; width: 100%; height: auto; border-radius: var(--mf-r-lg); box-shadow: var(--mf-shadow-hero, var(--mf-shadow-lg)); }
+  .shot-fig figcaption { margin-top: var(--mf-4); font-size: var(--mf-t-sm); color: var(--mf-ink-3); }
+</style>

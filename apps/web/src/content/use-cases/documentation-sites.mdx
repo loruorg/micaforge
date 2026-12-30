@@ -1,0 +1,45 @@
+---
+name: "Documentation sites"
+title: "Web analytics for documentation sites"
+h1: "Analytics for documentation sites"
+description: "See which docs pages people read, which ones AI crawlers fetch, and which send readers back from an AI answer. Set-up for Docusaurus, Astro and others."
+answer: "Developers now ask an assistant first, and the assistant reads your docs for them. Micaforge counts both readers for each page: the people, and the AI crawlers that a script cannot see."
+order: 1
+shot:
+  file: "citation-gap-pages"
+  alt: "The Citation Gap table: docs and blog pages with their AI crawler fetches, visits from AI answers and a verdict for each page"
+  caption: "Each page with its crawls and the readers who came back."
+faq:
+  - q: "Does it work with Docusaurus, Astro or a static site on GitHub Pages?"
+    a: "Yes. The tracker is one script tag, and there is a guide for each of the three. GitHub Pages gives you no server log, so there you count people and visits from AI answers, but no crawlers."
+  - q: "Do copied code samples count?"
+    a: "Yes, if you want them to. Micaforge can record that somebody copied a code block, and which one. The copied text is not sent."
+  - q: "Can we show the numbers in public?"
+    a: "Yes. A site can have a public dashboard, and a badge puts one figure in a README."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Questions that a docs team can answer
+
+**Which page do people need and not find?** Follow the exits in [journeys](/docs/dashboard/journeys/),
+and list the addresses that end in a 404 with the [guide to broken links](/docs/guides/find-404-pages/).
+
+**Which pages does AI read and never send anyone to?** Sort the
+[Citation Gap](/docs/agents/the-citation-gap/) by crawls. A reference page with many crawls and no visits
+can be fine: the answer was enough. A price or quickstart page in that place deserves a look.
+
+**Did the assistant read the current version?** The [crawler report](/docs/agents/what-micaforge-counts-as-an-agent/)
+shows when each crawler last fetched a page. After a breaking change, see whether the new page was fetched.
+
+**Do assistants use the Markdown copies and llms.txt?** Crawls are split by format, so you can compare HTML
+with Markdown and see who asks for [llms.txt](/docs/agents/robots-and-llms-txt/).
+
+## Set it up in two steps
+
+1. Add the tag to the docs template. There are guides for [Docusaurus](/docs/guides/docusaurus-analytics/),
+   [Astro](/docs/guides/astro-analytics/) and [GitHub Pages](/docs/guides/github-pages-analytics/).
+2. Send the crawlers from your host: a [Cloudflare middleware](/docs/guides/track-ai-crawlers-cloudflare/),
+   a [Vercel log drain](/docs/agents/vercel-log-drains/) or your [server log](/docs/agents/shipping-server-logs/).
+
+Crawler hits do not count toward a plan, which matters for docs: a crawler can fetch every page of every version.

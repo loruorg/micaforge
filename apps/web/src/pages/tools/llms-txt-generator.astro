@@ -1,0 +1,111 @@
+---
+import CodeBlock from "../../components/CodeBlock.astro";
+import Tool from "../../layouts/Tool.astro";
+import { SURVEY_HREF } from "../../lib/crawlers";
+
+const PAGES = `# Docs
+Quickstart | https://example.com/docs/quickstart | Install and send the first event
+API | https://example.com/docs/api | Every endpoint with an example
+# Company
+Pricing | https://example.com/pricing | Plans, limits and a free tier`;
+
+const FAQ = [
+  {
+    q: "What is llms.txt?",
+    a: "A Markdown file at /llms.txt that tells an AI assistant what a site is and which pages to read first. It was proposed in 2024 and is described at llmstxt.org.",
+  },
+  {
+    q: "Is llms.txt the same as robots.txt?",
+    a: "No. robots.txt says what a crawler may fetch. llms.txt is a reading list and gives or takes no permission.",
+  },
+  {
+    q: "Do AI crawlers read it?",
+    a: "It differs from one tool to the next. Your server log has the answer for your site: search it for requests to /llms.txt and read the user agents.",
+  },
+  {
+    q: "Should I list every page?",
+    a: "No. An assistant reads the whole file, so a long list costs attention. Name the pages that answer the first questions, and link an index for the rest.",
+  },
+];
+---
+
+<Tool
+  id="llms-txt-generator"
+  h1="Write an llms.txt for your site"
+  lede="Name the site, say in one sentence what it is, and list the pages that an AI assistant should read first."
+  faq={FAQ}
+>
+  <form slot="tool" class="tool__form" id="llms">
+    <div class="tool__grid">
+      <label class="tool__field">
+        <span>Name of the site</span>
+        <input id="name" type="text" value="Example" />
+      </label>
+      <label class="tool__field">
+        <span>What it is, in one sentence</span>
+        <input id="summary" type="text" value="Example is a job queue for small teams, with an HTTP API and a dashboard." />
+      </label>
+    </div>
+    <label class="tool__field">
+      <span>Pages, one on each line: title | address | what it holds</span>
+      <textarea id="pages" spellcheck="false" set:text={PAGES} />
+      <small>A line that starts with # opens a section.</small>
+    </label>
+    <div class="tool__out">
+      <pre class="tool__text" id="out" tabindex="0" aria-label="Your llms.txt"></pre>
+      <div id="check" aria-live="polite"></div>
+      <div class="tool__row"><button class="mf-cta" type="button" id="copy">Copy</button></div>
+    </div>
+    <label class="tool__field">
+      <span>Check a file that you already have</span>
+      <textarea id="existing" spellcheck="false" placeholder="# Your site&#10;&#10;> What it is"></textarea>
+    </label>
+    <div id="existing-check" aria-live="polite"></div>
+  </form>
+
+  <h2>The format</h2>
+  <p>
+    <a href="https://llmstxt.org/">llmstxt.org</a> asks for one heading with the name, a short summary in a quote, and
+    sections with lists of links. A section named Optional holds pages that an assistant can skip when space is short.
+  </p>
+  <CodeBlock><code class="language-md" set:text={"# Name\n\n> One sentence about the site.\n\n## Docs\n\n- [Quickstart](https://example.com/docs/quickstart): Install and send the first event\n\n## Optional\n\n- [Release history](https://example.com/releases)"} /></CodeBlock>
+  <h2>Who has one</h2>
+  <p>
+    We asked the 10,000 most popular sites for the file. <a href={`${SURVEY_HREF}#llms-txt`}>The survey</a> has the numbers,
+    and Micaforge's <a href="/docs/agents/robots-and-llms-txt/">robots.txt and llms.txt report</a> shows who fetches yours.
+  </p>
+</Tool>
+
+<script>
+  import { checkLlms, writeLlms } from "../../lib/llms-txt";
+  import { copyButton, el, need, ready } from "../../scripts/tool-dom";
+
+  const name = need("#name", HTMLInputElement);
+  const summary = need("#summary", HTMLInputElement);
+  const pages = need("#pages", HTMLTextAreaElement);
+  const existing = need("#existing", HTMLTextAreaElement);
+  const out = need("#out", HTMLPreElement);
+
+  function report(target: HTMLDivElement, text: string) {
+    const problems = checkLlms(text);
+    target.replaceChildren(
+      problems.length === 0
+        ? el("p", { class: "tool__note" }, "The format is good.")
+        : el("ul", { class: "tool__note" }, ...problems.map((p) => el("li", {}, p))),
+    );
+  }
+  function write() {
+    out.textContent = writeLlms({ name: name.value, summary: summary.value, pages: pages.value });
+    report(need("#check", HTMLDivElement), out.textContent);
+  }
+  need("#llms", HTMLFormElement).addEventListener("submit", (event) => event.preventDefault());
+  for (const field of [name, summary, pages]) field.addEventListener("input", write);
+  existing.addEventListener("input", () => {
+    const target = need("#existing-check", HTMLDivElement);
+    if (existing.value.trim()) report(target, existing.value);
+    else target.replaceChildren();
+  });
+  copyButton(need("#copy", HTMLButtonElement), () => out.textContent ?? "");
+  write();
+  ready();
+</script>

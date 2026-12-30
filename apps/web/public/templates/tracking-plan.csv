@@ -1,0 +1,7 @@
+Event,When it fires,Properties,Example value,Goal,Where in the code,Owner
+signup_started,The sign-up form is shown,plan,starter,No,src/signup/Form.tsx,Growth
+signup,The account exists on the server,"plan, method","starter, email",Yes,server/accounts.ts,Growth
+first_project_created,The first project is saved,template,blank,Yes,server/projects.ts,Product
+invite_sent,An invitation leaves the server,role,member,No,server/teams.ts,Product
+plan_changed,The payment provider confirms the change,"from, to","free, starter",Yes,server/billing.ts,Growth
+docs_code_copied,A code block is copied,page,/docs/quickstart,No,docs theme,Docs

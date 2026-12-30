@@ -1,0 +1,28 @@
+/* Reference pages: a fact table at the top, wide tables, and the text below them. */
+.ref-facts { width: 100%; max-width: 60rem; margin-top: var(--mf-12); border-collapse: collapse; font-size: var(--mf-t-base); }
+.ref-facts th { width: 11rem; padding: var(--mf-3) var(--mf-6) var(--mf-3) 0; font-weight: 500; color: var(--mf-ink-3); text-align: left; vertical-align: top; }
+.ref-facts td { padding: var(--mf-3) 0; color: var(--mf-ink); overflow-wrap: anywhere; }
+.ref-facts code { font-family: var(--mf-font-data); font-size: 0.92em; }
+.ref-facts a, .ref-table a { color: inherit; text-decoration: underline; text-decoration-color: var(--mf-rule-strong); text-underline-offset: 3px; }
+.ref-facts a:hover, .ref-table a:hover { text-decoration-color: var(--mf-ink-3); }
+.ref-ua { display: block; }
+.ref-ua + .ref-ua { margin-top: var(--mf-3); }
+.ref-body { margin-top: var(--mf-12); }
+.ref-updated { font-size: var(--mf-t-xs); color: var(--mf-ink-3); }
+
+.ref-scroll { margin-top: var(--mf-12); overflow-x: auto; }
+.ref-table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: var(--mf-t-base); }
+.ref-table th, .ref-table td { padding: var(--mf-2) var(--mf-4); text-align: left; vertical-align: top; }
+.ref-table thead th { font-size: var(--mf-t-xs); font-weight: 500; color: var(--mf-ink-3); }
+.ref-table tbody th { font-weight: 500; color: var(--mf-ink-strong); }
+.ref-table tbody td { color: var(--mf-ink-2); }
+.ref-table tbody tr:nth-child(odd) > * { background: var(--mf-band); }
+.ref-table tbody tr > :first-child { border-radius: var(--mf-r-sm) 0 0 var(--mf-r-sm); }
+.ref-table tbody tr > :last-child { border-radius: 0 var(--mf-r-sm) var(--mf-r-sm) 0; }
+.ref-table .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 700px) {
+  .ref-facts, .ref-facts tbody, .ref-facts tr, .ref-facts th, .ref-facts td { display: block; width: auto; }
+  .ref-facts th { padding: var(--mf-3) 0 0; }
+  .ref-facts td { padding: 0 0 var(--mf-3); }
+}

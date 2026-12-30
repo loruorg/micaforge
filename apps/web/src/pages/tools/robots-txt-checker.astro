@@ -1,0 +1,140 @@
+---
+import CodeBlock from "../../components/CodeBlock.astro";
+import Tool from "../../layouts/Tool.astro";
+import { SURVEY, SURVEY_HREF, count, share } from "../../lib/crawlers";
+
+const FAQ = [
+  {
+    q: "Does this test my firewall as well?",
+    a: "No. It reads robots.txt, which is a request to crawlers. A CDN or firewall can refuse a crawler that robots.txt lets in. Your server or CDN log shows that as status 403 or 429.",
+  },
+  {
+    q: "What does partly mean?",
+    a: "The crawler may read the home page, and at least one rule keeps it out of other paths. The table lists those paths.",
+  },
+  {
+    q: "My file does not name a crawler. What happens?",
+    a: "The crawler then follows the rules for all crawlers, the group with User-agent: *. When there is none, everything is allowed.",
+  },
+  {
+    q: "Is the domain that I enter stored?",
+    a: "The checker reads the robots.txt of that domain and gives it to your browser. The tool keeps no list of checked domains.",
+  },
+];
+---
+
+<Tool
+  id="robots-txt-checker"
+  h1="Which AI crawlers may read your site?"
+  lede={`Enter a domain or paste a robots.txt. The answer lists ${SURVEY.crawlers.length} AI crawlers and the line of your file that decides about each one.`}
+  faq={FAQ}
+>
+  <form slot="tool" class="tool__form" id="checker">
+    <div class="tool__row">
+      <label class="tool__field">
+        <span>Domain</span>
+        <input id="host" name="host" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="example.com" />
+      </label>
+      <button class="mf-cta" type="submit">Check the site</button>
+    </div>
+    <label class="tool__field">
+      <span>Or paste a robots.txt</span>
+      <textarea id="file" name="file" spellcheck="false" placeholder="User-agent: GPTBot&#10;Disallow: /"></textarea>
+    </label>
+    <div class="tool__out" id="out" aria-live="polite"></div>
+  </form>
+
+  <h2>How the answer is made</h2>
+  <p>
+    The checker reads the file as <a href="https://www.rfc-editor.org/rfc/rfc9309">RFC 9309</a> describes. A crawler looks
+    for a group with its own name. If there is one, it ignores the group for all crawlers. Inside its rules the longest
+    matching path wins, and Allow wins a tie.
+  </p>
+  <p>This is where many files go wrong. Here GPTBot may read everything except one folder:</p>
+  <CodeBlock><code class="language-txt" set:text={"User-agent: *\nDisallow: /\n\nUser-agent: GPTBot\nDisallow: /drafts/"} /></CodeBlock>
+
+  <h2>What other sites do</h2>
+  <p>
+    We ran the same check on {count(SURVEY.files)} large sites. {share(SURVEY.blocksAnyAiByName)} of them block at least one AI
+    crawler by name, most often CCBot, Bytespider and GPTBot. <a href={SURVEY_HREF}>Read the survey</a>, or see
+    <a href="/ai-crawlers/">what each crawler does</a>.
+  </p>
+</Tool>
+
+<script>
+  import catalog from "../../data/crawler-catalog.json";
+  import survey from "../../data/robots-survey.json";
+  import { checkCrawler, parseRobots } from "../../lib/robots-txt";
+  import { el, need, ready, table } from "../../scripts/tool-dom";
+
+  const PURPOSE: Record<string, string> = { training: "Training", rag: "A person asked", search: "AI search" };
+  const VERDICT = { allowed: "Allowed", partly: "Partly", blocked: "Blocked" } as const;
+  const form = need("#checker", HTMLFormElement);
+  const host = need("#host", HTMLInputElement);
+  const file = need("#file", HTMLTextAreaElement);
+  const out = need("#out", HTMLDivElement);
+  const crawlers = survey.crawlers.flatMap(({ token }) => catalog.filter((c) => c.token === token));
+
+  function show(text: string, source: string) {
+    const groups = parseRobots(text);
+    const answers = crawlers.map((crawler) => ({ crawler, answer: checkCrawler(groups, crawler.token) }));
+    const blocked = answers.filter((a) => a.answer.verdict === "blocked").length;
+    const partly = answers.filter((a) => a.answer.verdict === "partly").length;
+    out.replaceChildren(
+      el("p", { class: "tool__say" }, `${blocked} of ${answers.length} AI crawlers are blocked${partly ? `, ${partly} partly` : ""}. ${source}`),
+      table(
+        "AI crawlers and your robots.txt",
+        [{ text: "Crawler" }, { text: "Operator" }, { text: "Purpose" }, { text: "Answer" }, { text: "Because of" }],
+        answers.map(({ crawler, answer }) => [
+          crawler.token,
+          crawler.operator,
+          PURPOSE[crawler.purpose] ?? crawler.purpose,
+          el("span", { "data-verdict": answer.verdict }, VERDICT[answer.verdict]),
+          answer.verdict === "blocked" && answer.rule
+            ? `Line ${answer.rule.line}${answer.named ? "" : ", for all crawlers"}`
+            : answer.verdict === "partly"
+              ? el("code", {}, answer.blockedPaths.slice(0, 3).join(" ") + (answer.blockedPaths.length > 3 ? ` and ${answer.blockedPaths.length - 3} more` : ""))
+              : answer.named
+                ? "Its own group"
+                : "No rule",
+        ]),
+      ),
+    );
+  }
+
+  const fail = (message: string) => out.replaceChildren(el("p", { class: "tool__error" }, message));
+
+  async function checkHost() {
+    const name = host.value.trim();
+    if (!name) return file.value.trim() ? show(file.value, "") : fail("Enter a domain or paste a robots.txt.");
+    out.replaceChildren(el("p", { class: "tool__say" }, `Reading the robots.txt of ${name}…`));
+    try {
+      const response = await fetch(`/tools/robots-txt-checker/file?host=${encodeURIComponent(name)}`);
+      if (!response.headers.get("content-type")?.includes("json")) return fail("This server cannot read other sites. Paste the file below the domain.");
+      const answer = (await response.json()) as { error?: string; url: string; status: number; text: string };
+      if (answer.error) return fail(answer.error);
+      if (answer.status >= 400 && answer.status < 500) {
+        file.value = "";
+        return show("", `${answer.url} answers ${answer.status}, and crawlers read a missing file as: everything is allowed.`);
+      }
+      if (answer.status !== 200) return fail(`${answer.url} answers ${answer.status}. Most crawlers stay away while a robots.txt has a server error.`);
+      if (/^\s*</.test(answer.text)) return fail(`${answer.url} is a web page and not a robots.txt. Paste the file if you have it.`);
+      file.value = answer.text;
+      show(answer.text, `The file is at ${answer.url}.`);
+    } catch {
+      fail("The check did not work. Look at your connection, or paste the file.");
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void checkHost();
+  });
+  file.addEventListener("input", () => (file.value.trim() ? show(file.value, "") : out.replaceChildren()));
+  const asked = new URLSearchParams(location.search).get("host");
+  if (asked) {
+    host.value = asked;
+    void checkHost();
+  } else if (file.value.trim()) show(file.value, "");
+  ready();
+</script>
