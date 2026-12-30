@@ -69,6 +69,8 @@ test("an address that names one page goes there", async () => {
     ["/umami-alternative", "/alternatives/umami/"],
     ["/docs/import-from-umami", "/docs/migrating/from-umami/"],
     ["/docs/stats-api.md", "/docs/api/stats-api.md"],
+    ["/pricing/.md", "/pricing.md"],
+    ["/.md", "/index.md"],
   ]) {
     const response = await get(wrong);
     assert.equal(response.status, 301, wrong);
@@ -88,6 +90,12 @@ test("another wrong address lists the closest pages, in the form that the client
   assert.equal(markdown.status, 404);
   assert.match(markdown.headers.get("content-type") ?? "", /^text\/markdown/);
   assert.match(await markdown.text(), /There is no page at \/docs\/api\/umami\.[^]*- \[Micaforge vs Umami\]\(https:\/\/micaforge\.com\/vs\/umami\.md\): Which one to choose[^]*llms\.txt/);
+});
+
+test("a client that looks for an API description gets the API pages", async () => {
+  const response = await get("/openapi.yaml", "*/*");
+  assert.equal(response.status, 404);
+  assert.match(await response.text(), /\/docs\/api\/stats-api\.md/);
 });
 
 test("scanners and missing files get a plain 404", async () => {

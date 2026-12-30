@@ -1,0 +1,60 @@
+---
+name: "meta-externalagent"
+operator: "Meta"
+kind: training
+title: "meta-externalagent: user agent and robots.txt"
+description: "meta-externalagent is Meta's crawler for AI training. Its user agent, the robots.txt rule, Meta's five other crawlers, and how to slow it down."
+answer: "meta-externalagent is the crawler that Meta uses to train AI models and to index content for its products. It follows robots.txt, but Meta can use a stored copy of the file for up to 24 hours."
+userAgents:
+  - "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/web-crawlers)"
+  - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 (compatible; meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))"
+docs: "https://developers.facebook.com/docs/sharing/webmasters/web-crawlers"
+robots: "Yes, up to 24 hours after a change"
+effect: "Meta stops fetching your pages for training and indexing. Link previews on Facebook and Instagram use another crawler and keep working."
+related: [gptbot, claudebot, amazonbot, bytespider]
+faq:
+  - q: "I blocked meta-externalagent and it still comes. Why?"
+    a: "Meta caches robots.txt for up to 24 hours. After that, check that the name is spelled meta-externalagent, and that the requests are not from meta-externalfetcher, which may bypass robots.txt."
+  - q: "Will a block break my link previews on Facebook?"
+    a: "No. Previews use facebookexternalhit."
+  - q: "Which Meta crawler can bring me readers?"
+    a: "Meta-WebIndexer. Meta says that allowing it helps Meta cite and link to your content in its AI products."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Six Meta crawlers, six jobs
+
+One rule for "Meta" does not exist. Each crawler has its own name:
+
+| Name | Job | robots.txt |
+| --- | --- | --- |
+| meta-externalagent | AI training, indexing for Meta products | Follows |
+| meta-webindexer | Search quality of Meta's AI answers | Meta asks you to allow it there |
+| meta-externalfetcher | Opens a link that a user asked for | May bypass |
+| facebookexternalhit | Link previews | May bypass for security checks |
+| meta-externalads | Advertising products | Follows |
+| FacebookBot | An older name that many files still block | Not on Meta's page any more |
+
+A common choice is to block `meta-externalagent` and allow `meta-webindexer`: no training, but your
+site can still be cited.
+
+## When it sends too many requests
+
+Meta's page does not mention `Crawl-delay`. Limit the rate at your server instead. This nginx example
+allows one request a second for this crawler and answers 429 to the rest:
+
+```nginx
+map $http_user_agent $meta_agent {
+  default "";
+  ~*meta-externalagent $binary_remote_addr;
+}
+limit_req_zone $meta_agent zone=meta:10m rate=1r/s;
+
+server {
+  location / {
+    limit_req zone=meta burst=5 nodelay;
+    limit_req_status 429;
+  }
+}
+```

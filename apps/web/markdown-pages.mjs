@@ -128,9 +128,14 @@ function inline(node, context) {
 /** @param {Node} node @param {Context} context */
 const line = (node, context) => squash(inline(node, context)).trim();
 
+/** The parts of a link or a list item, out of a box around them. @param {Node} node @returns {Node[]} */
+const partsOf = (node) => {
+  const parts = visible(node).filter((part) => isText(part) || words(part));
+  return parts.length === 1 && parts[0].name === "div" ? partsOf(parts[0]) : parts;
+};
 /** A link that holds a name and then what describes it. @param {Node} node */
 const isCard = (node) => {
-  const parts = visible(node);
+  const parts = node.name === "a" ? partsOf(node) : [];
   return node.name === "a" && parts.length > 1 && parts.slice(1).every((part) => ["span", "p", "div", "h2", "h3"].includes(part.name));
 };
 /** @param {Node} node @returns {boolean} */
@@ -145,7 +150,7 @@ const sentence = (texts) =>
 
 /** @param {Node} node @param {Context} context */
 function card(node, context) {
-  const [title, ...rest] = visible(node).map(words);
+  const [title, ...rest] = partsOf(node).map(words);
   return `- [${title}](${address(attribute(node, "href") ?? "", context)})${rest.length ? `: ${sentence(rest)}` : ""}`;
 }
 
@@ -183,6 +188,12 @@ function list(node, context) {
     .filter((child) => child.name === "li")
     .map((item, index) => {
       const mark = node.name === "ol" ? `${index + 1}. ` : "- ";
+      const parts = partsOf(item);
+      // A name and its hint that only the styling keeps apart.
+      if (parts.length > 1 && parts.every((part) => part.name === "span")) {
+        const [name, ...rest] = parts.map((part) => line(part, context));
+        return `${mark}${name}: ${sentence(rest)}`;
+      }
       const own = blocks(item.children ?? [], context).map((part) => part.replace(/^#+ (.*)$/, "**$1**"));
       if (own.length === 1 && own[0].startsWith("- ")) return own[0];
       return own.length ? mark + own.join("\n").replaceAll("\n", `\n${" ".repeat(mark.length)}`) : "";

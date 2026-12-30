@@ -1,0 +1,51 @@
+---
+name: "Google-Extended"
+operator: "Google"
+kind: control
+title: "Google-Extended: what it blocks, and what not"
+description: "Google-Extended is a robots.txt name, not a crawler. What a block covers, why AI Overviews stay on, and the rule to use."
+answer: "Google-Extended is a name for robots.txt. No crawler uses it. A rule for it tells Google whether pages that its crawlers already fetch may be used to train and ground Google's AI products outside Search."
+userAgents: []
+docs: "https://developers.google.com/crawling/docs/google-extended"
+robots: "It is a robots.txt setting"
+effect: "Google keeps your pages out of training for its generative AI products and out of grounding in those products. Search and its AI features are not included."
+related: [applebot-extended, gptbot, claudebot]
+faq:
+  - q: "Does Google-Extended affect my ranking?"
+    a: "No. Google says that it does not change whether a site is in Google Search and is not a ranking signal."
+  - q: "Why do I never see Google-Extended in my log?"
+    a: "It has no user agent. Googlebot, GoogleOther and other Google crawlers fetch the page and note its Google-Extended status."
+  - q: "Can Gemini still mention my site after a block?"
+    a: "Yes. Other sites that did not block it can mention or link to yours, and a model can repeat that."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## It does not switch off AI Overviews
+
+This is the usual surprise. Google-Extended leaves out Search and its services. For AI Overviews and
+AI Mode, Google points to another setting: the Search generative AI control in Google Search Console.
+
+| You want to stop | Use |
+| --- | --- |
+| Training and grounding of Google's AI products outside Search | `Google-Extended` in robots.txt |
+| Your content in AI Overviews and AI Mode | The Search generative AI control in Search Console |
+| Google Search as a whole | `Googlebot` in robots.txt, which also ends your search traffic |
+
+## Some folders only
+
+The rule works for paths as well. This keeps a paid archive out and leaves the rest open:
+
+```txt
+User-agent: Google-Extended
+Disallow: /archive/
+```
+
+## What it leaves open
+
+Google lists uses that the setting does not cover, such as models that detect spam, abuse and
+security threats, and translation and accessibility features. Copies of your text on other sites
+follow the robots.txt of those sites.
+
+Google plans to support the shared signal for training preferences, with the name
+`__usage_ai-training`, in early 2027.

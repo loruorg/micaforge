@@ -107,8 +107,8 @@ same `401` with the same sentence, whether the code was wrong, expired, used or 
 
 Who is sent a code: an address with an account; any address while the install has no account
 yet (the first one owns it); any address while registration is open; and an address an
-invitation is waiting for. Registration can be closed on a self-hosted install with
-`MICAFORGE_DISABLE_REGISTRATION=true`, which you should set once your own account exists.
+invitation is waiting for. A self-hosted install starts with registration closed
+(`MICAFORGE_DISABLE_REGISTRATION=true`); set it to `false` to let anyone sign up.
 Invitations still work.
 
 Two-factor is available on an account (`/api/auth/totp/*`). Turning it off asks for a

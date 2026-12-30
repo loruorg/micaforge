@@ -9,6 +9,8 @@ import { existsSync } from "node:fs";
 /** Files outside a page that hold its facts. */
 const ALSO = [
   [/^(pricing|about|index)$/, ["src/lib/plans.ts"]],
+  [/^glossary$/, ["src/data/glossary.json"]],
+  [/^(ai-crawlers|research)$|^research\//, ["src/data/robots-survey.json"]],
   [/^(about|compare|best-web-analytics-tools|vs\/(?!plausible|google)|alternatives\/)/, ["src/data/facts.json"]],
 ];
 
@@ -23,6 +25,8 @@ function sources(path) {
     `src/content/legal/${id}.md`,
     `src/content/integrations/${id.replace(/^integrations\//, "")}.mdx`,
     `src/content/compare/${id}.mdx`,
+    `src/content/use-cases/${id.replace(/^use-cases\//, "")}.mdx`,
+    `src/content/crawlers/${id.replace(/^ai-crawlers\//, "")}.mdx`,
   ].filter((f) => existsSync(f));
   for (const [re, extra] of ALSO) if (/** @type {RegExp} */ (re).test(id)) files.push(.../** @type {string[]} */ (extra));
   return files;

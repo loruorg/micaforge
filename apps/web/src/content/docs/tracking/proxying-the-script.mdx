@@ -111,5 +111,5 @@ It also removes one DNS lookup and one TLS handshake from your page load.
 
 ## Caching
 
-`/mf.js` is served immutable and ETagged. Let your proxy pass the cache headers through
+`/mf.js` is cached for a day and has an ETag. Let your proxy pass the cache headers through
 rather than setting its own, or an upgrade will take a week to reach your readers.

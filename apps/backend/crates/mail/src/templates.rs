@@ -787,6 +787,75 @@ pub fn payment_failed(base_url: &str, p: &PaymentFailed) -> Rendered {
     }
 }
 
+/// A new account that has no data yet.
+#[derive(Debug, Clone)]
+pub struct SetupHelp {
+    /// The site that waits for its first visit, or `None` with no site at all.
+    pub domain: Option<String>,
+    /// The setup screen of that site, or the screen that adds one.
+    pub link: String,
+    /// The address that stops this kind of email.
+    pub unsubscribe: String,
+}
+
+/// The one help email of the hosted service.
+pub fn setup_help(base_url: &str, h: &SetupHelp) -> Rendered {
+    let link = if safe_href(&h.link).is_empty() {
+        format!("{}/app", trim(base_url))
+    } else {
+        h.link.clone()
+    };
+    let (subject, heading, sentence, label) = match &h.domain {
+        Some(domain) => (
+            format!("No data from {domain} yet"),
+            format!("No data from {domain} yet"),
+            "Micaforge has not received a visit from this site. The setup screen has one script \
+             tag to paste into the head of your pages. The first visit shows seconds later. If the \
+             tag is already there, the same screen helps you find what stops it.",
+            "Open the setup",
+        ),
+        None => (
+            "Your Micaforge account has no site yet".to_string(),
+            "Add your first site".to_string(),
+            "Enter the domain you want to measure, then paste one script tag into the head of its \
+             pages. The first visit shows seconds later.",
+            "Add a site",
+        ),
+    };
+    let note = "This is the only email of this kind. Reply to it if something does not work.";
+    let html = render(&Letter {
+        title: &subject,
+        preheader: sentence,
+        heading: &heading,
+        meta: "",
+        blocks: vec![
+            Block::Paragraph(escape(sentence)),
+            Block::Paragraph(format!(
+                "<a href=\"{}\">Unsubscribe from help emails</a>",
+                safe_href(&h.unsubscribe)
+            )),
+        ],
+        action: Some(Action {
+            label,
+            href: &link,
+            show_url: false,
+        }),
+        note,
+    });
+    let t = format!(
+        "{}\n\n{}\n\n{label}: {link}\n\n{}\n\nUnsubscribe from help emails: {}",
+        heading.to_uppercase(),
+        wrap(sentence),
+        wrap(note),
+        h.unsubscribe
+    );
+    Rendered {
+        subject,
+        text: text_page("", &t),
+        html,
+    }
+}
+
 /// Time on a plan that is paid for in advance.
 #[derive(Debug, Clone)]
 pub struct Prepaid {
@@ -1946,7 +2015,30 @@ mod tests {
             ending.subject,
             "Reeds: the Growth plan ends on 15 January 2027"
         );
-        for r in [blocked, reached, warned, failed, receipt, ending] {
+        let unsubscribe = "https://mf.example.com/api/mail/unsubscribe?user=1&token=2";
+        let waiting = setup_help(
+            base,
+            &SetupHelp {
+                domain: Some("reeds.example".into()),
+                link: "https://mf.example.com/app/7/onboarding".into(),
+                unsubscribe: unsubscribe.into(),
+            },
+        );
+        assert_eq!(waiting.subject, "No data from reeds.example yet");
+        assert!(waiting.html.contains("/app/7/onboarding"));
+        assert!(waiting.text.contains(unsubscribe));
+        let empty = setup_help(
+            base,
+            &SetupHelp {
+                domain: None,
+                link: String::new(),
+                unsubscribe: unsubscribe.into(),
+            },
+        );
+        assert!(empty.html.contains("https://mf.example.com/app\""));
+        for r in [
+            blocked, reached, warned, failed, receipt, ending, waiting, empty,
+        ] {
             assert!(!r.text.is_empty());
             assert!(!r.html.contains("<img"));
         }

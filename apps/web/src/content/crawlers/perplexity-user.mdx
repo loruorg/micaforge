@@ -1,0 +1,42 @@
+---
+name: "Perplexity-User"
+operator: "Perplexity"
+kind: user
+title: "Perplexity-User: user agent and how to block it"
+description: "Perplexity-User opens a page for a person who asked Perplexity a question. Its user agent, its IP ranges, and why robots.txt does not stop it."
+answer: "Perplexity-User visits a page to answer a question that somebody asked on Perplexity, and the answer can link to it. Perplexity says that it generally ignores robots.txt, because a person asked for the fetch."
+userAgents:
+  - "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)"
+ranges: "https://www.perplexity.ai/perplexity-user.json"
+docs: "https://docs.perplexity.ai/docs/resources/perplexity-crawlers"
+robots: "Generally no: a person started the request"
+effect: "A robots.txt rule generally has no effect. A block at your server or firewall does."
+related: [perplexitybot, chatgpt-user, claude-user]
+faq:
+  - q: "Is Perplexity-User breaking the rules when it ignores robots.txt?"
+    a: "Perplexity states this behaviour in its documentation. The robots.txt standard is written for automatic crawlers, and operators read it differently for a fetch that a person starts."
+  - q: "Is the content used for training?"
+    a: "Perplexity says that this fetcher is not used for web crawling or to collect content for training AI foundation models."
+  - q: "How do I tell it from PerplexityBot in a log?"
+    a: "By the name in the user agent. The two also have separate IP range files."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Blocking it
+
+Refuse the requests at the edge, on the name and the published addresses together. In Cloudflare, a
+custom rule with the action Block does it:
+
+```txt
+(http.user_agent contains "Perplexity-User")
+```
+
+A rule on the name alone is enough for a block: a scraper that copies the name is one you want to
+stop as well. To allow the fetcher, add the IP ranges, or anyone with the name gets in.
+
+## Read it as demand
+
+A request from Perplexity-User means that a question led to your page. Put the count of these
+fetches next to the visits from `perplexity.ai`. Many fetches and few visits mean that the answer
+was enough. That says something about the page: it is quoted, and gives no reason to click.

@@ -100,7 +100,6 @@ const verdicts = [
           crawl.
         </p>
         <div class="mf-doc__meta">
-          <span>Describes the build in this repository</span>
           <span>The chart shows demo data</span>
         </div>
       </header>
@@ -152,7 +151,7 @@ const verdicts = [
       </section>
 
       <figure class="mf-fig">
-        <div class="arg-record">
+        <div class="arg-record" data-no-copy>
           <TimeChart
             client:idle
             times={rec.times}
@@ -304,12 +303,14 @@ const verdicts = [
         <Prose class="mf-mv__body">
           <h2 id="mv-5">What it costs to see it</h2>
           <p>
-            You need access to your web server's log. Agents do not run JavaScript, so a tool that
-            only has a script tag cannot report them.
+            You need a place that sees each request: your server's log, a middleware at your CDN, or a
+            log drain on Vercel. Agents do not run JavaScript, so a tool that only has a script tag
+            cannot report them.
           </p>
           <p>
-            One shipper process reads the access log and posts signed batches to the ingest
-            endpoint. Your pages do not change.
+            On your own server, one shipper process reads the access log and posts signed batches to the
+            ingest endpoint. Your pages do not change. On Cloudflare, a{" "}
+            <a href="/integrations/cloudflare/">Worker</a> does the same job.
           </p>
           <pre><code>micaforge-shipper --host https://analytics.example.com \
   --site 1 --key-file ingest.key /var/log/nginx/access.log</code></pre>
@@ -317,7 +318,7 @@ const verdicts = [
           <div class="mf-note mf-note--plain">
             <div class="mf-note__head"><IconInfo size={18} />Know this before you install</div>
             <p>
-              If your host does not give you an access log, Micaforge cannot count agents this way.
+              If your host gives you no log and runs no code of yours, Micaforge cannot count agents.
               The human analytics still work in full, and every page reads quiet on the Citation
               Gap.
             </p>
@@ -332,7 +333,8 @@ const verdicts = [
         <a class="mf-link" href="/docs/agents/shipping-server-logs/">
           Shipping the log<IconOut size={13} />
         </a>
-        <a class="mf-link" href="/self-host/">Install it on one machine<IconOut size={13} /></a>
+        <a class="mf-link" href="/ai-crawlers/">Every AI crawler, one by one<IconOut size={13} /></a>
+        <a class="mf-link" href="/research/ai-crawlers-robots-txt/">Who blocks AI crawlers<IconOut size={13} /></a>
       </div>
     </article>
   </main>

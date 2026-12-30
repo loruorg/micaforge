@@ -1,0 +1,35 @@
+---
+name: "DuckAssistBot"
+operator: "DuckDuckGo"
+kind: user
+title: "DuckAssistBot user agent and robots.txt"
+description: "DuckAssistBot fetches pages for the AI answers in DuckDuckGo. Its user agent, IP list and robots.txt rule, and why a block is safe for search."
+answer: "DuckAssistBot fetches pages in real time for the AI-assisted answers of DuckDuckGo, which cite their sources. DuckDuckGo says that the data is not used to train AI models."
+userAgents:
+  - "DuckAssistBot/1.2; (+http://duckduckgo.com/duckassistbot.html)"
+ranges: "https://duckduckgo.com/duckassistbot.json"
+docs: "https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot/"
+robots: "Yes, 72 hours after a change"
+effect: "Your site is no longer a source for AI-assisted answers. Its normal results and their order do not change."
+related: [oai-searchbot, perplexitybot, claude-user]
+faq:
+  - q: "Is DuckAssistBot the same as DuckDuckBot?"
+    a: "No. DuckDuckBot is the search crawler of DuckDuckGo. DuckAssistBot works for the AI-assisted answers."
+  - q: "Does a block remove me from DuckDuckGo?"
+    a: "No. DuckDuckGo says that opting out does not affect whether a site appears in its results, or its organic ranking."
+  - q: "Who do I ask when the block does not work?"
+    a: "DuckDuckGo gives crawling@duckduckgo.com for problems with an opt-out."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Wait three days after a change
+
+DuckDuckGo says that a new rule takes effect after 72 hours. That is longer than the 24 hours that
+OpenAI, Perplexity and Meta give, so do not judge the rule on the first day.
+
+## Visits from DuckDuckGo are hard to split
+
+DuckDuckGo shows AI answers and normal results on the same host. A click from either one arrives with
+`duckduckgo.com` as the referrer, and an analytics tool cannot tell the two apart. The crawler log
+shows more here: if DuckAssistBot fetched a page, that page was considered as a source.

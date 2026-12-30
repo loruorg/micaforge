@@ -21,7 +21,9 @@ use micaforge_store::models::billing::{self, SubscriptionState, Threshold};
 use micaforge_store::models::flag_rules::{self, ChangeActor, NewChange};
 use micaforge_store::models::flags::{self, FlagFields};
 use micaforge_store::models::prepaid::{self, NewOrder, Settlement};
-use micaforge_store::models::{error_states, keys, oauth_identities, orgs, site_ops, sites, users};
+use micaforge_store::models::{
+    error_states, help_mail, keys, oauth_identities, orgs, site_ops, sites, users,
+};
 use micaforge_store::pg::{self, PgPool};
 use serde_json::json;
 use sqlx::AssertSqlSafe;
@@ -316,6 +318,62 @@ async fn flags_their_groups_dependencies_and_history_round_trip() {
         .is_err());
     flag_rules::delete_group(&db.pool, group.id).await.unwrap();
     assert!(flags::get_flag(&db.pool, child.id).await.is_ok());
+    db.finish().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Postgres"]
+async fn help_mail_goes_once_to_new_accounts_that_did_not_refuse_it() {
+    let db = Db::new().await;
+    let (user, _, site) = seed(&db.pool, "help").await;
+    let (other, _, _) = seed(&db.pool, "quiet").await;
+    for id in [user.id, other.id] {
+        users::mark_email_verified(&db.pool, id).await.unwrap();
+    }
+    let due = Utc::now() + help_mail::AFTER + Duration::hours(1);
+    let ids = |rows: Vec<help_mail::Candidate>| -> Vec<Uuid> {
+        rows.into_iter().map(|c| c.user_id).collect()
+    };
+
+    // Not before three days, not after two weeks.
+    let early = help_mail::candidates(&db.pool, Utc::now()).await.unwrap();
+    assert!(early.is_empty());
+    let late = Utc::now() + help_mail::UNTIL + Duration::hours(1);
+    assert!(help_mail::candidates(&db.pool, late)
+        .await
+        .unwrap()
+        .is_empty());
+
+    help_mail::set_wanted(&db.pool, other.id, false)
+        .await
+        .unwrap();
+    assert!(!help_mail::wanted(&db.pool, other.id).await.unwrap());
+    let rows = help_mail::candidates(&db.pool, due).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].domain.as_deref(), Some(site.domain.as_str()));
+    assert_eq!(rows[0].newest_site, Some(site.site_id));
+    assert_eq!(rows[0].site_ids, vec![site.site_id]);
+    assert_eq!(ids(rows), vec![user.id]);
+
+    // One claim, given back when the email could not go.
+    assert!(help_mail::claim_setup(&db.pool, user.id).await.unwrap());
+    assert!(!help_mail::claim_setup(&db.pool, user.id).await.unwrap());
+    assert!(!help_mail::claim_setup(&db.pool, other.id).await.unwrap());
+    assert!(help_mail::candidates(&db.pool, due)
+        .await
+        .unwrap()
+        .is_empty());
+    help_mail::release_setup(&db.pool, user.id).await.unwrap();
+    assert!(help_mail::claim_setup(&db.pool, user.id).await.unwrap());
+
+    // Taking it again, and an account that is gone.
+    help_mail::set_wanted(&db.pool, other.id, true)
+        .await
+        .unwrap();
+    assert!(help_mail::wanted(&db.pool, other.id).await.unwrap());
+    help_mail::set_wanted(&db.pool, new_id(), false)
+        .await
+        .unwrap();
     db.finish().await;
 }
 

@@ -360,6 +360,23 @@ describe("failure", () => {
     expect(fetchStub).toHaveBeenCalledTimes(1);
   });
 
+  it("says so when the collector answers 202 and leaves rows out", async () => {
+    const warn = vi.fn();
+    const micaforge = new Micaforge({
+      host: HOST,
+      siteId: 7,
+      ingestKey: KEY,
+      logger: { error: vi.fn(), warn, debug: vi.fn() },
+      flushOnExit: false,
+      fetch: (async () =>
+        Response.json({ data: { accepted: 0, rejected: 1 } }, { status: 202 })) as unknown as typeof globalThis.fetch,
+    });
+    micaforge.agentHit({ userAgent: GPTBOT, url: "https://other.example/a" });
+    await micaforge.flush();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain("rejected 1 of 1");
+  });
+
   it("retries a 503 and gives up after the budget", async () => {
     const fetchStub = vi.fn(async () => new Response(null, { status: 503 }));
     const micaforge = new Micaforge({

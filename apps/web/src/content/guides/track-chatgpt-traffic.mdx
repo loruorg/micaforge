@@ -190,7 +190,7 @@ Each row has `key`, `label`, `visitors`, `sessions` and `pageviews`. Use
 | Status | Code | Cause and fix |
 | --- | --- | --- |
 | `401` | `unauthorized` | The key is missing, mistyped or revoked. Send it as `Authorization: Bearer mfg_…`. |
-| `403` | `forbidden` | The key does not have **Read analytics**, or it is limited to a different site. |
+| `403` | `forbidden` | The key does not have **Read analytics**. |
 | `422` | `validation_error` | A parameter is wrong. The `field` in the answer names it, for example an unknown `range` or `dimension`. |
 
 If the AI answers row does not appear at all, no visit in the period came from an
@@ -198,6 +198,6 @@ assistant. Choose a longer period. If no visits appear on any screen, follow
 [verify it works](/docs/getting-started/verify-it-works/).
 
 AI answers count the people who clicked through. The crawlers that read your pages to
-write those answers never run the tracker. To see them, follow
+write those answers, such as [ChatGPT-User](/ai-crawlers/chatgpt-user/), never run the tracker. To see them, follow
 [how to see which AI crawlers visit your website](/docs/guides/see-ai-crawlers/), then
 compare the two on the [Citation Gap](/docs/agents/the-citation-gap/) screen.

@@ -1,0 +1,72 @@
+---
+/** The words of web analytics and AI traffic, each with one definition and one place to read more. */
+import { TITLE_SUFFIX } from "../content.config";
+import Base from "../layouts/Base.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import terms from "../data/glossary.json";
+import { abs, breadcrumbNode, graph } from "../lib/schema";
+
+const title = "Web analytics and AI traffic glossary";
+const description = `${terms.length} terms of web analytics and AI traffic in plain words: AI crawler, bounce rate, cookieless analytics, llms.txt, session and more.`;
+const path = "/glossary/";
+const trail = [{ name: "Glossary", href: path }];
+const slug = (term: string) => term.toLowerCase().replace(/\(.*?\)/g, "").trim().replace(/[^a-z0-9]+/g, "-");
+const list = [...terms].sort((a, b) => a.term.localeCompare(b.term, "en", { sensitivity: "base" }));
+const jsonLd = graph(
+  {
+    "@type": "DefinedTermSet",
+    "@id": `${abs(path)}#terms`,
+    name: title,
+    description,
+    url: abs(path),
+    hasDefinedTerm: list.map((t) => ({ "@type": "DefinedTerm", "@id": `${abs(path)}#${slug(t.term)}`, name: t.term, description: t.text })),
+  },
+  breadcrumbNode(path, trail),
+);
+---
+
+<Base title={`${title}${TITLE_SUFFIX}`} description={description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+  <main id="main">
+    <div class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">Web analytics and AI traffic glossary</h1>
+        <p class="mf-doc__lede">{list.length} terms, each in a few plain sentences.</p>
+      </header>
+
+      <nav class="gl-index" aria-label="Terms">
+        <ul>
+          {list.map((t) => <li><a href={`#${slug(t.term)}`}>{t.term}</a></li>)}
+        </ul>
+      </nav>
+
+      <div class="gl-list">
+        {
+          list.map((t) => (
+            <section aria-labelledby={slug(t.term)}>
+              <h2 id={slug(t.term)}>{t.term}</h2>
+              <p>{t.text}</p>
+              <p><a href={t.href}>{t.label}</a></p>
+            </section>
+          ))
+        }
+      </div>
+    </div>
+  </main>
+  <SiteFooter />
+</Base>
+
+<style>
+  .gl-index ul { columns: 15rem; column-gap: var(--mf-8); margin: var(--mf-12) 0 0; padding: 0; list-style: none; }
+  .gl-index a { display: block; padding: 6px 0; font-size: var(--mf-t-base); color: var(--mf-ink-2); text-decoration: none; }
+  .gl-index a:hover { color: var(--mf-ink-strong); text-decoration: underline; text-underline-offset: 3px; }
+  .gl-list { display: grid; gap: var(--mf-10); max-width: 68ch; margin-top: var(--mf-16); }
+  .gl-list h2 { font-size: var(--mf-t-lg); font-weight: 600; color: var(--mf-ink-strong); scroll-margin-top: var(--mf-24); }
+  .gl-list p { margin-top: var(--mf-2); font-size: var(--mf-t-md); line-height: 1.6; color: var(--mf-ink-2); }
+  .gl-list a { font-size: var(--mf-t-base); color: var(--mf-ink-strong); text-decoration: underline; text-decoration-color: var(--mf-rule-strong); text-underline-offset: 3px; }
+  .gl-list a:hover { text-decoration-color: var(--mf-ink-3); }
+</style>

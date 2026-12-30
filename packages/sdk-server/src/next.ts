@@ -3,37 +3,31 @@
  *
  * # Which one you want
  *
- * **Middleware** sees every request, including the ones a crawler makes for a static
- * page that no React code runs for. That is the whole point for this product, so it is
- * the recommended install.
- *
- * **The instrumentation hook** is how the client gets built once per server process and
- * shut down cleanly. Use it with the middleware, not instead of it.
+ * **Middleware**, which Next.js 16 calls the proxy, sees every request, including the ones
+ * a crawler makes for a static page that no React code runs for. That is the whole point
+ * for this product, so it is the install.
  *
  * ```ts
- * // instrumentation.ts
- * import { createInstrumentation } from "@micaforge/sdk-server/next";
+ * // proxy.ts
+ * import { Micaforge } from "@micaforge/sdk-server";
+ * import { createMiddleware } from "@micaforge/sdk-server/next";
  *
- * export const { register, client: micaforge } = createInstrumentation({
+ * const micaforge = new Micaforge({
  *   host: process.env.MICAFORGE_HOST!,
  *   siteId: Number(process.env.MICAFORGE_SITE_ID),
  *   ingestKey: process.env.MICAFORGE_INGEST_KEY!,
  * });
+ *
+ * export const proxy = createMiddleware(micaforge, { humans: false });
+ * export const config = { matcher: ["/((?!_next/|favicon.ico).*)"] };
  * ```
  *
- * ```ts
- * // middleware.ts
- * import { createMiddleware } from "@micaforge/sdk-server/next";
- * import { micaforge } from "./instrumentation";
+ * Before Next.js 16 the file is `middleware.ts`, the export is `middleware`, and `config`
+ * needs `runtime: "nodejs"`: signing is HMAC-SHA256 through `node:crypto`, which the Edge
+ * runtime does not have.
  *
- * export const middleware = createMiddleware(micaforge, {
- *   exclude: ["/_next/**", "/favicon.ico"],
- * });
- *
- * // Signing is HMAC-SHA256 through `node:crypto`, which the Edge runtime does not
- * // have. Middleware must run on Node.
- * export const config = { runtime: "nodejs", matcher: ["/((?!_next/static).*)"] };
- * ```
+ * **The instrumentation hook** records nothing. It builds the client once per server
+ * process and sends its last batch when that process stops.
  *
  * # If you cannot run middleware on Node
  *

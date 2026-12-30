@@ -1,0 +1,143 @@
+---
+/** Every AI crawler that the server names, with its purpose and how many large sites block it. */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import CodeBlock from "../../components/CodeBlock.astro";
+import Prose from "../../components/Prose.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import {
+  CRAWLERS_HREF,
+  type CrawlerKind,
+  KINDS,
+  SURVEY,
+  SURVEY_HREF,
+  aiCrawlers,
+  byBlocks,
+  count,
+  crawlerHref,
+  share,
+} from "../../lib/crawlers";
+import { breadcrumbNode, collectionNode, faqNode, graph } from "../../lib/schema";
+import "../../styles/reference.css";
+
+const entries = byBlocks(await getCollection("crawlers"));
+const crawlers = aiCrawlers(entries);
+
+const title = "AI crawler list: user agents and robots.txt · Micaforge";
+const description =
+  "GPTBot, ClaudeBot, PerplexityBot and the other AI crawlers: who runs each one, what it is for, its robots.txt name and how many large sites block it.";
+const trail = [{ name: "AI crawlers", href: CRAWLERS_HREF }];
+const names = (kind: CrawlerKind) => entries.filter((e) => e.data.kind === kind).map((e) => e.data.name);
+
+const FAQ = [
+  {
+    q: "Which AI crawlers should I block?",
+    a: "Decide by purpose. A block of the training crawlers keeps your text out of future models and costs no readers. A block of the search and user fetchers takes your site out of the answers that can send people to you.",
+  },
+  {
+    q: "Do AI crawlers follow robots.txt?",
+    a: "The crawlers that work on their own mostly do, by their operators' own statements. Fetchers that open a page for a waiting person often do not: OpenAI, Perplexity and Meta say that robots.txt may not apply to theirs.",
+  },
+  {
+    q: "How do I see which AI crawlers visit my site?",
+    a: "Look in your server log, or in the log of your CDN. Crawlers do not run JavaScript, so a script-based analytics tool does not see them.",
+  },
+  {
+    q: "How do I know that a crawler is real?",
+    a: "Compare its IP address with the list that its operator publishes. OpenAI, Anthropic, Perplexity, Amazon, Common Crawl, Mistral and DuckDuckGo have one. ByteDance and Meta give none on their crawler pages.",
+  },
+];
+const jsonLd = graph(
+  collectionNode({
+    path: CRAWLERS_HREF,
+    name: "AI crawlers",
+    description,
+    items: entries.map((e) => ({ name: e.data.name, href: crawlerHref(e.id) })),
+  }),
+  faqNode(CRAWLERS_HREF, FAQ),
+  breadcrumbNode(CRAWLERS_HREF, trail),
+);
+const training = `${names("training").map((n) => `User-agent: ${n}`).join("\n")}\n${names("control").map((n) => `User-agent: ${n}`).join("\n")}\nDisallow: /`;
+---
+
+<Base title={title} description={description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+
+  <main id="main">
+    <article class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">AI crawlers, one by one</h1>
+        <p class="mf-doc__lede">
+          Each AI company runs several crawlers with different jobs, and robots.txt has a name for each. The last column is
+          the share of {count(SURVEY.files)} large sites that <a href={SURVEY_HREF}>block it by name</a>.
+        </p>
+      </header>
+
+      <div class="ref-scroll" tabindex="0" role="region" aria-label="AI crawlers">
+        <table class="ref-table">
+          <thead>
+            <tr>
+              <th scope="col">Name in robots.txt</th>
+              <th scope="col">Operator</th>
+              <th scope="col">Purpose</th>
+              <th scope="col">IP list</th>
+              <th scope="col" class="is-num">Blocked by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {crawlers.map((c) => (
+              <tr>
+                <th scope="row">{c.href ? <a href={c.href}>{c.token}</a> : c.token}</th>
+                <td>{c.operator}</td>
+                <td>{c.label}</td>
+                <td>{c.kind === "control" ? "Not needed" : c.ranges ? "Published" : "None"}</td>
+                <td class="is-num">{share(c.blockedByName)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <Prose class="ref-body">
+        <h2>What the four purposes mean</h2>
+        <dl>
+          {Object.entries(KINDS).map(([kind, { label, gloss }]) => (
+            <>
+              <dt>{label}</dt>
+              <dd>{gloss} {names(kind as CrawlerKind).join(", ")}.</dd>
+            </>
+          ))}
+        </dl>
+        <h2>Block the training crawlers, keep the rest</h2>
+        <p>
+          This robots.txt group names every training crawler and training setting with a page here. Search crawlers and user
+          fetchers stay allowed, so AI answers can still link to you.
+        </p>
+        <CodeBlock><code class="language-txt" set:text={training} /></CodeBlock>
+        <p>
+          For another mix, use the <a href="/tools/robots-txt-generator/">robots.txt generator</a>. The guide to{" "}
+          <a href="/docs/guides/block-ai-crawlers/">blocking AI crawlers</a> shows how to check that they obeyed.
+        </p>
+        <h2>Questions</h2>
+        {FAQ.map((f) => (
+          <>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </>
+        ))}
+      </Prose>
+
+      <div class="mf-next">
+        <a class="mf-cta" href="/app/">Count crawlers on your site</a>
+        <a class="mf-link" href="/tools/ai-crawler-log-analyzer/">Check a server log</a>
+        <a class="mf-link" href="/docs/guides/see-ai-crawlers/">How to see AI crawlers</a>
+      </div>
+    </article>
+  </main>
+
+  <SiteFooter />
+</Base>

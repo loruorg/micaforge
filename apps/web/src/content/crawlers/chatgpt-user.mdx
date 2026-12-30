@@ -1,0 +1,53 @@
+---
+name: "ChatGPT-User"
+operator: "OpenAI"
+kind: user
+title: "ChatGPT-User: what it is and how to block it"
+description: "ChatGPT-User opens a page because a person asked ChatGPT about it. Its user agent, its IP ranges, and why robots.txt may not stop it."
+answer: "ChatGPT-User fetches a page when a person asks ChatGPT something that needs it, or when a custom GPT does. It does not crawl on its own, and OpenAI says that robots.txt rules may not apply to it."
+userAgents:
+  - "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+ranges: "https://openai.com/chatgpt-user.json"
+docs: "https://developers.openai.com/api/docs/bots"
+robots: "Not always: a person started the request"
+effect: "ChatGPT may still open the page for a user. Only your server or firewall can refuse the request."
+related: [claude-user, perplexity-user, oai-searchbot]
+faq:
+  - q: "Is a ChatGPT-User request a visitor?"
+    a: "No. It is a program that reads the page for a person who stays in ChatGPT. If that person clicks the link, a second request comes from their browser, with chatgpt.com as the referrer."
+  - q: "Does ChatGPT-User decide if I am in ChatGPT search?"
+    a: "No. OpenAI says to use OAI-SearchBot in robots.txt for that."
+  - q: "Does it collect pages for training?"
+    a: "OpenAI describes it as a fetcher for user actions, and names GPTBot as the crawler for training."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## The closest thing to a reader
+
+Each ChatGPT-User request stands for a question that somebody asked at that moment. The pages it
+opens are the ones that ChatGPT thought could answer. Look at them first when you want to know what
+people ask an assistant about your product.
+
+## Blocking it needs a server rule
+
+Because a person starts each request, a `Disallow` line is only a wish here. To refuse the requests,
+match the name at your server. This nginx rule answers 403:
+
+```nginx
+if ($http_user_agent ~* "ChatGPT-User") {
+  return 403;
+}
+```
+
+Think about the person first. They asked about your page, and a 403 sends them to another source.
+
+## User fetchers do not all follow robots.txt
+
+| Fetcher | What its operator says |
+| --- | --- |
+| ChatGPT-User | robots.txt rules may not apply |
+| [Claude-User](/ai-crawlers/claude-user/) | Follows robots.txt |
+| [Perplexity-User](/ai-crawlers/perplexity-user/) | Generally ignores robots.txt |
+| meta-externalfetcher | May bypass robots.txt |
+| Amzn-User | May not follow all robots.txt directives |

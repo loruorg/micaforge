@@ -12,7 +12,9 @@ server for a middleware either. Vercel can send its request log to an address yo
 This is a log drain: Vercel posts its logs to Micaforge, and Micaforge records the AI
 crawler requests in them.
 
-Nothing changes in the site's code. Log drains need a Vercel Pro or Enterprise plan.
+Nothing changes in the site's code. Log drains need a Vercel Pro or Enterprise plan. On the Hobby
+plan, a Next.js site can report from its own proxy file:
+[the middlewares](/docs/agents/shipping-server-logs/#the-middlewares).
 
 ## 1. Create the drain in Micaforge
 

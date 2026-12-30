@@ -41,6 +41,7 @@
 /register           /app/                                  302
 /dashboard          /app/                                  302
 /llms-full.txt      /llms.txt                              301
+/.well-known/llms.txt /llms.txt                            301
 # The changelog page is gone.
 /changelog   /   301
 /changelog/  /   301

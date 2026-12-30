@@ -1,0 +1,45 @@
+---
+name: "PerplexityBot"
+operator: "Perplexity"
+kind: search
+title: "PerplexityBot user agent and IP ranges"
+description: "PerplexityBot builds the search index of Perplexity. Its user agent, its IP range file, robots.txt rules, and how to let it through a firewall."
+answer: "PerplexityBot finds and links websites in the search results of Perplexity. Perplexity says that it does not use this crawler to collect content for AI foundation models."
+userAgents:
+  - "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"
+ranges: "https://www.perplexity.ai/perplexitybot.json"
+docs: "https://docs.perplexity.ai/docs/resources/perplexity-crawlers"
+robots: "Yes"
+effect: "Your pages can drop out of the search results on Perplexity. A change can take up to 24 hours."
+related: [perplexity-user, oai-searchbot, claude-searchbot]
+faq:
+  - q: "Does PerplexityBot train AI models?"
+    a: "Perplexity says no. Its documentation describes the crawler as a way to surface and link websites in search results."
+  - q: "Why does PerplexityBot get a 403 from my site?"
+    a: "A firewall or a bot setting often answers before your server does. Allow the name together with the published IP ranges."
+  - q: "Does Perplexity send visitors?"
+    a: "It links its sources, so readers can click through. Those visits have perplexity.ai as the referrer."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Let it through Cloudflare or AWS
+
+Perplexity asks site owners to match two things together: the user agent and the published IP
+range. A rule on the name alone also lets in every scraper that copies it.
+
+On Cloudflare, make a custom rule with the action Skip, and place it above the rules that block or
+challenge:
+
+```txt
+(http.user_agent contains "PerplexityBot" and ip.src in {<ranges from perplexitybot.json>})
+```
+
+Cloudflare's Bot Fight Mode cannot be skipped by a custom rule. If it is on, it can still challenge
+PerplexityBot. On AWS WAF, use an IP set and a string match on the user agent, joined with AND, and
+give the rule a lower priority number than your block rules.
+
+## Two crawlers with separate ranges
+
+PerplexityBot and [Perplexity-User](/ai-crawlers/perplexity-user/) have one range file each. Check a
+request against the file of the name that it uses.

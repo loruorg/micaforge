@@ -1,0 +1,58 @@
+/* The free tools: a grey surface with white fields on it, and the result below. */
+.tool { margin-top: var(--mf-12); padding: var(--mf-6); background: var(--mf-ground-3); border-radius: var(--mf-r-lg); }
+.tool__form { display: grid; gap: var(--mf-5); }
+.tool__row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--mf-3); }
+.tool__row > .tool__field { flex: 1 1 16rem; }
+.tool__grid { display: grid; gap: var(--mf-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.tool__field { display: grid; gap: var(--mf-2); min-width: 0; }
+.tool__field > span, .tool__legend { font-size: var(--mf-t-sm); font-weight: 500; color: var(--mf-ink); }
+.tool__field > small { font-size: var(--mf-t-xs); color: var(--mf-ink-3); }
+.tool :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--mf-2) var(--mf-3);
+  font: inherit;
+  /* 16px: iOS zooms the page into a smaller field. */
+  font-size: 1rem;
+  color: var(--mf-ink);
+  background: var(--mf-well);
+  border: 1px solid var(--mf-rule-strong);
+  border-radius: var(--mf-r-sm);
+}
+.tool textarea { min-height: 11rem; font-family: var(--mf-font-data); font-size: max(1rem, var(--mf-t-sm)); line-height: 1.55; resize: vertical; }
+.tool :is(input, textarea):focus-visible { outline: none; border-color: var(--mf-blue); box-shadow: 0 0 0 3px var(--mf-blue-wash); }
+.tool :is([type="checkbox"], [type="radio"]) { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--mf-ink-strong); }
+.tool [type="file"] { font: inherit; font-size: var(--mf-t-sm); max-width: 100%; }
+
+.tool .mf-cta--ghost { background: var(--mf-well); }
+.tool .mf-cta--ghost:hover { background: var(--mf-rule); }
+.tool .tool__drop .mf-cta--ghost { background: var(--mf-ground-3); }
+
+.tool__set { min-width: 0; margin: 0; padding: 0; border: 0; }
+.tool__set > legend { padding: 0; margin-bottom: var(--mf-3); }
+.tool__checks { display: grid; gap: 0 var(--mf-6); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.tool__check { display: flex; align-items: center; gap: var(--mf-3); min-height: 36px; font-size: var(--mf-t-base); color: var(--mf-ink); overflow-wrap: anywhere; }
+.tool__check small { color: var(--mf-ink-3); }
+
+.tool__drop { display: grid; justify-items: start; gap: var(--mf-3); padding: var(--mf-6); background: var(--mf-well); border-radius: var(--mf-r-md); }
+.tool__drop[data-over] { box-shadow: 0 0 0 3px var(--mf-blue-wash), inset 0 0 0 1px var(--mf-blue); }
+
+.tool__out { margin-top: var(--mf-6); }
+.tool__out:empty { display: none; }
+.tool__out > * + * { margin-top: var(--mf-5); }
+.tool__out h2 { font-size: var(--mf-t-lg); font-weight: 600; color: var(--mf-ink); }
+.tool__say { font-size: var(--mf-t-md); color: var(--mf-ink); }
+.tool__note { font-size: var(--mf-t-sm); color: var(--mf-ink-2); }
+.tool__error { font-size: var(--mf-t-base); color: var(--mf-danger-deep); }
+.tool__text { overflow-x: auto; margin: 0; padding: var(--mf-4); font-family: var(--mf-font-data); font-size: var(--mf-t-sm); line-height: 1.6; color: var(--mf-ink); background: var(--mf-well); border-radius: var(--mf-r-md); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.tool .ref-scroll { margin-top: var(--mf-5); padding: var(--mf-3); background: var(--mf-well); border-radius: var(--mf-r-md); }
+.tool .ref-table { min-width: 34rem; font-size: var(--mf-t-sm); }
+.tool code { font-family: var(--mf-font-data); font-size: 0.92em; overflow-wrap: anywhere; }
+.tool [data-verdict="allowed"] { color: var(--mf-success); font-weight: 500; }
+.tool [data-verdict="blocked"] { color: var(--mf-danger-deep); font-weight: 500; }
+.tool [data-verdict="partly"] { color: var(--mf-ink); font-weight: 500; }
+
+@media (max-width: 700px) {
+  .tool { padding: var(--mf-4); }
+}

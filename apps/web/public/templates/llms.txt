@@ -1,0 +1,19 @@
+# Name of your site
+
+> One sentence: what it is, and for whom.
+
+- Price: the first price, and whether there is a free plan
+- Contact: hello@example.com
+
+## Start here
+
+- [Quickstart](https://example.com/docs/quickstart): Install and send the first request
+- [Pricing](https://example.com/pricing): Plans and limits
+
+## Reference
+
+- [API](https://example.com/docs/api): Every endpoint with an example
+
+## Optional
+
+- [About](https://example.com/about): The company and the licence

@@ -1,0 +1,45 @@
+---
+name: "MistralAI-User"
+operator: "Mistral AI"
+kind: user
+title: "MistralAI-User and Mistral's other crawlers"
+description: "Mistral has three crawlers: MistralAI-User, MistralAI-Index and MistralAI-Training. Their user agents, jobs and robots.txt names."
+answer: "MistralAI-User opens a page when a person asks Vibe, Mistral's assistant, a question. Mistral has two more crawlers, MistralAI-Index for search and MistralAI-Training for training, and robots.txt has a name for each."
+userAgents:
+  - "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)"
+ranges: "https://mistral.ai/mistralai-user-ips.json"
+docs: "https://docs.mistral.ai/robots"
+robots: "Yes: Mistral names it as the setting for user requests"
+effect: "Vibe does not open your pages for a user. Search and training are separate names."
+related: [chatgpt-user, claude-user, duckassistbot]
+faq:
+  - q: "Does MistralAI-User collect training data?"
+    a: "Mistral says no: it is not used for automatic crawling, nor to crawl content for AI training. MistralAI-Training does that."
+  - q: "How do I block all of Mistral?"
+    a: "Write all three names, each on its own User-agent line, above one Disallow."
+  - q: "Does Mistral link to its sources?"
+    a: "Mistral says that MistralAI-User helps answer the question and includes a link to the source."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Three names, three decisions
+
+| Name | Job | Training |
+| --- | --- | --- |
+| MistralAI-User | Opens a page for a question in Vibe | No |
+| MistralAI-Index | Indexes pages for Mistral search | No |
+| MistralAI-Training | Builds training datasets | Yes |
+
+Older robots.txt files name only MistralAI-User. If yours does, training is not covered. To refuse
+training and stay in the answers:
+
+```txt
+User-agent: MistralAI-Training
+Disallow: /
+```
+
+## Two range files
+
+Mistral publishes the IP addresses of MistralAI-User and MistralAI-Index as JSON. Its page lists no
+file for MistralAI-Training, so a request with that name cannot be checked by address.

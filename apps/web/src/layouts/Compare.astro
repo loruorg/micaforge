@@ -9,7 +9,7 @@ import Prose from "../components/Prose.astro";
 import FactTable from "../components/FactTable.astro";
 import { TITLE_SUFFIX } from "../content.config";
 import { COMPETITORS, fill } from "../lib/facts";
-import { isoDay, longDay } from "../lib/docs";
+import { isoDay } from "../lib/docs";
 import { articleNode, breadcrumbNode, faqNode, graph } from "../lib/schema";
 import { compareHref } from "../lib/compare";
 
@@ -53,7 +53,6 @@ const sources = data.tools.flatMap((id) => COMPETITORS[id].sources.map((url) => 
         <h1 class="mf-doc__title">{data.h1}</h1>
         <p class="mf-doc__lede">{fill(data.answer)}</p>
         <div class="mf-doc__meta">
-          <span>Updated <time datetime={isoDay(data.updated)}>{longDay(data.updated)}</time></span>
           <span>Written by Micaforge, one of the tools compared</span>
         </div>
       </header>

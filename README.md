@@ -55,8 +55,8 @@ channel attribution, UTM campaigns, geography down to city, device, browser and 
 events with JSON properties, goals, funnels, user journeys, retention cohorts, session
 replay, error tracking, Core Web Vitals. Per-visitor profiles, `identify()`, saved segments,
 custom dashboards, feature flags and A/B experiments. Organisations, teams, roles, public
-and private shared dashboards and README badges, an API with keys, CSV and PDF export, GA4
-and Plausible imports, scheduled reports and alerts.
+and private shared dashboards and README badges, an API with keys, CSV and PDF export, imports
+from Google Analytics, Plausible, Umami, PostHog and Simple Analytics, scheduled reports and alerts.
 
 ### AI traffic
 
@@ -189,8 +189,8 @@ is over 3 KB gzipped. Beside it: [`packages/nuxt`](packages/nuxt),
 [`packages/astro`](packages/astro) and [`packages/docusaurus`](packages/docusaurus), which add
 the tag to those frameworks;
 [`packages/sdk-swift`](packages/sdk-swift), the Swift SDK for Apple platforms, which Swift
-Package Manager adds from this repository's URL through the root `Package.swift`; [`packages/cli`](packages/cli), the command that sets a site up from a terminal or a
-coding agent; and [`packages/devtools`](packages/devtools), a development overlay that shows what the tracker
+Package Manager adds from this repository's URL through the root `Package.swift`; and
+[`packages/devtools`](packages/devtools), a development overlay that shows what the tracker
 sends and why it did not send the rest.
 
 Full schemas, the API surface and the route map are in

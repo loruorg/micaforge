@@ -57,8 +57,10 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
+use lettre::message::header::{HeaderName, HeaderValue};
 use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::AsyncSmtpTransport;
 use lettre::{AsyncTransport, Message, Tokio1Executor};
@@ -127,6 +129,20 @@ struct CloudflareMessage<'a> {
     subject: &'a str,
     text: &'a str,
     html: &'a str,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    headers: BTreeMap<&'static str, String>,
+}
+
+/// The two headers of a message that a person may refuse (RFC 8058): the mail
+/// client shows its own unsubscribe button and posts to `address`.
+fn unsubscribe_headers(address: &str) -> [(&'static str, String); 2] {
+    [
+        ("List-Unsubscribe", format!("<{address}>")),
+        (
+            "List-Unsubscribe-Post",
+            "List-Unsubscribe=One-Click".to_string(),
+        ),
+    ]
 }
 
 /// The envelope every Cloudflare API answer is wrapped in. Only the two fields
@@ -236,6 +252,24 @@ impl Mailer {
     /// fails. A caller running inside a job should treat the second as
     /// retryable and the first as permanent.
     pub async fn send(&self, to: &str, subject: &str, html: &str, text: &str) -> Result<()> {
+        self.deliver(to, subject, html, text, None).await
+    }
+
+    /// [`Mailer::send`], with the address that unsubscribes the reader when the
+    /// message is one that a person may refuse.
+    async fn deliver(
+        &self,
+        to: &str,
+        subject: &str,
+        html: &str,
+        text: &str,
+        unsubscribe: Option<&str>,
+    ) -> Result<()> {
+        let headers: BTreeMap<&'static str, String> = unsubscribe
+            .map(unsubscribe_headers)
+            .into_iter()
+            .flatten()
+            .collect();
         let recipient: Mailbox = to
             .trim()
             .parse()
@@ -265,6 +299,7 @@ impl Mailer {
                         subject: &ascii_subject(subject),
                         text,
                         html,
+                        headers,
                     })
                     .await
             }
@@ -276,7 +311,7 @@ impl Mailer {
                     Error::Internal(format!("mail from address became invalid: {e}"))
                 })?;
 
-                let message = Message::builder()
+                let mut message = Message::builder()
                     .from(sender)
                     .to(recipient)
                     .subject(subject)
@@ -285,6 +320,12 @@ impl Mailer {
                         html.to_string(),
                     ))
                     .map_err(|e| Error::Internal(format!("could not build message: {e}")))?;
+                for (name, value) in headers {
+                    message.headers_mut().insert_raw(HeaderValue::new(
+                        HeaderName::new_from_ascii_str(name),
+                        value,
+                    ));
+                }
 
                 transport
                     .send(message)
@@ -386,6 +427,13 @@ impl Mailer {
     /// Send the notice that the time paid for in advance ends soon.
     pub async fn send_prepaid_ending(&self, to: &str, ending: &templates::Prepaid) -> Result<()> {
         self.dispatch(to, templates::prepaid_ending(&self.base_url, ending))
+            .await
+    }
+
+    /// Help the owner of a new account that has no data yet.
+    pub async fn send_setup_help(&self, to: &str, help: &templates::SetupHelp) -> Result<()> {
+        let r = templates::setup_help(&self.base_url, help);
+        self.deliver(to, &r.subject, &r.html, &r.text, Some(&help.unsubscribe))
             .await
     }
 

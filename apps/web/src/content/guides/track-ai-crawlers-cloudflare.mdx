@@ -18,6 +18,9 @@ small Pages middleware that reports each AI crawler fetch to Micaforge after the
 has gone out, and the same code as a Worker for a site on any other origin. You need a
 Micaforge site and a Cloudflare account with the site's project or domain in it.
 
+For a site on any other host with its domain on Cloudflare, the
+[Micaforge Worker](/integrations/cloudflare/) is quicker: you deploy it from a form and add no code.
+
 The middleware has no dependencies. It signs with Web Crypto, so it needs no
 `nodejs_compat` flag. micaforge.com reports its own crawlers this way.
 

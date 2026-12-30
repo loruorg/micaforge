@@ -1,0 +1,43 @@
+---
+name: "Agencies"
+title: "Web analytics for agencies and freelancers"
+h1: "Analytics for agencies with many client sites"
+description: "One dashboard for all client sites, private links with a password for each client, email reports, and an AI traffic number that clients ask about."
+answer: "Keep every client site in one organisation, give each client a private link to their own numbers, and answer the new question in the meeting: what does AI do with our site?"
+order: 5
+shot:
+  file: "sources"
+  alt: "The Sources screen: visitors by channel with AI answers next to search, direct, social, referral and email"
+  caption: "AI answers stand next to search in the client report."
+faq:
+  - q: "How many sites can one account have?"
+    a: "10 on Starter, 50 on Growth and no limit on Business. The free plan has two."
+  - q: "Do clients need an account?"
+    a: "No. A private link opens the screens that you tick. It can have a password and an end date."
+  - q: "Can I bring the history of a client?"
+    a: "Yes. Micaforge imports from Google Analytics, Plausible, Umami, PostHog and Simple Analytics."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## One link for each client
+
+A [private link](/docs/dashboard/sharing/) carries only the screens that you choose, for example the
+dashboard, the sources and the AI crawlers. The client sees no settings and no other site. Revoke the link
+when the contract ends, and it stops at once.
+
+## The monthly report writes itself
+
+Scheduled reports go out by email or to a chat channel. [Insights](/docs/dashboard/insights/) opens a note when
+a number moves more than usual, with the likely cause, so you can write to the client before the client writes
+to you. For your own template, read the numbers from the [Stats API](/docs/api/stats-api/) or as CSV.
+
+## A new service to offer: the AI check
+
+Three steps make a short audit that most clients have never seen:
+
+1. Run the site through the [AI crawler checker](/tools/robots-txt-checker/). Many files block a crawler that
+   the client wants, or name one that no longer exists.
+2. Drop a week of server logs into the [log analyzer](/tools/ai-crawler-log-analyzer/). It works in the
+   browser, so the client's data stays on your computer.
+3. Add the tag and the crawler feed, and show after a month which pages AI read and how many people it sent.

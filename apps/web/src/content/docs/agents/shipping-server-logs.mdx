@@ -59,7 +59,7 @@ Useful flags:
 | Flag | What it does |
 | --- | --- |
 | `--format auto\|combined\|common\|json` | Sniffed from the first readable line by default. |
-| `--hostname docs.example.com` | Files hits under a host when the format has no host field. |
+| `--hostname docs.example.com` | The host of the hits, when the format has no host field. Without it they count for the site's own domain. |
 | `--exclude '/assets/**'` | Repeatable. `*` is one segment, `**` any depth. |
 | `--methods GET,HEAD` | A crawl is a read. Pass an empty list to report every method. |
 | `--no-follow` | Read to the end, ship, exit. The mode for cron and backfills. |
@@ -155,15 +155,25 @@ app.use("*", micaforgeHono(micaforge));
 ```
 
 ```ts
-// Next.js, in instrumentation.ts
-import { createInstrumentation } from "@micaforge/sdk-server/next";
+// Next.js 16 and later: proxy.ts, beside the app folder
+import { Micaforge } from "@micaforge/sdk-server";
+import { createMiddleware } from "@micaforge/sdk-server/next";
 
-export const { register, client: micaforge } = createInstrumentation({
+const micaforge = new Micaforge({
   host: process.env.MICAFORGE_HOST!,
   siteId: 1,
   ingestKey: process.env.MICAFORGE_INGEST_KEY!,
 });
+
+// People are counted by the browser tracker.
+export const proxy = createMiddleware(micaforge, { humans: false });
+
+export const config = { matcher: ["/((?!_next/|favicon.ico).*)"] };
 ```
+
+In Next.js 15 the file is `middleware.ts`, the export is `middleware`, and `config` also needs
+`runtime: "nodejs"`, because signing uses `node:crypto`. If you have a proxy of your own, call the
+function that `createMiddleware` returns with its `request` and `event`, then return your response.
 
 The package is safe to mount in a request path:
 

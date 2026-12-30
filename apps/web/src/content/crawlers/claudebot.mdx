@@ -1,0 +1,52 @@
+---
+name: "ClaudeBot"
+operator: "Anthropic"
+kind: training
+title: "ClaudeBot user agent, IP ranges and robots.txt"
+description: "ClaudeBot is Anthropic's training crawler. Its user agent, IP range file, robots.txt and Crawl-delay rules, and why anthropic-ai rules are out of date."
+answer: "ClaudeBot collects public web pages that may be used to train Anthropic's Claude models. It follows robots.txt and also reads Crawl-delay."
+userAgents:
+  - "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)"
+ranges: "https://claude.com/crawling/bots.json"
+docs: "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+robots: "Yes, and Crawl-delay"
+effect: "Anthropic leaves the future content of your site out of its training datasets."
+related: [claude-user, claude-searchbot, gptbot, ccbot]
+faq:
+  - q: "I block anthropic-ai. Is that enough?"
+    a: "No. Anthropic's page names ClaudeBot, Claude-User and Claude-SearchBot. A rule for anthropic-ai or Claude-Web does not name any of them."
+  - q: "Does a block of ClaudeBot keep my site out of Claude's answers?"
+    a: "No. Claude-SearchBot and Claude-User fetch pages for answers, and each has its own rule."
+  - q: "ClaudeBot sends too many requests. What can I do?"
+    a: "Add a Crawl-delay line for ClaudeBot. Anthropic supports it, although it is not part of the robots.txt standard."
+published: 2026-12-30
+updated: 2026-12-30
+---
+
+## Slow it down instead of blocking it
+
+Anthropic is one of the few operators that read `Crawl-delay`. This asks ClaudeBot to wait between
+two requests:
+
+```txt
+User-agent: ClaudeBot
+Crawl-delay: 1
+```
+
+## Rules for the old names do nothing
+
+Many robots.txt files still name `anthropic-ai` and `Claude-Web`. Anthropic's current page lists three
+names: ClaudeBot, Claude-User and Claude-SearchBot. In [our survey](/research/ai-crawlers-robots-txt/),
+704 sites block at least one of the old names, and 60 of them leave ClaudeBot open.
+
+## Do not block the IP addresses
+
+Anthropic publishes its addresses so that you can recognise its crawlers. For an opt-out it asks for
+a robots.txt rule: a crawler with a blocked address cannot read your robots.txt. Each subdomain
+needs its own file.
+
+## The general "no AI training" signal
+
+Since 30 October 2026 Anthropic also reads a machine-readable preference about AI training, based on
+a draft from an IETF working group. A rule that names ClaudeBot comes first. The general signal
+counts only when your file does not mention ClaudeBot.

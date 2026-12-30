@@ -1,0 +1,37 @@
+---
+/** The free tools. */
+import { TITLE_SUFFIX } from "../../content.config";
+import LinkList from "../../components/LinkList.astro";
+import Base from "../../layouts/Base.astro";
+import { breadcrumbNode, collectionNode, graph } from "../../lib/schema";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import { TOOLS, TOOLS_HREF, toolHref } from "../../lib/tools";
+
+const title = "Free tools for AI crawlers and campaigns";
+const description =
+  "Free tools without a sign-up: check which AI crawlers may read a site, analyze a server log, write robots.txt and llms.txt, and tag campaign links.";
+const trail = [{ name: "Free tools", href: TOOLS_HREF }];
+const items = TOOLS.map((t) => ({ href: toolHref(t.id), title: t.name, text: t.description }));
+const jsonLd = graph(
+  collectionNode({ path: TOOLS_HREF, name: title, description, items: items.map((i) => ({ name: i.title, href: i.href })) }),
+  breadcrumbNode(TOOLS_HREF, trail),
+);
+---
+
+<Base title={`${title}${TITLE_SUFFIX}`} description={description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+  <main id="main">
+    <div class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">Free tools</h1>
+        <p class="mf-doc__lede">They run in your browser, and none of them needs an account.</p>
+      </header>
+      <LinkList items={items} />
+    </div>
+  </main>
+  <SiteFooter />
+</Base>

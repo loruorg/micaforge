@@ -36,6 +36,7 @@ import {
   SpecRow,
   Status,
   TextInput,
+  Toggle,
   errText,
 } from "./SettingsLayout";
 import { SignInMethods } from "./SignInMethods";
@@ -94,6 +95,16 @@ export function AccountSettings() {
       setName(null);
       setAvatar(null);
     },
+  });
+
+  /* help email ---------------------------------------------------------- */
+  const mail = useQuery({
+    queryKey: ["account", "mail"],
+    queryFn: () => api.get<{ help: boolean | null }>("/api/mail/preferences").then((r) => r.data),
+  });
+  const saveMail = useMutation({
+    mutationFn: (help: boolean) => api.patch<{ help: boolean }>("/api/mail/preferences", { help }),
+    onSuccess: (r) => qc.setQueryData(["account", "mail"], r.data),
   });
 
   /* two-factor ---------------------------------------------------------- */
@@ -246,6 +257,26 @@ export function AccountSettings() {
           )}
         </QueryState>
       </Panel>
+
+      {typeof mail.data?.help === "boolean" ? (
+        <Panel>
+          <PanelHead title="Emails" />
+          <Spec>
+            <SpecRow
+              name="Help emails"
+              hint="One email when a new account has no data after three days. Sign-in codes, receipts, invitations, reports and alerts do not depend on this."
+            >
+              <Toggle
+                label="Help emails"
+                checked={mail.data.help}
+                disabled={saveMail.isPending}
+                onChange={(help) => saveMail.mutate(help)}
+              />
+              <Result action={saveMail} done="Saved." />
+            </SpecRow>
+          </Spec>
+        </Panel>
+      ) : null}
 
       <Panel>
         <PanelHead

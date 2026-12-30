@@ -12,12 +12,30 @@ import { Mark, IconChevron, IconOut } from "./react/icons.tsx";
 
 const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
 
-const COMPARE = [
-  { href: "/vs/google-analytics/", label: "vs Google Analytics" },
-  { href: "/vs/plausible/", label: "vs Plausible" },
-  { href: "/vs/umami/", label: "vs Umami" },
-  { href: "/vs/posthog/", label: "vs PostHog" },
-  { href: "/compare/", label: "All comparisons" },
+/** The drawer has no room for a heading above each list, so its labels stand alone. */
+const MENUS: { label: string; links: { href: string; label: string; drawer?: string }[] }[] = [
+  {
+    label: "Resources",
+    links: [
+      { href: "/ai-crawlers/", label: "AI crawlers" },
+      { href: "/tools/", label: "Free tools" },
+      { href: "/use-cases/", label: "Use cases" },
+      { href: "/integrations/", label: "Integrations" },
+      { href: "/docs/guides/", label: "Guides" },
+      { href: "/templates/", label: "Templates" },
+      { href: "https://blog.micaforge.com/", label: "Blog" },
+    ],
+  },
+  {
+    label: "Compare",
+    links: [
+      { href: "/vs/google-analytics/", label: "vs Google Analytics", drawer: "Micaforge vs Google Analytics" },
+      { href: "/vs/plausible/", label: "vs Plausible", drawer: "Micaforge vs Plausible" },
+      { href: "/vs/umami/", label: "vs Umami", drawer: "Micaforge vs Umami" },
+      { href: "/vs/posthog/", label: "vs PostHog", drawer: "Micaforge vs PostHog" },
+      { href: "/compare/", label: "All comparisons" },
+    ],
+  },
 ];
 
 const NAV = [
@@ -30,10 +48,10 @@ const NAV = [
 
 const REPO = "https://github.com/loruorg/micaforge";
 
-/** `/docs` stays lit while any page under it is being read. */
-const within = (href: string) => !href.includes("#") && (path === href || path.startsWith(`${href}/`));
 const bare = (href: string) => href.replace(/\/$/, "");
-const inCompare = COMPARE.some((c) => path === bare(c.href));
+/** `/docs/` stays lit while any page under it is being read. */
+const within = (href: string) => href.startsWith("/") && !href.includes("#") && (path === bare(href) || path.startsWith(href));
+const isHere = (href: string) => path === bare(href);
 ---
 
 <header class="mf-head">
@@ -55,25 +73,23 @@ const inCompare = COMPARE.some((c) => path === bare(c.href));
           </a>
         ))
       }
-      <details class="mf-nav__disc" data-disc>
-        <summary class:list={["mf-nav__link", inCompare && "is-here"]}>
-          Compare
-          <IconChevron size={13} className="mf-nav__caret" />
-        </summary>
-        <div class="mf-nav__menu">
-          {
-            COMPARE.map((c) => (
-              <a
-                href={c.href}
-                class:list={[path === bare(c.href) && "is-here"]}
-                aria-current={path === bare(c.href) ? "page" : undefined}
-              >
-                {c.label}
-              </a>
-            ))
-          }
-        </div>
-      </details>
+      {
+        MENUS.map((menu) => (
+          <details class="mf-nav__disc" data-disc>
+            <summary class:list={["mf-nav__link", menu.links.some((l) => isHere(l.href)) && "is-here"]}>
+              {menu.label}
+              <IconChevron size={13} className="mf-nav__caret" />
+            </summary>
+            <div class="mf-nav__menu">
+              {menu.links.map((l) => (
+                <a href={l.href} class:list={[isHere(l.href) && "is-here"]} aria-current={isHere(l.href) ? "page" : undefined}>
+                  {l.label}
+                </a>
+              ))}
+            </div>
+          </details>
+        ))
+      }
     </nav>
 
     <div class="mf-head__acts">
@@ -96,9 +112,9 @@ const inCompare = COMPARE.some((c) => path === bare(c.href));
           <div class="mf-wrap mf-drawer__list">
             {NAV.map((n) => <a href={n.href} class:list={[within(n.href) && "is-here"]}>{n.label}</a>)}
             {
-              COMPARE.map((c) => (
-                <a href={c.href} class:list={[path === bare(c.href) && "is-here"]}>
-                  {c.label.startsWith("vs ") ? `Micaforge ${c.label}` : c.label}
+              MENUS.flatMap((menu) => menu.links).map((l) => (
+                <a href={l.href} class:list={[isHere(l.href) && "is-here"]}>
+                  {l.drawer ?? l.label}
                 </a>
               ))
             }

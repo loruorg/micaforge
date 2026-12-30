@@ -26,6 +26,8 @@
       "!/status/*"
     ]
   },
+  // Checks of other sites' robots.txt, for each visitor (`worker/robots-file.ts`).
+  "ratelimits": [{ "name": "ROBOTS_LIMIT", "namespace_id": "4001", "simple": { "limit": 20, "period": 60 } }],
   "routes": [
     { "pattern": "micaforge.com", "custom_domain": true },
     { "pattern": "www.micaforge.com", "custom_domain": true }
