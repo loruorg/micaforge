@@ -247,7 +247,12 @@ export function BillingSettings() {
 
   const billing = useQuery({
     queryKey: ["settings", "billing", orgId],
-    queryFn: () => api.get<Billing>(`/api/billing?org=${encodeURIComponent(orgId)}`).then((r) => r.data),
+    // The dashboard deploys apart from the server, so for some minutes it can
+    // read an answer from before `prepaid`.
+    queryFn: () =>
+      api
+        .get<Omit<Billing, "prepaid"> & { prepaid?: Period[] }>(`/api/billing?org=${encodeURIComponent(orgId)}`)
+        .then((r): Billing => ({ ...r.data, prepaid: r.data.prepaid ?? [] })),
     enabled: !!orgId,
   });
 
