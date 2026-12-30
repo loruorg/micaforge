@@ -44,15 +44,15 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
   {
     q: "Features held back from the self-hosted build",
     cells: [
-      { s: "yes", w: "None", n: "What a hosted build would run is what docker compose up runs." },
-      { s: "no", w: "Four", n: "Their README lists marketing funnels, ecommerce revenue goals, SSO and the sites API as unavailable in CE." },
+      { s: "yes", w: "None", n: "The hosted service and docker compose up run the same build." },
+      { s: "no", w: "Five", n: "Their docs list marketing funnels, user journeys, ecommerce revenue goals, SSO and the sites API as unavailable in CE." },
       { s: "yes", w: "None", n: "All are on sale, on different plans: funnels and revenue on Business, SSO and the sites API on Enterprise or as add-ons." },
     ],
   },
   {
     q: "Release cadence",
     cells: [
-      { s: "partial", w: "New", n: "Version 1.0.0 is the first release. The hosted service runs main, so it gets each change first." },
+      { s: "partial", w: "New", n: "The first release was in December 2026. The hosted service runs main, so it gets each change first." },
       { s: "partial", w: "Twice a year", n: "Their README calls CE a long term release, so new work reaches it late." },
       { s: "yes", w: "Continuously", n: "Their README says multiple times per week." },
     ],
@@ -70,7 +70,7 @@ const rows: { q: string; cells: [Cell, Cell, Cell] }[] = [
     cells: [
       { s: "yes", w: "Yes", n: "Channel answer_engine, beside search, social and direct." },
       { s: "yes", w: "Yes", n: "AI assistant referrals are reported as their own AI Assistants channel." },
-      { s: "yes", w: "Yes", n: "Same as the cloud service." },
+      { s: "yes", w: "Yes", n: "The same channel." },
     ],
   },
   {
@@ -205,8 +205,8 @@ const jsonLd = graph(
         </p>
         <div class="mf-doc__meta">
           <span><strong>Sourced</strong> from Plausible's README, documentation and product</span>
-          <span>Micaforge rows describe the build in this repository</span>
-          <span>Out of date? Open an issue.</span>
+          <span>Micaforge rows describe the hosted service and the self-hosted build</span>
+          <span>Out of date? <a href="https://github.com/loruorg/micaforge/issues" rel="noopener">Open an issue</a>.</span>
         </div>
       </header>
 
@@ -354,7 +354,7 @@ const jsonLd = graph(
           <p>
             Plausible's rows restate their README and their public documentation, and
             describe how their product behaves, as of December 2026. Micaforge's rows describe
-            the code in this repository. We have benchmarked neither product.
+            its published code. We have benchmarked neither product.
           </p>
         </div>
       </Prose>
@@ -380,7 +380,7 @@ const jsonLd = graph(
             <li>Your traffic is docs, a changelog, a blog or an API reference.</li>
             <li>You want to know what AI crawlers took as well as what came back.</li>
             <li>You want crawls and visits on one time axis, with one ratio per page.</li>
-            <li>You can get at your web server's access log.</li>
+            <li>You can send a server log, or run a few lines of code at your CDN.</li>
             <li>You are comfortable with new software.</li>
           </ul>
           <div class="mf-pick__foot">

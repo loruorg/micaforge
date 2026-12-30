@@ -75,4 +75,9 @@ dashboard reports it as fact.
 ## Licence
 
 The server is AGPL-3.0-only and the SDK in `packages/sdk` is MIT. A contribution
-is offered under the licence of the files it touches. There is no CLA.
+is offered under the licence of the files it touches.
+
+Before we can merge your pull request, you must agree to the
+[Contributor License Agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md): tick its box in the
+pull request description. The agreement also lets us offer Micaforge under other
+licences. You keep all rights to use your contribution in other places.

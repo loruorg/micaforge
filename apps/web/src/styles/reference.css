@@ -8,7 +8,14 @@
 .ref-ua { display: block; }
 .ref-ua + .ref-ua { margin-top: var(--mf-3); }
 .ref-body { margin-top: var(--mf-12); }
-.ref-updated { font-size: var(--mf-t-xs); color: var(--mf-ink-3); }
+/* Markdown tables and samples inside the text. */
+.ref-body table { display: block; width: 100%; max-width: 48rem; margin: var(--mf-6) 0; overflow-x: auto; border-collapse: collapse; font-size: var(--mf-t-base); }
+.ref-body :is(th, td) { padding: var(--mf-2) var(--mf-6) var(--mf-2) 0; text-align: left; vertical-align: top; color: var(--mf-ink-2); }
+.ref-body thead th { font-size: var(--mf-t-xs); font-weight: 500; color: var(--mf-ink-3); white-space: nowrap; }
+.ref-body tbody td:first-child { color: var(--mf-ink); }
+.ref-body .mf-code { margin: var(--mf-6) 0; }
+.ref-body .mf-code__pre { margin: 0; padding: var(--mf-2) var(--mf-4) var(--mf-4); background: none; }
+.ref-body dl { margin: var(--mf-5) 0; }
 
 .ref-scroll { margin-top: var(--mf-12); overflow-x: auto; }
 .ref-table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: var(--mf-t-base); }

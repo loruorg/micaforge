@@ -365,6 +365,11 @@ async fn authenticate_oauth_request(
     })
 }
 
+/// The `401` for a request with no credential: a person reads it in the
+/// dashboard, a program in its log.
+const NO_CREDENTIAL: &str = "sign in, or send an API key as `Authorization: Bearer mfg_...`. \
+     A key comes from Settings, API keys: https://micaforge.com/docs/api/authentication.md";
+
 /// Resolve the `mf_session` cookie to an account.
 ///
 /// The stored value is a SHA-256 digest of the token, so a Postgres dump yields
@@ -376,7 +381,7 @@ async fn authenticate_session(parts: &mut Parts, state: &AppState) -> Result<Aut
         .get(SESSION_COOKIE)
         .map(|cookie| cookie.value().to_string())
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| Error::Unauthorized("sign in to continue".to_string()))?;
+        .ok_or_else(|| Error::Unauthorized(NO_CREDENTIAL.to_string()))?;
 
     let digest = micaforge_core::crypto::token_hash(&token);
     let session = sessions::find_by_token_hash(&state.pg, &digest)

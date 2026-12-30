@@ -548,6 +548,8 @@ pub fn cors(cfg: &Config) -> CorsLayer {
             HeaderName::from_static("x-micaforge-timestamp"),
             HeaderName::from_static("mcp-session-id"),
             HeaderName::from_static("mcp-protocol-version"),
+            HeaderName::from_static("mcp-method"),
+            HeaderName::from_static("mcp-name"),
         ])
         .expose_headers([
             HeaderName::from_static("x-request-id"),

@@ -41,7 +41,6 @@ const marks = [...headings, { depth: 2, slug: "related-guides", text: "Related g
   current={`guides/${entry.id}`}
   heading={entry.data.title}
   trail={guideTrail({ name: entry.data.nav, href: guideHref(entry.id) })}
-  lastUpdated={entry.data.updated}
   turn={guideNeighbours(all, entry.id)}
 >
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />

@@ -1,0 +1,58 @@
+---
+name: "Docusaurus"
+title: "Micaforge for Docusaurus"
+description: "A Docusaurus plugin for cookieless docs analytics: page views with the right titles, copied code blocks, and visits from AI answers."
+summary: "A plugin that counts docs readers, with one entry in the configuration."
+group: "site"
+order: 3
+repo: "https://github.com/loruorg/micaforge/tree/main/packages/docusaurus"
+updated: 2026-12-30
+draft: true
+---
+
+`@micaforge/docusaurus` puts the Micaforge script on every page of a Docusaurus 3 site and counts each page a reader
+opens.
+
+## Install it
+
+```sh
+npm install @micaforge/docusaurus
+```
+
+```js
+// docusaurus.config.js
+export default {
+  plugins: [["@micaforge/docusaurus", { siteKey: 1, plugins: ["track404", "copy"] }]],
+};
+```
+
+`siteKey` is the `data-site` number in **Settings > Tracking setup** in Micaforge. If you added the script to
+`scripts` before, remove it there.
+
+The tracker sends nothing from `localhost`. To test there, add `tracker: { debug: true }`.
+
+## What it counts
+
+Docusaurus changes pages in the browser. The plugin counts each new page after its title is in place, and does not
+count a jump to a heading.
+
+`track404` reports visits to missing pages with the link that led there. `copy` shows
+[which code blocks people copy](/docs/tracking/copies/), never the text.
+
+Crawlers do not run scripts. To see which docs GPTBot and ClaudeBot read, use
+[the Cloudflare Worker](/integrations/cloudflare/), [a Vercel log drain](/docs/agents/vercel-log-drains/) or
+[the access log](/docs/agents/shipping-server-logs/).
+
+## Options
+
+| Option | Default | Value |
+| --- | --- | --- |
+| `siteKey` | required | The site ID |
+| `host` | `https://api.micaforge.com` | The address of your own server |
+| `plugins` | Web Vitals only | `["track404", "forms", "tags", "copy", "errors", "frustration"]` |
+| `tracker` | | `exclude`, `mask`, `stripQuery`, `sample`, `respectDnt` and the [other settings of the tag](/docs/getting-started/script-tag/) |
+| `scriptSrc` | `<host>/mf.js` | Set it when you [proxy the script](/docs/tracking/proxying-the-script/) |
+
+A wrong `siteKey` stops the build with a message.
+
+[How to add analytics to a Docusaurus site](/docs/guides/docusaurus-analytics/) shows what to look at after that.

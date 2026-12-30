@@ -1,0 +1,70 @@
+---
+name: "Cloudflare"
+title: "Micaforge for Cloudflare"
+description: "A free Cloudflare Worker that adds Micaforge analytics to any site on your domain and reports GPTBot, ClaudeBot and other AI crawlers."
+summary: "A Worker in front of any site: AI crawler fetches, and the script without a code change."
+group: "server"
+order: 1
+repo: "https://github.com/loruorg/micaforge-cloudflare"
+updated: 2026-12-30
+---
+
+This Worker runs in front of a site whose domain is on Cloudflare. It reports each page that an AI crawler
+fetches, and it adds the Micaforge script to your HTML pages. The site itself does not change, so it works for
+GitHub Pages, Webflow, a shop or a server that you cannot edit.
+
+## Deploy the Worker
+
+1. In Micaforge, [add your site](/app/) and open **Settings > Tracking setup**. Copy the site ID, and the ingest
+   key from **Track AI crawlers**.
+2. Open [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/loruorg/micaforge-cloudflare)
+   and fill in the form. Or deploy from a terminal:
+
+```sh
+git clone https://github.com/loruorg/micaforge-cloudflare && cd micaforge-cloudflare
+npm install
+npx wrangler deploy --var MICAFORGE_SITE_ID:1
+npx wrangler secret put MICAFORGE_INGEST_KEY
+```
+
+| Variable | Value |
+| --- | --- |
+| `MICAFORGE_SITE_ID` | The number of your site. Without it, the Worker only passes requests on |
+| `MICAFORGE_INGEST_KEY` | A secret. Without it, crawlers are not reported |
+| `MICAFORGE_HOST` | `https://api.micaforge.com`, or the address of your own server |
+| `MICAFORGE_ADD_SCRIPT` | `false` when the script is already in your pages |
+
+## Put it in front of your site
+
+1. In the Cloudflare dashboard, open the Worker, then **Settings > Domains & Routes > Add > Route**.
+2. Select your zone and enter `www.example.com/*`. The DNS record of the host must be proxied.
+3. Set the failure mode of the route to **Fail open**. When your daily limit of requests is reached,
+   Cloudflare then sends visitors straight to your site.
+
+Each request on the route runs the Worker. The free plan of Cloudflare Workers has 100,000 requests a day. To keep
+images and scripts out, add a route such as `www.example.com/assets/*` with **None** as the Worker. Keep
+`robots.txt`, `llms.txt` and the sitemap in, because the
+[robots.txt report](/docs/agents/robots-and-llms-txt/) uses these fetches.
+
+## Send a test fetch
+
+```sh
+curl -s -o /dev/null \
+  -A "Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)" \
+  https://www.example.com/
+```
+
+The fetch is under **AI crawlers** a few seconds later. It is not verified, because it came from your address
+and not from one of OpenAI's.
+
+If it is not there, run `npx wrangler tail micaforge` and repeat the request. The Worker logs the answer of
+Micaforge when it is an error.
+
+## What it does to your pages
+
+The Worker adds one script tag before `</head>`, only to HTML and only when the page has no Micaforge tag. A
+crawler gets the page as it is. The report goes out after the page, so nobody waits for it, and an error in the
+Worker sends the request to your site as before.
+
+For a site that is itself a Pages project or a Worker, use
+[the middleware](/docs/guides/track-ai-crawlers-cloudflare/).

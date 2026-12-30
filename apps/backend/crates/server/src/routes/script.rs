@@ -49,7 +49,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use axum::extract::{Path as UrlPath, Request};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
@@ -148,6 +148,21 @@ pub fn router() -> Router<AppState> {
         .route("/mf.js", get(serve_tracker))
         .route("/mf.min.js", get(serve_minified))
         .route("/api/track/p/{file}", get(serve_plugin))
+        .route("/robots.txt", get(robots))
+}
+
+/// `GET /robots.txt`, for an API on a host of its own. Crawlers and AI agents
+/// ask each host for this file; there is nothing to read here, so it names the
+/// place where there is.
+async fn robots() -> ([(header::HeaderName, &'static str); 2], &'static str) {
+    (
+        [
+            (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        "# This is a Micaforge API. The documentation is at https://micaforge.com/llms.txt\n\
+         User-agent: *\nAllow: /\n",
+    )
 }
 
 /// The plugin bundles, by name. The order is the index into [`plugin`]'s table.

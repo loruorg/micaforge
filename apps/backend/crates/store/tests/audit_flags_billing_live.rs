@@ -14,11 +14,13 @@
 //! `CREATEDB`), migrates it, and drops it at the end.
 
 use chrono::{Duration, NaiveDate, Utc};
+use micaforge_core::config::Interval;
 use micaforge_core::{new_id, Error};
 use micaforge_store::models::audit::{self, AuditEvent, AuditQuery};
 use micaforge_store::models::billing::{self, SubscriptionState, Threshold};
 use micaforge_store::models::flag_rules::{self, ChangeActor, NewChange};
 use micaforge_store::models::flags::{self, FlagFields};
+use micaforge_store::models::prepaid::{self, NewOrder, Settlement};
 use micaforge_store::models::{error_states, keys, oauth_identities, orgs, site_ops, sites, users};
 use micaforge_store::pg::{self, PgPool};
 use serde_json::json;
@@ -314,6 +316,113 @@ async fn flags_their_groups_dependencies_and_history_round_trip() {
         .is_err());
     flag_rules::delete_group(&db.pool, group.id).await.unwrap();
     assert!(flags::get_flag(&db.pool, child.id).await.is_ok());
+    db.finish().await;
+}
+
+#[tokio::test]
+#[ignore = "needs Postgres"]
+async fn prepaid_time_is_bought_once_added_up_and_taken_back() {
+    let db = Db::new().await;
+    let (_, org, _) = seed(&db.pool, "pre").await;
+    let now = Utc::now();
+    let sale = NewOrder {
+        org_id: org.id,
+        plan_id: "growth",
+        interval: Interval::Month,
+        amount: 4_900,
+        currency: "usd",
+    };
+    let first = prepaid::create(&db.pool, sale).await.unwrap();
+    prepaid::set_invoice(&db.pool, first, "4522625843")
+        .await
+        .unwrap();
+    assert!(prepaid::periods(&db.pool, org.id, now)
+        .await
+        .unwrap()
+        .is_empty());
+
+    // Another price or an order nobody made buys nothing.
+    let settle = |id, amount, currency: &'static str, at| {
+        let pool = db.pool.clone();
+        async move {
+            prepaid::settle(&pool, id, amount, currency, at)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(settle(first, 100, "usd", now).await, Settlement::WrongPrice);
+    assert_eq!(
+        settle(first, 4_900, "eur", now).await,
+        Settlement::WrongPrice
+    );
+    assert_eq!(
+        settle(new_id(), 4_900, "usd", now).await,
+        Settlement::Unknown
+    );
+
+    // The first delivery pays, the second changes nothing.
+    let Settlement::Paid { org_id, period } = settle(first, 4_900, "USD", now).await else {
+        panic!("the order was not paid");
+    };
+    assert_eq!(org_id, org.id);
+    assert_eq!(
+        period.period_end,
+        period.period_start + chrono::Months::new(1)
+    );
+    assert_eq!(settle(first, 4_900, "usd", now).await, Settlement::Repeated);
+
+    // Two more orders that settle at the same moment follow each other.
+    let second = prepaid::create(&db.pool, sale).await.unwrap();
+    let year = NewOrder {
+        interval: Interval::Year,
+        amount: 49_000,
+        ..sale
+    };
+    let third = prepaid::create(&db.pool, year).await.unwrap();
+    tokio::join!(
+        settle(second, 4_900, "usd", now),
+        settle(third, 49_000, "usd", now)
+    );
+    let periods = prepaid::periods(&db.pool, org.id, now).await.unwrap();
+    assert_eq!(periods.len(), 3);
+    for pair in periods.windows(2) {
+        assert_eq!(pair[0].period_end, pair[1].period_start);
+    }
+
+    // One reminder, for the last period, within a week of its end.
+    let end = periods[2].period_end;
+    let early = end - prepaid::ENDING - Duration::hours(1);
+    assert!(prepaid::claim_ending(&db.pool, early)
+        .await
+        .unwrap()
+        .is_empty());
+    let soon = end - Duration::days(6);
+    let claimed = prepaid::claim_ending(&db.pool, soon).await.unwrap();
+    assert_eq!(claimed.len(), 1);
+    assert_eq!(claimed[0].period_end, end);
+    assert!(prepaid::claim_ending(&db.pool, soon)
+        .await
+        .unwrap()
+        .is_empty());
+    prepaid::release_ending(&db.pool, claimed[0].id)
+        .await
+        .unwrap();
+    assert_eq!(
+        prepaid::claim_ending(&db.pool, soon).await.unwrap().len(),
+        1
+    );
+
+    // A refund takes the time back, once.
+    assert_eq!(
+        prepaid::refund(&db.pool, first).await.unwrap(),
+        Some(org.id)
+    );
+    assert_eq!(prepaid::refund(&db.pool, first).await.unwrap(), None);
+    assert_eq!(settle(first, 4_900, "usd", now).await, Settlement::Repeated);
+    assert_eq!(
+        prepaid::periods(&db.pool, org.id, now).await.unwrap().len(),
+        2
+    );
     db.finish().await;
 }
 

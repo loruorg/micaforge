@@ -10,6 +10,7 @@ use micaforge_core::{Config, Result};
 use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
+use crate::models::prepaid;
 use crate::pg::PgPool;
 
 /// What an organisation is subscribed to.
@@ -166,14 +167,27 @@ pub fn paid_plan<'a>(cfg: &'a Config, billing: Option<&OrgBilling>) -> Option<&'
         .and_then(|id| cfg.plan(id))
 }
 
+/// The plan whose prepaid period runs now.
+fn prepaid_plan<'a>(
+    cfg: &'a Config,
+    prepaid: &[prepaid::Period],
+    now: DateTime<Utc>,
+) -> Option<&'a BillingPlan> {
+    prepaid
+        .iter()
+        .find(|p| p.period_start <= now && now < p.period_end)
+        .and_then(|p| cfg.plan(&p.plan_id))
+}
+
 /// Decide an organisation's standing from what is known about it.
 ///
 /// In order: billing off; owned by an instance admin; a paid plan in good
-/// standing; a beta organisation (created before [`launch`]) before
+/// standing; a plan paid for in advance; a beta organisation (created before [`launch`]) before
 /// [`grace_ends`]; otherwise the free plan.
 pub fn standing_of<'a>(
     cfg: &'a Config,
     billing: Option<&OrgBilling>,
+    prepaid: &[prepaid::Period],
     org_created_at: DateTime<Utc>,
     owner_is_admin: bool,
     now: DateTime<Utc>,
@@ -184,7 +198,7 @@ pub fn standing_of<'a>(
     if owner_is_admin {
         return Standing::Exempt;
     }
-    if let Some(plan) = paid_plan(cfg, billing) {
+    if let Some(plan) = paid_plan(cfg, billing).or_else(|| prepaid_plan(cfg, prepaid, now)) {
         return Standing::Plan(plan);
     }
     if org_created_at < launch() && now < grace_ends() {
@@ -216,7 +230,15 @@ pub async fn standing<'a>(
         Ok(owner) => crate::models::users::is_instance_admin(pool, &owner).await?,
         Err(_) => false,
     };
-    let standing = standing_of(cfg, row.as_ref(), org.created_at, owner_is_admin, now);
+    let prepaid = prepaid::periods(pool, org_id, now).await?;
+    let standing = standing_of(
+        cfg,
+        row.as_ref(),
+        &prepaid,
+        org.created_at,
+        owner_is_admin,
+        now,
+    );
     Ok((standing, row))
 }
 

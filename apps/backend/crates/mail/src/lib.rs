@@ -377,6 +377,18 @@ impl Mailer {
             .await
     }
 
+    /// Send the receipt of a crypto payment.
+    pub async fn send_prepaid_receipt(&self, to: &str, paid: &templates::Prepaid) -> Result<()> {
+        self.dispatch(to, templates::prepaid_receipt(&self.base_url, paid))
+            .await
+    }
+
+    /// Send the notice that the time paid for in advance ends soon.
+    pub async fn send_prepaid_ending(&self, to: &str, ending: &templates::Prepaid) -> Result<()> {
+        self.dispatch(to, templates::prepaid_ending(&self.base_url, ending))
+            .await
+    }
+
     /// Send an already-rendered message.
     async fn dispatch(&self, to: &str, r: Rendered) -> Result<()> {
         self.send(to, &r.subject, &r.html, &r.text).await

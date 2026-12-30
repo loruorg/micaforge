@@ -34,7 +34,7 @@ use std::fmt::Write as _;
 use axum::body::Body;
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::get;
 use axum::{Json, Router};
 use chrono::{DateTime, Duration, TimeZone, Timelike, Utc};
@@ -312,7 +312,7 @@ pub async fn host_fallback(State(st): State<AppState>, req: Request) -> Response
         }
         return html(StatusCode::NOT_FOUND, &not_found_page());
     }
-    ApiError(Error::not_found("route")).into_response()
+    crate::unknown::no_route(&parts.method, parts.uri.path())
 }
 
 /// The host a request was made to, lower-cased and without a port.

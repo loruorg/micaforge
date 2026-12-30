@@ -191,14 +191,17 @@ MICAFORGE_BILLING_ENABLED=false
 MICAFORGE_BILLING_PLANS=              # JSON list of plans, required when billing is on
 MICAFORGE_STRIPE_SECRET_KEY=          # optional, with the webhook secret
 MICAFORGE_STRIPE_WEBHOOK_SECRET=
+MICAFORGE_TURMITE_URL=                # optional, all three: crypto through your own Turmite server
+MICAFORGE_TURMITE_API_KEY=
+MICAFORGE_TURMITE_IPN_SECRET=
 ```
 
 For an operator who sells Micaforge as a service. Leave it off on your own install. When it
 is on, each organisation's plan sets its event quota and its site and member limits, and the
-plan's site limit replaces `MICAFORGE_MAX_SITES_PER_ORG`. The Stripe keys are read only while
-billing is on, and both or neither must be set.
-[Billing, for operators](/docs/self-hosting/billing/) has the plan format and the Stripe
-setup.
+plan's site limit replaces `MICAFORGE_MAX_SITES_PER_ORG`. The Stripe keys and the
+Turmite values are read only while billing is on, and each group must be complete or empty.
+[Billing, for operators](/docs/self-hosting/billing/) has the plan format and the setup of
+both.
 
 ## Images and ports
 
@@ -284,10 +287,10 @@ hostname: a scheme, a port or a path is refused at boot. Unset, short links are 
 at `<API origin>/l/<slug>`. A host here also needs DNS that points at the server and, in the
 compose stack, its own site block in the Caddyfile; the short links page has the block.
 
-## MCP server analytics of this install
+## Analytics of this install
 
 ```sh
-MICAFORGE_MCP_SELF_SITE=     # a site id that records the calls to this install's /api/mcp
+MICAFORGE_MCP_SELF_SITE=     # a site id that records what happens on this install
 ```
 
 `MICAFORGE_MCP_SELF_SITE` is the numeric id of a site on this install, the `site` that the
@@ -295,7 +298,12 @@ MCP tool `list_sites` shows. Each tool call, prompt and resource read answered b
 [MCP server](/docs/api/mcp-server/) is then recorded for that site, the way
 [MCP server analytics](/docs/tracking/mcp-server-analytics/) records any instrumented server:
 the client, the tool, the duration, the status and the sizes, never argument values, results
-or error messages. A value that is not a site id is refused at boot. Unset, nothing is
+or error messages.
+
+The same site gets a custom event when somebody signs up (`sign_up`), adds a site
+(`site_added`) or opens a checkout (`checkout_started`, with the plan, the interval and the
+way to pay). An event has no email address, name or id in it, and none is recorded when the
+browser sends Do Not Track or Global Privacy Control. A value that is not a site id is refused at boot. Unset, nothing is
 recorded.
 
 ## The web app

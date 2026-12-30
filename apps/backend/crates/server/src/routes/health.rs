@@ -321,6 +321,7 @@ async fn config(State(state): State<AppState>) -> Response {
         "billing": {
             "enabled": cfg.billing_enabled,
             "stripe": cfg.stripe_keys().is_some(),
+            "crypto": cfg.turmite().is_some(),
         },
     });
 

@@ -126,6 +126,8 @@ pub const ACTIONS: &[(&str, &str)] = &[
     ("billing.checkout_started", "Started buying a plan"),
     ("billing.subscription_changed", "The subscription changed"),
     ("billing.payment_failed", "A payment failed"),
+    ("billing.prepaid_paid", "A plan was paid in advance"),
+    ("billing.prepaid_refunded", "Time paid in advance was refunded"),
     (
         "search_console.connected",
         "Connected Google Search Console",

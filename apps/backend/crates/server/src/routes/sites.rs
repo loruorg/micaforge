@@ -23,6 +23,7 @@
 
 use axum::extract::{FromRequestParts, Path, State};
 use axum::http::request::Parts;
+use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -41,6 +42,7 @@ use crate::audit::{self, Entry};
 use crate::error::ApiError;
 use crate::extract::{AuthUser, ClientAddr, PublicSite, SiteAccess};
 use crate::response::ok;
+use crate::routes::ingest::record_own_event;
 use crate::routes::orgs::{clean_name, require_at_least, ADMIN, MEMBER, OWNER, VIEWER};
 use crate::state::AppState;
 
@@ -384,6 +386,8 @@ struct NewSite {
 async fn create_site(
     State(st): State<AppState>,
     auth: AuthUser,
+    ClientAddr(ip): ClientAddr,
+    headers: HeaderMap,
     Json(body): Json<NewSite>,
 ) -> ApiResult<Json<Value>> {
     let site = add_site(
@@ -395,6 +399,7 @@ async fn create_site(
         body.timezone.as_deref(),
     )
     .await?;
+    record_own_event(&st, &headers, ip, "site_added", "/app", json!({})).await;
     Ok(ok(site_json(&site, Some(ADMIN))))
 }
 

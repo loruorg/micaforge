@@ -10,7 +10,7 @@ import Prose from "../../components/Prose.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import { CRAWLERS_HREF, KINDS, SURVEY, SURVEY_HREF, count, crawlerHref, inCatalog, share, surveyOf } from "../../lib/crawlers";
-import { isoDay, longDay } from "../../lib/docs";
+import { isoDay } from "../../lib/docs";
 import { articleNode, breadcrumbNode, faqNode, graph } from "../../lib/schema";
 import "../../styles/reference.css";
 
@@ -132,11 +132,10 @@ const topPages = `grep -i "${data.name}" access.log | awk '{print $7}' | sort | 
         <ul>
           {related.map((r) => (
             <li>
-              <a href={crawlerHref(r.id)}>{r.data.name}</a>, {r.data.operator}: {KINDS[r.data.kind].label.toLowerCase()}
+              <a href={crawlerHref(r.id)}>{r.data.name}</a>, {r.data.operator}. {KINDS[r.data.kind].label}
             </li>
           ))}
         </ul>
-        <p class="ref-updated">Updated <time datetime={isoDay(data.updated)}>{longDay(data.updated)}</time></p>
       </Prose>
 
       <div class="mf-next">

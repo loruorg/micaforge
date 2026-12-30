@@ -159,6 +159,24 @@ const useCases = defineCollection({
   }),
 });
 
+/** One page for each integration that has its own package, at `/integrations/<id>/`. */
+const integrations = defineCollection({
+  loader: glob({ base: "./src/content/integrations", pattern: "*.mdx" }),
+  schema: z.object({
+    /** The other product's name. */
+    name: z.string(),
+    title: z.string().max(60 - TITLE_SUFFIX.length),
+    description: z.string().max(154),
+    /** One line for the list. */
+    summary: z.string().max(100),
+    group: z.enum(["site", "server", "tool", "data"]),
+    order: z.number().int(),
+    repo: z.url(),
+    updated: z.coerce.date(),
+    draft: z.boolean().default(false),
+  }),
+});
+
 /** The legal pages. The entry id is the page's path: `privacy`, `terms`, `dpa`. */
 const legal = defineCollection({
   loader: glob({ base: "./src/content/legal", pattern: "*.md" }),
@@ -170,4 +188,4 @@ const legal = defineCollection({
   }),
 });
 
-export const collections = { docs, guides, compare, crawlers, useCases, legal };
+export const collections = { docs, guides, compare, crawlers, useCases, integrations, legal };

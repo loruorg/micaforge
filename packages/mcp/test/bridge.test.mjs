@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
-import { endpointOf, errorReply, isReply, requestIds, sseMessages } from "../src/bridge.mjs";
+import { endpointOf, errorReply, isReply, modernHeaders, requestIds, sseMessages } from "../src/bridge.mjs";
 
 const BIN = fileURLToPath(new URL("../bin/micaforge-mcp.mjs", import.meta.url));
 const KEY = "mfg_test_key";
@@ -344,5 +344,30 @@ describe("the parts", () => {
     const seen = [];
     for await (const data of sseMessages(chunks())) seen.push(data);
     assert.deepEqual(seen, ['{"a":1}', "line one\nline two", "tail"]);
+  });
+});
+
+describe("the 2026-07-28 revision", () => {
+  const speak = (/** @type {string} */ method, /** @type {any} */ params) => ({
+    jsonrpc: "2.0",
+    id: 1,
+    method,
+    params: { ...params, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+  });
+
+  it("repeats the fields of the message as headers", () => {
+    assert.deepEqual(modernHeaders(speak("tools/call", { name: "list_sites" })), {
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": "tools/call",
+      "mcp-name": "list_sites",
+    });
+    assert.deepEqual(modernHeaders(speak("server/discover", {})), { "mcp-protocol-version": "2026-07-28", "mcp-method": "server/discover" });
+    const uri = "micaforge://é";
+    assert.equal(modernHeaders(speak("resources/read", { uri }))?.["mcp-name"], `=?base64?${Buffer.from(uri).toString("base64")}?=`);
+  });
+
+  it("leaves the older revisions alone", () => {
+    assert.equal(modernHeaders({ jsonrpc: "2.0", id: 1, method: "tools/list" }), null);
+    assert.equal(modernHeaders([speak("tools/list", {})]), null);
   });
 });

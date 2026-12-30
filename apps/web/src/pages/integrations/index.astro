@@ -1,0 +1,89 @@
+---
+/** Every tool that Micaforge connects to. */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import { INTEGRATIONS_HREF, groups, integrationTrail } from "../../lib/integrations";
+import { breadcrumbNode, collectionNode, graph } from "../../lib/schema";
+
+const list = groups(await getCollection("integrations"));
+const title = "Integrations for WordPress, Cloudflare and more";
+const description =
+  "Connect Micaforge to WordPress, Cloudflare, Nuxt, Next.js, Vercel, GitHub, Slack, Stripe and Google Search Console. Each one is free.";
+const trail = integrationTrail();
+const jsonLd = graph(
+  collectionNode({ path: INTEGRATIONS_HREF, name: "Micaforge integrations", description, items: list.flatMap((g) => g.items) }),
+  breadcrumbNode(INTEGRATIONS_HREF, trail),
+);
+---
+
+<Base title={`${title} · Micaforge`} description={description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+
+  <main id="main">
+    <article class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">Integrations</h1>
+        <p class="mf-doc__lede">Connect the tools your site already uses. Every integration is free. A few need Micaforge on your own server, and say so.</p>
+      </header>
+
+      {
+        list.map((group) => (
+          <section class="int-group">
+            <h2>{group.heading}</h2>
+            <ul>
+              {group.items.map((item) => (
+                <li>
+                  <a href={item.href}>
+                    <strong>{item.name}</strong>
+                    <span>{item.summary}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+
+      <p class="int-more">
+        Is a tool missing? <a href="https://github.com/loruorg/micaforge/issues" rel="noopener">Ask for it on GitHub</a>, or use the{" "}
+        <a href="/docs/api/stats-api/">API</a>.
+      </p>
+    </article>
+  </main>
+
+  <SiteFooter />
+</Base>
+
+<style>
+  .int-group { margin-top: var(--mf-12); }
+  .int-group h2 { margin: 0 0 var(--mf-4); font-size: var(--mf-t-xl); color: var(--mf-ink); }
+  .int-group ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: var(--mf-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .int-group a {
+    display: grid;
+    gap: var(--mf-1);
+    height: 100%;
+    align-content: start;
+    padding: var(--mf-4) var(--mf-5);
+    border-radius: var(--mf-r-md);
+    background: var(--mf-ground-3);
+    text-decoration: none;
+    transition: background var(--mf-dur-1) linear;
+  }
+  .int-group a:hover { background: var(--mf-rule); }
+  .int-group strong { font-size: var(--mf-t-md); font-weight: 600; color: var(--mf-ink-strong); }
+  .int-group span { font-size: var(--mf-t-sm); line-height: var(--mf-lead-body); color: var(--mf-ink-2); }
+  .int-more { margin-top: var(--mf-12); color: var(--mf-ink-2); }
+  .int-more a { color: var(--mf-ink); }
+</style>

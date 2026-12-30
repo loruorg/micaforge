@@ -201,27 +201,6 @@ pub async fn call(
 // Arguments
 // ---------------------------------------------------------------------------
 
-/// Refuse an argument the tool does not take.
-///
-/// The schema says `additionalProperties: false`, and a model that misspells
-/// `rollout_pct` as `rollout` would otherwise get a flag that silently kept
-/// its old rollout.
-pub(crate) fn only_known(args: &Value, allowed: &[&str]) -> Result<()> {
-    let Some(object) = args.as_object() else {
-        return Err(Error::validation("arguments", "must be an object"));
-    };
-    if let Some(unknown) = object.keys().find(|k| !allowed.contains(&k.as_str())) {
-        return Err(Error::validation(
-            unknown.as_str(),
-            format!(
-                "`{unknown}` is not an argument of this tool; it takes {}",
-                allowed.join(", ")
-            ),
-        ));
-    }
-    Ok(())
-}
-
 /// Refuse a destructive call that does not carry `confirm: true`.
 pub(crate) fn require_confirm(args: &Value, what: &str) -> Result<()> {
     if args.get("confirm") == Some(&Value::Bool(true)) {
@@ -242,11 +221,6 @@ pub(crate) fn require_confirm(args: &Value, what: &str) -> Result<()> {
 /// Nothing is checked here beyond the JSON types: the route's own checks run
 /// when the input is applied.
 fn flag_input(args: &Value, for_update: bool) -> Result<FlagInput> {
-    let mut allowed: Vec<&str> = vec!["site", "key"];
-    allowed.extend_from_slice(FIELDS);
-    allowed.push(if for_update { "rename_to" } else { "template" });
-    only_known(args, &allowed)?;
-
     let mut body = Map::new();
     for field in FIELDS.iter().chain(["template"].iter()) {
         if let Some(v) = args.get(*field).filter(|v| !v.is_null()) {
@@ -294,7 +268,6 @@ fn answer(mut flag: Value, site: &Site) -> Value {
 // ---------------------------------------------------------------------------
 
 async fn list(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Value> {
-    only_known(args, &["site"])?;
     let site = site_with(st, auth, args, VIEWER).await?;
     let rows = flags::list_flags(&st.pg, site.id).await?;
     Ok(Value::Array(
@@ -327,7 +300,6 @@ async fn update(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Value> {
 
 async fn set_enabled(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Value> {
     require_write(auth)?;
-    only_known(args, &["site", "key", "enabled"])?;
     let enabled = args
         .get("enabled")
         .and_then(Value::as_bool)
@@ -342,7 +314,6 @@ async fn set_enabled(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Val
 
 async fn delete(st: &AppState, auth: &AuthUser, args: &Value) -> Result<Value> {
     require_write(auth)?;
-    only_known(args, &["site", "key", "confirm"])?;
     require_confirm(args, "a feature flag")?;
     let site = site_with(st, auth, args, MEMBER).await?;
     let flag = flag_on(st, &site, args).await?;
@@ -398,17 +369,17 @@ mod tests {
     }
 
     #[test]
-    fn a_misspelt_argument_is_named_rather_than_ignored() {
-        let e = flag_input(&json!({ "site": 1, "key": "k", "rollout": 50 }), false).unwrap_err();
-        assert_eq!(e.field(), Some("rollout"));
-        // `rename_to` belongs to update, `template` to create.
-        assert!(flag_input(&json!({ "site": 1, "key": "k", "rename_to": "x" }), false).is_err());
-        assert!(flag_input(
-            &json!({ "site": 1, "key": "k", "template": "ab-test" }),
-            true
-        )
-        .is_err());
-        assert!(only_known(&json!("nope"), &["site"]).is_err());
+    fn each_tool_names_only_the_arguments_it_takes() {
+        // `rename_to` belongs to update, `template` to create. The endpoint
+        // refuses what a schema does not list.
+        let takes = |tool: &str, argument: &str| {
+            let all = tools();
+            let tool = all.iter().find(|t| t["name"] == tool).unwrap();
+            tool["inputSchema"]["properties"].get(argument).is_some()
+        };
+        assert!(takes("create_flag", "template") && !takes("create_flag", "rename_to"));
+        assert!(takes("update_flag", "rename_to") && !takes("update_flag", "template"));
+        assert!(!takes("create_flag", "rollout"));
     }
 
     #[test]

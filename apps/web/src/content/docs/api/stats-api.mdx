@@ -51,8 +51,9 @@ Errors carry the matching HTTP status:
 ```
 
 The `code` is `snake_case` and stable: `not_found`, `unauthorized`, `forbidden`,
-`conflict`, `validation_error`, `rate_limited`, `bad_request`, `database_error`,
-`upstream_error`, `internal_error`. Branch on it, never on the message.
+`conflict`, `validation_error`, `rate_limited`, `bad_request`, `method_not_allowed`,
+`database_error`, `upstream_error`, `internal_error`. Branch on it, never on the message. The
+message of a `404` for a wrong address names the closest endpoints.
 
 ## The endpoints
 

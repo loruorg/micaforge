@@ -1,0 +1,67 @@
+---
+/** One integration, at /integrations/<id>/. */
+import type { GetStaticPaths } from "astro";
+import { getCollection, render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import CodeBlock from "../../components/CodeBlock.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import { IconOut } from "../../components/react/icons.tsx";
+import { integrationHref, integrationTrail, published, type Integration } from "../../lib/integrations";
+import { articleNode, breadcrumbNode, graph } from "../../lib/schema";
+// Code samples and tables look as they do in the manual.
+import "../../styles/docs.css";
+
+export const getStaticPaths = (async () =>
+  published(await getCollection("integrations")).map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }))) satisfies GetStaticPaths;
+
+interface Props {
+  entry: Integration;
+}
+
+const { entry } = Astro.props;
+const { name, title, description, repo, updated } = entry.data;
+const { Content } = await render(entry);
+const path = integrationHref(entry.id);
+const day = updated.toISOString().slice(0, 10);
+const trail = integrationTrail({ name, href: path });
+const jsonLd = graph(
+  articleNode({ path, headline: title, description, published: day, updated: day, type: "TechArticle" }),
+  breadcrumbNode(path, trail),
+);
+---
+
+<Base title={`${title} · Micaforge`} description={description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <SiteHeader />
+
+  <main id="main">
+    <article class="mf-wrap mf-doc">
+      <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">{title}</h1>
+      </header>
+
+      <section class="doc-prose int-body">
+        <Content components={{ pre: CodeBlock }} />
+      </section>
+
+      <div class="mf-next">
+        <a class="mf-cta" href="/app/">Start free</a>
+        <a class="mf-link" href={repo} rel="noopener">Source code<IconOut size={13} /></a>
+        <a class="mf-link" href="/integrations/">All integrations</a>
+      </div>
+    </article>
+  </main>
+
+  <SiteFooter />
+</Base>
+
+<style>
+  .int-body { max-width: 88ch; margin-top: var(--mf-10); }
+  .mf-next { margin-top: var(--mf-12); }
+</style>

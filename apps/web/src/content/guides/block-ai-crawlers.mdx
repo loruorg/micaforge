@@ -25,13 +25,16 @@ tokens in Micaforge's catalog, grouped by purpose:
 
 | Operator | Training | Search index | Fetch for a person's question |
 | --- | --- | --- | --- |
-| OpenAI | `GPTBot` | `OAI-SearchBot` | `ChatGPT-User` |
-| Anthropic | `ClaudeBot` | `Claude-SearchBot` | `Claude-User` |
-| Perplexity | | `PerplexityBot` | `Perplexity-User` |
-| Google | `Google-Extended` | `Googlebot` | `Google-CloudVertexBot` |
-| Apple | `Applebot-Extended` | `Applebot` | |
-| Meta | `meta-externalagent`, `FacebookBot` | | `meta-externalfetcher` |
-| Others | `CCBot`, `Bytespider`, `cohere-training-data-crawler`, `AI2Bot`, `Diffbot` | `Amazonbot`, `YouBot` | `MistralAI-User`, `DuckAssistBot`, `cohere-ai` |
+| OpenAI | [`GPTBot`](/ai-crawlers/gptbot/) | [`OAI-SearchBot`](/ai-crawlers/oai-searchbot/) | [`ChatGPT-User`](/ai-crawlers/chatgpt-user/) |
+| Anthropic | [`ClaudeBot`](/ai-crawlers/claudebot/) | [`Claude-SearchBot`](/ai-crawlers/claude-searchbot/) | [`Claude-User`](/ai-crawlers/claude-user/) |
+| Perplexity | | [`PerplexityBot`](/ai-crawlers/perplexitybot/) | [`Perplexity-User`](/ai-crawlers/perplexity-user/) |
+| Google | [`Google-Extended`](/ai-crawlers/google-extended/) | `Googlebot` | `Google-CloudVertexBot` |
+| Apple | [`Applebot-Extended`](/ai-crawlers/applebot-extended/) | `Applebot` | |
+| Meta | [`meta-externalagent`](/ai-crawlers/meta-externalagent/), `FacebookBot` | | `meta-externalfetcher` |
+| Others | [`CCBot`](/ai-crawlers/ccbot/), [`Bytespider`](/ai-crawlers/bytespider/), `cohere-training-data-crawler`, `AI2Bot`, `Diffbot` | [`Amazonbot`](/ai-crawlers/amazonbot/), `YouBot` | [`MistralAI-User`](/ai-crawlers/mistralai-user/), [`DuckAssistBot`](/ai-crawlers/duckassistbot/), `cohere-ai` |
+
+Other sites have made the same choice: in [our survey](/research/ai-crawlers-robots-txt/), most sites that
+block GPTBot leave OAI-SearchBot open.
 
 What each choice costs:
 
@@ -86,6 +89,8 @@ User-agent: PerplexityBot
 Disallow: /members/
 ```
 
+The [robots.txt generator](/tools/robots-txt-generator/) writes a file for your choice, with every name.
+
 `ClaudeBot` and `ChatGPT-User` are different crawlers. A rule for one does not reach the
 other, so name every token you mean.
 
@@ -101,7 +106,8 @@ After you deploy, check what crawlers will read:
 curl -s https://www.example.com/robots.txt
 ```
 
-If the answer is an HTML page or a `404`, the file is not at the root yet.
+If the answer is an HTML page or a `404`, the file is not at the root yet. The
+[AI crawler checker](/tools/robots-txt-checker/) reads the live file and shows the answer for each crawler.
 
 ## 4. Tell Micaforge to read the new file
 

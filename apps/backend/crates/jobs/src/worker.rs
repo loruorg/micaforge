@@ -580,6 +580,7 @@ async fn dispatch(ctx: &JobCtx, kind: Kind, payload: &Json) -> Result<()> {
             crate::notify_blocked_traffic::run(ctx, decode(kind, payload)?).await
         }
         Kind::MeterUsage => crate::meter_usage::run(ctx, decode(kind, payload)?).await,
+        Kind::RemindPrepaid => crate::remind_prepaid::run(ctx, decode(kind, payload)?).await,
         Kind::SyncSearchConsole => crate::search_console::run(ctx, decode(kind, payload)?).await,
     }
 }

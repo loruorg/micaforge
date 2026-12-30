@@ -1222,6 +1222,53 @@ async fn ingest_edge_event(
     true
 }
 
+/// Record something a person did in this install's own dashboard, as a custom
+/// event on the site that measures it (`MICAFORGE_MCP_SELF_SITE`).
+///
+/// The dashboard does not load the tracker, so the server is the only place that
+/// sees a sign-up. Does nothing without that site, or when the browser asks not
+/// to be counted. `props` never hold a name, an address or an id: the event says
+/// that it happened, not who did it.
+pub(crate) async fn record_own_event(
+    state: &AppState,
+    headers: &HeaderMap,
+    ip: IpAddr,
+    name: &str,
+    pathname: &str,
+    props: Json,
+) {
+    let Some(site_id) = state.cfg.mcp_self_site else {
+        return;
+    };
+    if ["dnt", "sec-gpc"]
+        .iter()
+        .any(|signal| header(headers, signal) == Some("1"))
+    {
+        return;
+    }
+    let SiteLookup::Found(site) = resolve_site(state, site_id).await else {
+        return;
+    };
+    let text = |name: &str| header(headers, name).map(str::to_string);
+    let event = WireEvent {
+        kind: EventKind::Custom.as_str().to_string(),
+        event_name: name.to_string(),
+        hostname: site.hosts[0].clone(),
+        pathname: pathname.to_string(),
+        props: Some(props),
+        sdk_version: format!("server/{}", env!("CARGO_PKG_VERSION")),
+        user_agent: text("user-agent"),
+        ip: Some(ip.to_string()),
+        accept: text("accept"),
+        accept_language: text("accept-language"),
+        sec_fetch_mode: text("sec-fetch-mode"),
+        sec_ch_ua: text("sec-ch-ua"),
+        ..WireEvent::default()
+    };
+    let salt = daily_salt(state, &site).await;
+    ingest_edge_event(state, &site, event, None, &salt).await;
+}
+
 /// Did the fetch come from an address the operator themselves publishes?
 ///
 /// This is what makes `agent_events.verified` a fact rather than a repetition of

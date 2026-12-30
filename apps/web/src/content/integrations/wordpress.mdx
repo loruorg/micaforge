@@ -1,0 +1,77 @@
+---
+name: "WordPress"
+title: "Micaforge for WordPress"
+description: "Add cookieless analytics to WordPress and count the pages that GPTBot, ClaudeBot and other AI crawlers fetch, with one plugin."
+summary: "The script, AI crawler fetches and WooCommerce orders, set up in wp-admin."
+group: "site"
+order: 1
+repo: "https://github.com/loruorg/micaforge-wordpress"
+updated: 2026-12-30
+---
+
+The plugin connects a WordPress site to Micaforge. It adds the script that counts people, and it
+reports the crawlers from the server, because crawlers do not run scripts. It is free, and works
+with the hosted service and with your own Micaforge.
+
+## Install the plugin
+
+1. Download `micaforge.1.0.0.zip` from the
+   [latest release](https://github.com/loruorg/micaforge-wordpress/releases/latest).
+2. In wp-admin, open **Plugins > Add New > Upload Plugin**. Select the file and activate the plugin.
+
+It needs WordPress 6.4 and PHP 7.4, or later versions.
+
+## Connect your site
+
+1. In Micaforge, [add your site](/app/) and open **Settings > Tracking setup**.
+2. In wp-admin, open **Settings > Micaforge**. Enter the site ID, which is the `data-site` number of the
+   script tag, and save.
+3. For the crawlers, choose **Show the key** in the panel **Track AI crawlers** in Micaforge. Paste the key
+   into **Ingest key** and save.
+4. Select **Check the connection**. WordPress asks Micaforge if the site ID and the key are correct.
+
+If you run Micaforge on your own server, enter its address in **Micaforge address** first.
+
+To keep the key out of the database, put it in `wp-config.php`:
+
+```php
+define( 'MICAFORGE_INGEST_KEY', 'your-key' );
+```
+
+If you added the script tag to your theme before, remove it. Two tags count each visit twice.
+
+## What it counts
+
+**People.** Page views, sources, countries, devices, scroll depth, outbound clicks and downloads, with no
+cookies. Visitors who come from an answer of ChatGPT, Perplexity, Claude or Gemini are in the channel
+[AI answers](/docs/guides/track-chatgpt-traffic/). Visits of signed-in users who can write posts are not
+counted, unless you turn on **Signed-in authors**.
+
+**AI crawlers.** Each page that WordPress sends to GPTBot, ClaudeBot, PerplexityBot, Googlebot and other known
+crawlers, with its status. The report goes out after the page, so on PHP-FPM and LiteSpeed the crawler does not
+wait for it.
+
+**WooCommerce orders.** Each order is one `purchase` event with its total and currency. You see which channel
+brought the order. The event comes from the browser, so use it to compare channels, not for bookkeeping.
+
+You can also turn on [missing pages, forms, click tags, copied text, script errors and rage
+clicks](/docs/getting-started/script-tag/).
+
+## See the numbers in wp-admin
+
+In Micaforge, open **Settings > Sharing** and create a link. Paste it into **Shared link** in the plugin.
+The dashboard then shows under **Dashboard > Micaforge** for each user who can write posts.
+
+## Page caches and Cloudflare
+
+A page cache or a CDN can answer a crawler without WordPress, and the plugin does not see that fetch. The
+script is in the cached page, so people are always counted.
+
+To count every crawler fetch, use [the Cloudflare Worker](/integrations/cloudflare/) or
+[send the access log](/docs/agents/shipping-server-logs/) of your server. Then turn **Crawler fetches** off in the
+plugin, so that no fetch counts twice.
+
+When a proxy such as Cloudflare is in front of the site, select its header under **Visitor address**. Micaforge
+needs the crawler's own address to [verify it](/docs/agents/verifying-agents/).
+
+If your cache plugin combines or delays scripts, exclude `/mf.js` there.

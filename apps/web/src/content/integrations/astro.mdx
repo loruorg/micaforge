@@ -1,0 +1,72 @@
+---
+name: "Astro"
+title: "Micaforge for Astro"
+description: "Add cookieless analytics to an Astro or Starlight site with one integration, and report AI crawlers from pages that a server renders."
+summary: "One line in astro.config for Astro and Starlight, with view transitions."
+group: "site"
+order: 2
+repo: "https://github.com/loruorg/micaforge/tree/main/packages/astro"
+updated: 2026-12-30
+draft: true
+---
+
+`@micaforge/astro` puts the Micaforge script on every page of an Astro site, Starlight docs included.
+
+## Install it
+
+```sh
+npm install @micaforge/astro
+```
+
+Then enter your site ID, the `data-site` number in **Settings > Tracking setup** in Micaforge:
+
+```js
+// astro.config.mjs
+import { defineConfig } from "astro/config";
+import micaforge from "@micaforge/astro";
+
+export default defineConfig({
+  integrations: [micaforge({ siteKey: 1 })],
+});
+```
+
+It needs Astro 5 or later. If you added the script tag by hand before, remove it.
+
+The tracker sends nothing from `localhost`. To test there, set `tracker: { debug: true }`.
+
+## View transitions
+
+With `<ClientRouter />`, the browser changes pages without a load. The integration counts each page after Astro
+put its title in place, so **Page titles** has the correct one. You do not need a setting for this.
+
+## Report AI crawlers
+
+For pages that a server renders, turn on `crawlers` and put the site's ingest key in the environment of the server:
+
+```js
+micaforge({ siteKey: 1, crawlers: true })
+```
+
+```sh
+MICAFORGE_INGEST_KEY=...
+```
+
+Astro then reports each page it renders for GPTBot, ClaudeBot and other crawlers. On Cloudflare, set the
+compatibility flag `nodejs_compat`.
+
+A static page does not run code on a server. For a static site, use
+[the Cloudflare Worker](/integrations/cloudflare/), [a Vercel log drain](/docs/agents/vercel-log-drains/) or
+[the access log](/docs/agents/shipping-server-logs/).
+
+## Options
+
+| Option | Default | Value |
+| --- | --- | --- |
+| `siteKey` | required | The site ID |
+| `host` | `https://api.micaforge.com` | The address of your own server |
+| `plugins` | Web Vitals only | `["track404", "forms", "tags", "copy", "errors", "frustration"]` |
+| `tracker` | | `exclude`, `mask`, `stripQuery`, `sample`, `respectDnt` and the [other settings of the tag](/docs/getting-started/script-tag/) |
+| `scriptSrc` | `<host>/mf.js` | Set it when you [proxy the script](/docs/tracking/proxying-the-script/) |
+| `crawlers` | `false` | Report crawler fetches from the server |
+
+[How to add analytics to an Astro site](/docs/guides/astro-analytics/) shows what to look at after that.

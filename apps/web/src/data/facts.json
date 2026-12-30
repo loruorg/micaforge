@@ -11,7 +11,7 @@
     "licence": "AGPL-3.0 for the server and dashboard, MIT for the tracker and SDK",
     "hosting": "Germany (netcup), behind Cloudflare",
     "updated": "2026-12-23",
-    "integrations": ["Google Search Console", "Stripe", "Paddle", "Slack", "Discord", "Telegram", "GitHub", "Vercel log drains"],
+    "integrations": ["WordPress", "Cloudflare", "Google Search Console", "Stripe", "Paddle", "Slack", "Discord", "Telegram", "GitHub", "GitHub Actions", "Vercel log drains"],
     "imports": ["Google Analytics", "Plausible", "Umami", "PostHog", "Simple Analytics"],
     "rows": {
       "licence": "AGPL-3.0, tracker MIT",

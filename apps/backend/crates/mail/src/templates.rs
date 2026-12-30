@@ -37,6 +37,7 @@
 //! No builder interpolates customer data raw.
 
 use crate::{AlertPayload, DigestPayload, FeedbackPayload, ReportPayload};
+use chrono::{DateTime, Utc};
 
 // ---------------------------------------------------------------------------
 // Palette. Every colour any message uses is named here and nowhere else, so a
@@ -781,6 +782,94 @@ pub fn payment_failed(base_url: &str, p: &PaymentFailed) -> Rendered {
 
     Rendered {
         subject,
+        text: text_page(&context, &t),
+        html,
+    }
+}
+
+/// Time on a plan that is paid for in advance.
+#[derive(Debug, Clone)]
+pub struct Prepaid {
+    /// The organisation's name.
+    pub org: String,
+    /// The plan.
+    pub plan: String,
+    /// When the time ends.
+    pub until: DateTime<Utc>,
+    /// The Billing screen.
+    pub link: String,
+}
+
+/// A crypto payment arrived.
+pub fn prepaid_receipt(base_url: &str, p: &Prepaid) -> Rendered {
+    prepaid(
+        base_url,
+        p,
+        &format!("{}: payment received", p.org),
+        "Payment received",
+        &format!(
+            "The {} plan is paid until {}. It does not renew by itself.",
+            p.plan,
+            long_day(p.until)
+        ),
+    )
+}
+
+/// The paid time ends within days.
+pub fn prepaid_ending(base_url: &str, p: &Prepaid) -> Rendered {
+    prepaid(
+        base_url,
+        p,
+        &format!(
+            "{}: the {} plan ends on {}",
+            p.org,
+            p.plan,
+            long_day(p.until)
+        ),
+        &format!("Your {} plan ends soon", p.plan),
+        &format!(
+            "The {} plan was paid in advance and ends on {}. Then the organisation moves to the \
+             free plan. Nothing is deleted and recording goes on. To keep the plan, pay for more \
+             time or start a card subscription on the Billing screen.",
+            p.plan,
+            long_day(p.until)
+        ),
+    )
+}
+
+fn long_day(at: DateTime<Utc>) -> String {
+    at.format("%-d %B %Y").to_string()
+}
+
+fn prepaid(base_url: &str, p: &Prepaid, subject: &str, heading: &str, sentence: &str) -> Rendered {
+    let link = if safe_href(&p.link).is_empty() {
+        format!("{}/app/settings/billing", trim(base_url))
+    } else {
+        p.link.clone()
+    };
+    let context = format!("Billing · {}", p.org);
+    let note = "Sent to the owner of the organisation, because the plan was paid with crypto.";
+    let html = render(&Letter {
+        title: subject,
+        preheader: sentence,
+        heading,
+        meta: &context,
+        blocks: vec![Block::Paragraph(escape(sentence))],
+        action: Some(Action {
+            label: "Open billing",
+            href: &link,
+            show_url: false,
+        }),
+        note,
+    });
+    let t = format!(
+        "{}\n\n{}\n\nOpen billing: {link}\n\n{}",
+        heading.to_uppercase(),
+        wrap(sentence),
+        wrap(note)
+    );
+    Rendered {
+        subject: subject.to_string(),
         text: text_page(&context, &t),
         html,
     }
@@ -1843,7 +1932,21 @@ mod tests {
         assert!(failed
             .html
             .contains("https://mf.example.com/app/settings/billing"));
-        for r in [blocked, reached, warned, failed] {
+        let prepaid = Prepaid {
+            org: "Reeds".into(),
+            plan: "Growth".into(),
+            until: DateTime::from_timestamp(1_800_000_000, 0).unwrap(),
+            link: String::new(),
+        };
+        let receipt = prepaid_receipt(base, &prepaid);
+        assert_eq!(receipt.subject, "Reeds: payment received");
+        assert!(receipt.text.contains("15 January 2027"));
+        let ending = prepaid_ending(base, &prepaid);
+        assert_eq!(
+            ending.subject,
+            "Reeds: the Growth plan ends on 15 January 2027"
+        );
+        for r in [blocked, reached, warned, failed, receipt, ending] {
             assert!(!r.text.is_empty());
             assert!(!r.html.contains("<img"));
         }
