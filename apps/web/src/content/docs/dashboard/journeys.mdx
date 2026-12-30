@@ -7,6 +7,8 @@ order: 4
 updated: 2026-08-22
 ---
 
+import Screenshot from "../../../components/Screenshot.astro";
+
 A funnel checks a path you chose. Journeys show the paths people took.
 
 ```http
@@ -15,6 +17,12 @@ GET /api/stats/journeys?site=1&range=30d&depth=4&start=/docs
 
 It returns nodes and links (a flow) from an entry page outward, to whatever depth you
 ask for.
+
+<Screenshot
+  file="journeys"
+  alt="The Journeys screen: a flow from entry pages through three more steps, with the number of sessions on each path"
+  caption="Four steps from every entry page."
+/>
 
 ## The two controls
 

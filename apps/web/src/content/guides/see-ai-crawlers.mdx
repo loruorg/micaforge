@@ -12,6 +12,8 @@ cta:
   href: "/app/"
 ---
 
+import Screenshot from "../../components/Screenshot.astro";
+
 AI crawlers do not run JavaScript, so no analytics script ever sees GPTBot, ClaudeBot or
 PerplexityBot. The server that answered them has the record: its access log. Here you
 check that log, send it to Micaforge, and read which crawlers fetched which pages, how
@@ -194,6 +196,12 @@ The **Purpose** column says why a crawler fetched the page:
 **Crawl coverage** lists every known page on the site, with the pages no crawler has
 fetched. Micaforge builds that page list from your sitemap once a day, so it fills in
 after the first run of that job.
+
+<Screenshot
+  file="ai-crawlers"
+  alt="The AI crawlers screen: total fetches, crawlers seen, verified share and one chart for each operator, such as OpenAI, Google and Anthropic"
+  caption="The AI crawlers screen after a month of data."
+/>
 
 ## Common errors
 

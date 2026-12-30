@@ -7,6 +7,8 @@ order: 5
 updated: 2026-08-22
 ---
 
+import Screenshot from "../../../components/Screenshot.astro";
+
 For every URL, Micaforge holds two numbers side by side:
 
 - agent fetches: how often named non-human clients took the page
@@ -19,6 +21,12 @@ crawlers do not run JavaScript.
 GET /api/citation-gap            per URL: agent_fetches, answer_arrivals, ratio, verdict
 GET /api/citation-gap/summary    site level: totals, ratio, trend, verdict counts
 ```
+
+<Screenshot
+  file="citation-gap-pages"
+  alt="The Citation Gap table: each page with its crawler fetches, visits from AI answers, fetches per visit and a verdict"
+  caption="The Citation gap screen, page by page."
+/>
 
 ## The arithmetic
 
