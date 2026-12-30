@@ -158,6 +158,12 @@ pub const RECURRING: &[Recurring] = &[
         every: Duration::from_secs(60 * 60),
         first_after: Duration::from_secs(95 * 60),
     },
+    // Every six hours: "three days after the sign-up" does not need the minute.
+    Recurring {
+        kind: Kind::RemindSetup,
+        every: Duration::from_secs(6 * 60 * 60),
+        first_after: Duration::from_secs(115 * 60),
+    },
     // Daily: Google publishes a day's Search Console data a day or two late
     // and revises the last three, which each run fetches again. Nothing is
     // fetched for a site that has not connected Search Console, and nothing

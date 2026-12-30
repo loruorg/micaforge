@@ -82,6 +82,7 @@ pub mod keys;
 pub mod links;
 pub mod log_drain;
 pub mod log_drains;
+pub mod mail_prefs;
 pub mod mcp;
 pub mod mcp_ai;
 pub mod mcp_annotations;
@@ -176,6 +177,7 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(audit_log::router())
         .merge(billing::router())
         .merge(billing_crypto::router())
+        .merge(mail_prefs::router())
         .merge(flags::router())
         .merge(guards::router())
         .merge(oauth_sign_in::router())
@@ -196,6 +198,11 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(model_context::router())
         // The multi-dimension report.
         .merge(report::router())
+        // After the merges, because it reaches only the routes that are there
+        // already. Before the layers, because an `OPTIONS` that no route takes
+        // ends here: outside CORS it would answer every browser preflight with
+        // a `405`, and the dashboard could send nothing.
+        .method_not_allowed_fallback(crate::unknown::no_method)
         .layer(axum::middleware::from_fn(crate::extract::key_scope))
         // The caller's address and user agent, for the audit log.
         .layer(axum::middleware::from_fn(crate::audit::capture))
@@ -210,6 +217,7 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         // The upload is read chunk by chunk under `routes::imports`' own
         // ceiling, and this limit sits just above it, so the module's check is
         // the one a caller normally meets while nothing larger is ever read.
+        .method_not_allowed_fallback(crate::unknown::no_method)
         .layer(axum::middleware::from_fn(crate::extract::key_scope))
         .layer(axum::middleware::from_fn(crate::audit::capture))
         .layer(DefaultBodyLimit::max(imports::BODY_LIMIT))
@@ -227,9 +235,11 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(flag_delivery::router())
         .merge(log_drain::router())
         .merge(model_context::collection_router())
+        .method_not_allowed_fallback(crate::unknown::no_method)
         .layer(axum::middleware::from_fn(middleware::timeout));
 
     let oauth_public = oauth::public()
+        .method_not_allowed_fallback(crate::unknown::no_method)
         .layer(DefaultBodyLimit::max(OAUTH_BODY_LIMIT))
         .layer(axum::middleware::from_fn(middleware::timeout))
         .layer(
@@ -250,8 +260,6 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(uploads)
         .merge(collection)
         .merge(oauth_public)
-        // After the merges: it reaches only the routes that are there already.
-        .method_not_allowed_fallback(crate::unknown::no_method)
         .fallback(links::host_fallback)
 }
 
@@ -338,7 +346,7 @@ pub(crate) mod tests {
             .filter_map(|rest| rest.strip_suffix(';'))
             .filter(|module| !module.starts_with("mcp_"))
             .collect();
-        assert_eq!(declared.len(), 49, "a module was added or removed");
+        assert_eq!(declared.len(), 50, "a module was added or removed");
 
         for module in declared {
             // Preceded by `(` or a space, so `auth` is not counted inside `oauth`.

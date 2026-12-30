@@ -764,6 +764,21 @@ impl Config {
     pub fn derive_key(&self, purpose: &str) -> [u8; 32] {
         crate::crypto::derive_key(&self.secret_key_base, purpose)
     }
+
+    /// The proof in an unsubscribe link: only this install can make it, and it
+    /// is good for one account and for nothing but its help email.
+    pub fn unsubscribe_token(&self, user_id: uuid::Uuid) -> String {
+        crate::crypto::keyed_digest(&self.derive_key("help-mail"), &[&user_id.to_string()])
+    }
+
+    /// The address that stops the help email of an account.
+    pub fn unsubscribe_url(&self, user_id: uuid::Uuid) -> String {
+        format!(
+            "{}/api/mail/unsubscribe?user={user_id}&token={}",
+            self.public_url,
+            self.unsubscribe_token(user_id)
+        )
+    }
 }
 
 /// The way out for mail, as [`Config::mail_transport`] chose it.
