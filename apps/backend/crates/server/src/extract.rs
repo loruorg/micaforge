@@ -368,7 +368,7 @@ async fn authenticate_oauth_request(
 /// The `401` for a request with no credential: a person reads it in the
 /// dashboard, a program in its log.
 const NO_CREDENTIAL: &str = "sign in, or send an API key as `Authorization: Bearer mfg_...`. \
-     A key comes from Settings, API keys: https://micaforge.com/docs/api/authentication.md";
+     A person makes a key under Your account, API keys: https://micaforge.com/docs/api/authentication.md";
 
 /// Resolve the `mf_session` cookie to an account.
 ///

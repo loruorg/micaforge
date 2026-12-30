@@ -79,6 +79,20 @@ fn words(path: &str) -> Vec<String> {
         .collect()
 }
 
+/// True for the same word, or one with a letter changed, added or missing.
+fn alike(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len().min(b.len()) < 4 || a.len().abs_diff(b.len()) > 1 {
+        return false;
+    }
+    let same = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let rest = |word: &[u8], skip: usize| word.get(same + skip..).unwrap_or_default().to_vec();
+    rest(a, 1) == rest(b, 1) || rest(a, 0) == rest(b, 1) || rest(a, 1) == rest(b, 0)
+}
+
 /// At most three offered addresses that share a word with `path`, the closest
 /// first. The last word names the subject, so it counts double.
 fn closest(path: &str) -> Vec<&'static str> {
@@ -88,7 +102,7 @@ fn closest(path: &str) -> Vec<&'static str> {
         asked
             .iter()
             .enumerate()
-            .filter(|(_, word)| has.contains(word))
+            .filter(|(_, word)| has.iter().any(|known| alike(known, word)))
             .map(|(i, _)| if i + 1 == asked.len() { 2 } else { 1 })
             .sum()
     };
@@ -161,6 +175,8 @@ mod tests {
     #[test]
     fn a_wrong_address_finds_the_one_it_means() {
         assert_eq!(closest("/api/stats/visitor"), ["/api/stats/visitors"]);
+        assert_eq!(closest("/api/stats/pagess"), ["/api/stats/pages"]);
+        assert_eq!(closest("/api/stats/overveiw").len(), 3, "two letters off");
         assert_eq!(closest("/api/v1/sites"), ["/api/sites"]);
         assert_eq!(closest("/stats/overview")[0], "/api/stats/overview");
         assert_eq!(

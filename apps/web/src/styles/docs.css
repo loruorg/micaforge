@@ -486,12 +486,6 @@
   padding-top: var(--mf-5);
 }
 
-.doc-sheet__checked {
-  font-size: var(--mf-t-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--mf-ink-3);
-}
-
 /* Two parallel columns: same rows, same heights, whatever the titles do. */
 .doc-turn {
   margin-top: var(--mf-5);

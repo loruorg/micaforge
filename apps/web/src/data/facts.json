@@ -23,7 +23,7 @@
       "aiCrawlers": "Yes, from the server log or edge middleware, checked against published IP ranges",
       "replay": "Yes, on every plan",
       "funnels": "Yes, on every plan",
-      "retention": "Until you delete the site"
+      "retention": "Until you delete the site, session replays for 30 days"
     }
   },
   "rows": [

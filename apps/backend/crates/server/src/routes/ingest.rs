@@ -872,8 +872,8 @@ async fn edge(State(state): State<AppState>, req: Request) -> Response {
 
 /// One row from the `agent_events` array of an edge payload.
 ///
-/// Returns `false` for a hit that could not be used at all, which is only ever a
-/// missing hostname or path: everything else about a fetch is optional.
+/// Returns `false` for a hit that could not be used at all: a hostname of another
+/// site, or a path or an address that the site leaves out.
 async fn ingest_agent_hit(
     state: &AppState,
     site: &SiteCtx,
@@ -898,11 +898,10 @@ async fn record_agent_hit(
     policy: Option<&PolicyCtx>,
     salt: &[u8],
 ) -> bool {
-    let hostname = normalise_host(&hit.hostname);
-    if hostname.is_empty() || !check_origin(site, &hostname) {
+    let Some(hostname) = signed_host(site, &hit.hostname) else {
         ingest_guard::count_blocked(state, site.site_id, Blocked::Hostname);
         return false;
-    }
+    };
     let pathname = url_norm::normalise_path(&hit.pathname, site.trailing_slash);
     if site.excluded.iter().any(|g| glob_match(g, &pathname)) {
         return false;
@@ -1106,11 +1105,10 @@ async fn ingest_edge_event(
     policy: Option<&PolicyCtx>,
     salt: &[u8],
 ) -> bool {
-    let hostname = normalise_host(&event.hostname);
-    if hostname.is_empty() || !check_origin(site, &hostname) {
+    let Some(hostname) = signed_host(site, &event.hostname) else {
         ingest_guard::count_blocked(state, site.site_id, Blocked::Hostname);
         return false;
-    }
+    };
 
     let user_agent = event.user_agent.clone().unwrap_or_default();
     let classification = micaforge_agents::classify(&user_agent, &event.header_view(), None);
@@ -1861,6 +1859,19 @@ fn check_origin(site: &SiteCtx, hostname: &str) -> bool {
                     host.ends_with(allowed.as_str()) && host.as_bytes()[boundary] == b'.'
                 })
     })
+}
+
+/// The host of a signed row, or `None` for a host of another site.
+///
+/// The `combined` format of nginx and Apache has no host field, so a row from
+/// such a log names none. The signature proved whose row it is, and it is filed
+/// under the site's own domain.
+fn signed_host(site: &SiteCtx, raw: &str) -> Option<String> {
+    if raw.trim().is_empty() {
+        return site.hosts.first().cloned();
+    }
+    let hostname = normalise_host(raw);
+    check_origin(site, &hostname).then_some(hostname)
 }
 
 // ---------------------------------------------------------------------------
@@ -3049,6 +3060,16 @@ mod tests {
         assert!(with_mark(Classification::Human, None, false).is_human());
         assert!(with_mark(Classification::Human, facts, true).is_human());
         assert_eq!(bot_mark_key(3, "abc"), "mf:bot:3:abc");
+    }
+
+    #[test]
+    fn a_signed_row_without_a_host_belongs_to_the_site() {
+        let docs = site("example.com", &["example.dev"]);
+        let host = |raw: &str| signed_host(&docs, raw);
+        assert_eq!(host("").as_deref(), Some("example.com"));
+        assert_eq!(host("docs.example.com").as_deref(), Some("docs.example.com"));
+        assert_eq!(host("www.example.dev").as_deref(), Some("example.dev"));
+        assert_eq!(host("other.com"), None);
     }
 
     fn site(domain: &str, extra: &[&str]) -> SiteCtx {
