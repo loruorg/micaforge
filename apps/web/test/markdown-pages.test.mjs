@@ -37,6 +37,12 @@ test("tables, questions, terms and cards become Markdown", () => {
   assert.match(copy(`<ul><li><a href="/">Home<span>The start</span></a></li></ul>`), /- \[Home\]\(https:\/\/micaforge\.com\/index\.md\): The start/);
 });
 
+test("a name and what describes it stay apart", () => {
+  assert.match(copy(`<ul><li><a href="/"><div><h2>Home</h2><p>The start</p></div></a></li></ul>`), /- \[Home\]\(https:\/\/micaforge\.com\/index\.md\): The start/);
+  assert.match(copy("<ul><li><span><svg></svg></span><span>Realtime</span><span>Who is on now</span></li></ul>"), /- Realtime: Who is on now/);
+  assert.match(copy("<ol><li><span aria-hidden='true'>1</span><div><h3>Add</h3><p>Sign in.</p></div></li></ol>"), /1\. \*\*Add\*\*\n {3}Sign in\./);
+});
+
 test("a page without a title or above the limit fails the build", () => {
   assert.throws(() => markdownOf("<main><p>Text</p></main>", context), /no <h1>/);
   assert.throws(() => markdownOf("<body></body>", context), /no <main>/);

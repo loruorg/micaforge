@@ -13,7 +13,7 @@ use micaforge_query::search::{self, DateWindow, ListQuery, QueryFilter, SearchSc
 use micaforge_store::models::sites::Site;
 use serde_json::{json, Value};
 
-use super::mcp::{envelope_from_args, envelope_tool, string_argument};
+use super::mcp::{envelope_from_args, envelope_tool, string_argument, without_effect};
 use super::search_console::chosen_property;
 use crate::state::AppState;
 
@@ -33,7 +33,7 @@ pub fn tools() -> Vec<Value> {
         "default": "clicks",
         "description": "Rank by most clicks, most impressions, highest click-through rate, or best (lowest) average position."
     });
-    vec![
+    let tools = vec![
         envelope_tool(
             "get_search_overview",
             &format!(
@@ -76,7 +76,14 @@ clicks, impressions, click-through rate and average position, from Google's own 
             ],
             &["dimension"],
         ),
-    ]
+    ];
+    tools
+        .into_iter()
+        .map(|tool| {
+            let arguments = ["audience", "filters", "granularity"];
+            without_effect(tool, &arguments, "these are Google's own figures")
+        })
+        .collect()
 }
 
 /// Run one of this module's tools on an authorised site, or `None` for a

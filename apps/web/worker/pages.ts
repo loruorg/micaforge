@@ -17,10 +17,15 @@ export const SLOT = "<!--closest-->";
 const REDIRECT_AGE = "public, max-age=86400";
 /** Files that a client asks for by name. The page that a missing one "names" would be a wrong answer. */
 const FILE = /\.(?!html?$|mdx?$|txt$|php$)[a-z0-9]{1,8}$/i;
+/** The names under which an agent looks for a description of the API. There is none, so it gets the pages. */
+const DESCRIPTION = /(?:openapi|swagger)[^/]*$/i;
 /** Addresses that only scanners ask for: `/.env`, `/.git/HEAD`. `/.well-known/` is not one. */
 const HIDDEN = /\/\.(?!well-known\/)/;
 
 let pages: Promise<Page[]> | undefined;
+const moved = (location: string): Response =>
+  new Response(null, { status: 301, headers: { location, "cache-control": REDIRECT_AGE } });
+
 /** `pages.json` of the build. A failed read is not kept. */
 function allPages(request: Request, assets: Assets): Promise<Page[]> {
   pages ??= assets
@@ -77,14 +82,13 @@ function permanentMove(response: Response): Response {
  */
 async function missing(request: Request, assets: Assets): Promise<Response> {
   const { pathname, origin, search } = new URL(request.url);
-  const known = HIDDEN.test(pathname) || FILE.test(pathname) ? [] : await allPages(request, assets);
+  // `/pricing/.md`: the address of a page with ".md" behind its slash.
+  if (pathname.endsWith("/.md")) return moved(origin + copyPath(pathname.slice(0, -".md".length)));
+  const known = HIDDEN.test(pathname) || (FILE.test(pathname) && !DESCRIPTION.test(pathname)) ? [] : await allPages(request, assets);
   const asksForCopy = /\.mdx?$/.test(pathname);
 
-  const named = namedPage(pathname, known);
-  if (named) {
-    const target = asksForCopy ? copyPath(named.path) : named.path + search;
-    return new Response(null, { status: 301, headers: { location: origin + target, "cache-control": REDIRECT_AGE } });
-  }
+  const named = FILE.test(pathname) ? undefined : namedPage(pathname, known);
+  if (named) return moved(origin + (asksForCopy ? copyPath(named.path) : named.path + search));
 
   const near = similarPages(pathname, known);
   const markdown = asksForCopy || /\.txt$/.test(pathname) || !accepted(request.headers.get("accept")).has("text/html");

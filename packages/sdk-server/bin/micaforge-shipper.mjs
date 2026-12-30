@@ -638,6 +638,7 @@ class Sender {
     this.agents = [];
     this.sent = 0;
     this.dropped = 0;
+    this.rejected = 0;
   }
 
   get size() {
@@ -683,8 +684,10 @@ class Sender {
           signal: controller.signal,
         });
         if (response.ok) {
-          this.sent += count;
-          this.log.debug(`sent ${count} hit(s)`);
+          const rejected = await rejectedIn(response);
+          this.sent += count - rejected;
+          this.rejected += rejected;
+          this.log.debug(`sent ${count} hit(s), ${rejected} rejected`);
           return true;
         }
         if (response.status === 401 || response.status === 403) {
@@ -848,7 +851,7 @@ async function main() {
     .map((m) => m.trim().toUpperCase())
     .filter(Boolean);
 
-  const counts = { lines: 0, agents: 0, humans: 0, skipped: 0, unparsed: 0 };
+  const counts = { lines: 0, agents: 0, humans: 0, skipped: 0, unparsed: 0, nameless: 0 };
   const byAgent = new Map();
   let format = options.format === "auto" ? null : options.format;
   let warnedCommon = false;
@@ -882,6 +885,7 @@ async function main() {
             "in src/nginx has a log_format you can paste.",
         );
       }
+      if (format === "common") counts.nameless++;
       counts.skipped++;
       return;
     }
@@ -978,7 +982,7 @@ async function main() {
     }
     await sender.flush();
     summarise(log, options, counts, byAgent, sender);
-    return 0;
+    return exitCode(counts, sender);
   }
 
   /* -- a file ------------------------------------------------------------ *
@@ -1132,7 +1136,7 @@ async function main() {
     return await finish(2);
   }
 
-  if (!options.follow) return await finish(0);
+  if (!options.follow) return await finish(exitCode(counts, sender));
 
   const poll = Math.max(100, options.poll);
   let lastFlush = Date.now();
@@ -1152,6 +1156,24 @@ async function main() {
   }
 
   return await finish(0);
+}
+
+/**
+ * 1 when the whole log was in a format that has no user agent: it can hold every
+ * crawler there is, and a script that reads 0 would take it for a quiet week. Also 1
+ * when the server took none of the hits.
+ */
+const exitCode = (counts, sender) =>
+  (counts.nameless && !counts.agents) || (sender.rejected && !sender.sent) ? 1 : 0;
+
+/** How many rows the collector left out of a batch it answered with 202. */
+async function rejectedIn(response) {
+  try {
+    const { data } = await response.json();
+    return Number(data?.rejected) || 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** Drop keys the collector would only replace with the column's own DEFAULT. */
@@ -1178,6 +1200,13 @@ function summarise(log, options, counts, byAgent, sender) {
   if (!options.dryRun) {
     lines.push(`  delivered         ${sender.sent}`);
     if (sender.dropped) lines.push(`  dropped           ${sender.dropped}`);
+    if (sender.rejected) {
+      lines.push(`  rejected          ${sender.rejected}`);
+      lines.push("");
+      lines.push("  The server rejects a hit whose host name is not a domain of the site, and a");
+      lines.push("  path or address that the site's settings leave out. Name the host with");
+      lines.push("  --hostname, or add the domain in the site's settings.");
+    }
   }
 
   if (byAgent.size) {
@@ -1190,7 +1219,7 @@ function summarise(log, options, counts, byAgent, sender) {
     for (const [slug, count] of sorted) {
       lines.push(`    ${slug.padEnd(width)}  ${String(count).padStart(7)}`);
     }
-  } else if (counts.lines > 0) {
+  } else if (counts.lines > 0 && !counts.nameless) {
     lines.push("");
     lines.push("  No named agents in this log. That is a real answer, not an error:");
     lines.push("  it means nothing in the catalog fetched these pages in this window.");

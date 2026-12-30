@@ -108,7 +108,7 @@ async function addSite(api, org, domain, timezone = Intl.DateTimeFormat().resolv
 /** @type {import("./cli.mjs").Command} */
 export const login = {
   use: "login --key <key or - for stdin>",
-  about: "Store an API key that a person made in Settings, API keys",
+  about: "Store an API key that a person made under Your account, API keys",
   options: ["key", "url"],
   async run({ values, api, env, stdin }) {
     if (!values.key) throw new UsageError("login needs --key. Use --key - to read it from stdin, so that it is not in the shell history");

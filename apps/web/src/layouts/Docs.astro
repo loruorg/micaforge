@@ -33,8 +33,6 @@ interface Props {
   standfirst?: string;
   /** A dateline under the standfirst, in the data face. Genuine dates only. */
   stamp?: string;
-  /** When this page was last checked against the code. */
-  updated?: Date;
   /** Shown under the standfirst as "Last updated", for a page that dates itself up top. */
   lastUpdated?: Date;
   /** Previous and next, for a page outside the manual's reading order. */
@@ -55,7 +53,6 @@ const {
   trail,
   standfirst,
   stamp,
-  updated,
   lastUpdated,
   turn: ownTurn,
   rail = true,
@@ -143,13 +140,8 @@ const SOURCE = "https://github.com/loruorg/micaforge";
         </div>
 
         {
-          (updated || turn.prev || turn.next) && (
+          (turn.prev || turn.next) && (
             <footer class="doc-sheet__foot">
-              {updated && (
-                <p class="doc-sheet__checked">
-                  Checked against the code on <time datetime={isoDay(updated)}>{isoDay(updated)}</time>
-                </p>
-              )}
               {(turn.prev || turn.next) && (
                 <nav class="doc-turn" aria-label={ownTurn ? "Guides" : "Manual"}>
                   {turn.prev ? (

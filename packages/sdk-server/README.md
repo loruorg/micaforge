@@ -223,37 +223,31 @@ Bun and Deno ship `node:crypto` natively and need nothing.
 ## Next.js
 
 ```ts
-// instrumentation.ts
-import { createInstrumentation } from "@micaforge/sdk-server/next";
+// proxy.ts, beside the app folder (Next.js 16 and later)
+import { Micaforge } from "@micaforge/sdk-server";
+import { createMiddleware } from "@micaforge/sdk-server/next";
 
-export const { register, client: micaforge } = createInstrumentation({
+const micaforge = new Micaforge({
   host: process.env.MICAFORGE_HOST!,
   siteId: Number(process.env.MICAFORGE_SITE_ID),
   ingestKey: process.env.MICAFORGE_INGEST_KEY!,
 });
+
+// humans: false when the browser tracker counts the people.
+export const proxy = createMiddleware(micaforge, { humans: false });
+
+export const config = { matcher: ["/((?!_next/|favicon.ico).*)"] };
 ```
 
-```ts
-// middleware.ts
-import { NextResponse } from "next/server";
-import { createMiddleware } from "@micaforge/sdk-server/next";
-import { micaforge } from "./instrumentation";
+In Next.js 15 the file is `middleware.ts`, the export is `middleware`, and `config` also needs
+`runtime: "nodejs"`, because signing is HMAC-SHA256 through `node:crypto`. With a proxy of your
+own, call the function that `createMiddleware` returns with its `request` and `event`, then return
+your response.
 
-const record = createMiddleware(micaforge, { exclude: ["/_next/**", "/favicon.ico"] });
+`createInstrumentation` records nothing by itself. It builds a client that also sends its last
+batch when a long-running server stops.
 
-export function middleware(request, event) {
-  record(request, event);
-  return NextResponse.next();
-}
-
-// Signing is HMAC-SHA256 through node:crypto, which the Edge runtime does not have.
-export const config = {
-  runtime: "nodejs",
-  matcher: ["/((?!_next/static|_next/image).*)"],
-};
-```
-
-Use middleware if you can. It also sees requests for static pages, where no React code runs,
+The proxy also sees requests for static pages, where no React code runs,
 and crawlers mostly ask for those.
 
 If you cannot run middleware on the Node runtime, record from a route handler or a server

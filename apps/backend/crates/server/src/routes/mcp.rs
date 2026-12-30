@@ -505,7 +505,7 @@ fn challenge(st: &AppState) -> Response {
         Json(json!({ "error": {
             "code": "unauthorized",
             "message": "the MCP endpoint takes an API key (`Authorization: Bearer mfg_...`) or an OAuth access token. \
-                A client that supports MCP sign-in opens it by itself; a person makes a key in Settings, API keys: \
+                A client that supports MCP sign-in opens it by itself; a person makes a key under Your account, API keys: \
                 https://micaforge.com/docs/api/mcp-server.md",
         }})),
     )
@@ -829,26 +829,24 @@ fn envelope_properties() -> Map<String, Value> {
         "range".to_string(),
         json!({
             "type": "string",
-            "enum": ["today", "yesterday", "24h", "7d", "30d", "90d", "12mo", "mtd", "ytd", "all"],
-            "description": "A named window in the site's own calendar and timezone. \
-        Ignored when `start` is given. Defaults to `24h`. The `<n>h`, `<n>d` and `<n>mo` forms are \
-        also accepted."
+            "pattern": "^(today|yesterday|mtd|ytd|all|[0-9]+(h|d|mo))$",
+            "default": "24h",
+            "description": "The window, in the site's timezone: today, yesterday, mtd, ytd, all, or \
+        a length such as 24h, 7d, 30d, 12mo. Ignored when `start` is given."
         }),
     );
     props.insert(
         "start".to_string(),
         json!({
             "type": "string",
-            "description": "ISO-8601 date or timestamp for the inclusive start of the window. \
-        A bare date is read as midnight in the site's timezone."
+            "description": "ISO-8601 date or timestamp where the window starts."
         }),
     );
     props.insert(
         "end".to_string(),
         json!({
             "type": "string",
-            "description": "ISO-8601 date or timestamp for the end of the window. A bare date \
-        includes that whole day. Requires `start`; defaults to now."
+            "description": "Where it ends. A bare date includes that day. Needs `start`; defaults to now."
         }),
     );
     props.insert(
@@ -857,22 +855,19 @@ fn envelope_properties() -> Map<String, Value> {
             "type": "string",
             "enum": ["none", "previous", "year"],
             "default": "none",
-            "description": "Which earlier window to report beside this one."
+            "description": "The earlier window to report beside this one."
         }),
     );
     props.insert(
         "tz".to_string(),
-        json!({
-            "type": "string",
-            "description": "IANA timezone the window is cut in. Defaults to the site's own."
-        }),
+        json!({ "type": "string", "description": "IANA timezone. Defaults to the site's own." }),
     );
     props.insert(
         "granularity".to_string(),
         json!({
             "type": "string",
             "enum": ["minute", "hour", "day", "week", "month"],
-            "description": "Bucket width for series results. Chosen from the window when omitted."
+            "description": "Bucket width of a series. Chosen from the window when omitted."
         }),
     );
     props.insert("filters".to_string(), filter_schema());
@@ -882,9 +877,8 @@ fn envelope_properties() -> Map<String, Value> {
             "type": "string",
             "enum": ["human", "agent", "all"],
             "default": "human",
-            "description": "Which population to report on. `human` is people in browsers, \
-        `agent` is named crawlers and AI fetchers, `all` is both. This is the toggle that makes \
-        machine traffic visible; leaving it out reports on people only."
+            "description": "Who to count: `human` is people (the default), `agent` is AI crawlers \
+        and fetchers, `all` is both."
         }),
     );
     props.insert(
@@ -911,18 +905,16 @@ fn envelope_properties() -> Map<String, Value> {
 }
 
 /// The `filters` property, spelled out as real JSON Schema.
+///
+/// It names the common dimensions and not every one: this text is in most
+/// tools, and a client keeps the whole list in its context.
 fn filter_schema() -> Value {
-    json!({
+    let conditions = json!({
         "type": "array",
-        "description": "Conditions, all of which must hold. A `{\"logic\":\"or\",\"filters\":[…]}` \
-    group is also accepted in place of the array when alternatives are needed.",
         "items": {
             "type": "object",
             "properties": {
-                "dimension": {
-                    "type": "string",
-                    "description": format!("The column to test. One of: {DIMENSION_NAMES}.")
-                },
+                "dimension": { "type": "string" },
                 "op": {
                     "type": "string",
                     "enum": [
@@ -930,15 +922,41 @@ fn filter_schema() -> Value {
                         "gt", "lt", "gte", "lte", "matches", "is_set", "is_not_set"
                     ]
                 },
-                "value": {
-                    "description": "A string, a number, or an array of either. Omitted for \
-    `is_set` and `is_not_set`."
-                }
+                "value": { "description": "A string, a number or an array of them. None for `is_set` and `is_not_set`." }
             },
             "required": ["dimension", "op"],
             "additionalProperties": false
         }
+    });
+    json!({
+        "description": "Conditions that must all hold, or {\"logic\":\"or\",\"filters\":[…]} for \
+    alternatives. Common dimensions: pathname, entry_path, hostname, channel, source, referrer_host, \
+    utm_source, utm_campaign, country, device_type, browser, event_name, `props.<key>`, agent_id, \
+    operator, purpose; `get_breakdown` lists all. `channel` is direct, search, answer_engine (AI \
+    answers), social, referral, email, paid or internal.",
+        "anyOf": [
+            conditions,
+            {
+                "type": "object",
+                "properties": {
+                    "logic": { "type": "string", "enum": ["and", "or"] },
+                    "filters": { "type": "array", "items": { "type": "object" } }
+                },
+                "required": ["logic", "filters"],
+                "additionalProperties": false
+            }
+        ]
     })
+}
+
+/// Say on a tool's own schema that some shared arguments change nothing there,
+/// so that a model does not read a promise into them. They are still taken.
+pub(super) fn without_effect(mut tool: Value, arguments: &[&str], why: &str) -> Value {
+    for argument in arguments {
+        tool["inputSchema"]["properties"][*argument] =
+            json!({ "description": format!("No effect here: {why}.") });
+    }
+    tool
 }
 
 /// Build one tool definition over the shared envelope schema.
@@ -1138,9 +1156,20 @@ metrics asked for; without one it returns the headline totals. Combine with `fil
             &[],
         ),
     ];
+    let tools = tools.into_iter().map(|tool| {
+        let why = match tool["name"].as_str() {
+            Some("get_agent_overview" | "get_agent_coverage" | "get_policy_violations") => {
+                "this report always counts AI crawlers and fetchers"
+            }
+            Some("get_citation_gap" | "get_content_decay") => {
+                "this report always compares AI crawlers with people"
+            }
+            _ => return tool,
+        };
+        without_effect(tool, &["audience"], why)
+    });
     // Titles the tool name does not spell well on its own.
     tools
-        .into_iter()
         .map(|mut tool| {
             let title = match tool["name"].as_str() {
                 Some("get_timeseries") => Some("Time series"),
@@ -1675,6 +1704,46 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_schema_takes_what_its_words_promise() {
+        let tools = tool_definitions();
+        let of = |name: &str| tools.iter().find(|t| t["name"] == name).unwrap();
+        let shared = &of("get_pages")["inputSchema"]["properties"];
+        // Any length of window, and a group as well as a list of conditions.
+        assert!(shared["range"].get("enum").is_none());
+        assert_eq!(shared["filters"]["anyOf"].as_array().unwrap().len(), 2);
+        for channel in ["answer_engine", "search", "paid"] {
+            assert!(micaforge_core::Channel::parse(channel).is_ok());
+            assert!(shared["filters"]["description"]
+                .as_str()
+                .unwrap()
+                .contains(channel));
+        }
+        for name in [
+            "get_citation_gap",
+            "get_agent_overview",
+            "get_search_queries",
+        ] {
+            let audience = &of(name)["inputSchema"]["properties"]["audience"];
+            assert!(
+                audience["description"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("No effect"),
+                "{name}"
+            );
+        }
+    }
+
+    /// A client can keep the list in its context for the whole conversation.
+    /// Each schema stays complete all the same: another client loads one tool
+    /// at a time. So shorten a shared text before you raise the limit.
+    #[test]
+    fn the_tool_list_stays_small() {
+        let size = json!(tool_definitions()).to_string().len();
+        assert!(size < 115_000, "the tool list is {size} bytes");
     }
 
     #[test]

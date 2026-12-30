@@ -20,7 +20,7 @@ curl "https://analytics.example.com/api/stats/overview?site=1&range=30d&compare=
 | --- | --- |
 | `site` | Required. The numeric site id. |
 | `start`, `end` | ISO-8601 instants. |
-| `range` | `today`, `yesterday`, `24h`, `7d`, `30d`, `90d`, `12mo`, `mtd`, `ytd`, `all`. |
+| `range` | `today`, `yesterday`, `mtd`, `ytd`, `all`, or a length such as `24h`, `7d`, `30d`, `12mo`. Default `24h`. |
 | `compare` | `none`, `previous`, `year`. Default `none`. |
 | `tz` | IANA name. Defaults to the site's timezone. |
 | `granularity` | `minute`, `hour`, `day`, `week`, `month`. Chosen for you when absent. |
@@ -73,7 +73,33 @@ GET /api/stats/sources       channels, then sources, then campaigns
 GET /api/stats/locations     country, region, city
 GET /api/stats/devices       browser, OS, device type, screen class
 GET /api/stats/breakdown     ranked rows for any dimension: ?dimension=…
+GET /api/stats/report        up to four dimensions and ten metrics in one table
 ```
+
+`/api/stats/report` answers most questions on its own. Its parameters, beside the envelope:
+
+| Parameter | Values |
+| --- | --- |
+| `dimensions` | Up to four names with commas between them, or none for the totals. |
+| `metrics` | Up to ten. Default `visitors,pageviews`. |
+| `order_by` | Metrics or dimensions. A `-` in front puts the highest first. |
+| `having` | A JSON array of conditions on metrics: `[{"metric":"visitors","op":"gte","value":20}]`. |
+| `limit`, `offset` | One page of rows. |
+| `goal` | A goal's id or name, for `conversions` and `conversion_rate`. |
+
+This asks which pages the visitors from AI answers landed on, against the 30 days before:
+
+```sh
+curl -G "https://analytics.example.com/api/stats/report" \
+  -H "Authorization: Bearer mfg_…" \
+  -d site=1 -d range=30d -d compare=previous \
+  -d dimensions=entry_path -d metrics=visitors -d order_by=-visitors \
+  --data-urlencode 'filters=[{"dimension":"channel","op":"is","value":"answer_engine"}]'
+```
+
+Each row has `dimensions` and `metrics` in the order you asked for them, and `previous` when
+`compare` is set. The channels are `direct`, `search`, `answer_engine`, `social`, `referral`,
+`email`, `paid` and `internal`.
 
 **Behaviour**
 
