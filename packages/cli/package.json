@@ -1,0 +1,46 @@
+{
+  "name": "@micaforge/cli",
+  "version": "1.1.0",
+  "description": "Set up Micaforge web analytics from a terminal or a coding agent: account, site, script tag, AI crawler feed, a check of the setup, and reports",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://micaforge.com/docs/getting-started/coding-agents/",
+  "bugs": "https://github.com/loruorg/micaforge/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/loruorg/micaforge.git",
+    "directory": "packages/cli"
+  },
+  "keywords": [
+    "analytics",
+    "web-analytics",
+    "cli",
+    "ai-agents",
+    "ai-crawlers",
+    "coding-agents",
+    "privacy",
+    "micaforge"
+  ],
+  "exports": {
+    ".": "./src/cli.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "micaforge": "./bin/micaforge.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

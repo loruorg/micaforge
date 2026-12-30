@@ -121,6 +121,7 @@ pub(crate) mod mcp_servers;
 pub(crate) mod mcp_behaviour;
 pub(crate) mod mcp_funnel;
 pub(crate) mod mcp_meter;
+pub(crate) mod mcp_modern;
 pub(crate) mod mcp_prompts;
 pub(crate) mod mcp_realtime;
 pub(crate) mod mcp_report;
@@ -247,6 +248,8 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(uploads)
         .merge(collection)
         .merge(oauth_public)
+        // After the merges: it reaches only the routes that are there already.
+        .method_not_allowed_fallback(crate::unknown::no_method)
         .fallback(links::host_fallback)
 }
 

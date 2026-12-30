@@ -37,6 +37,18 @@ const UNBOUND_TTL: u32 = 10 * 60;
 /// Longest client name or version kept.
 const MAX_CLIENT_LABEL: usize = 80;
 
+/// The name of a client that gives none.
+pub(crate) const UNNAMED_CLIENT: &str = "unnamed MCP client";
+
+/// A client's name or version as it said it, trimmed and cut.
+pub(crate) fn label(value: &Value) -> Option<String> {
+    value
+        .as_str()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(|v| v.chars().take(MAX_CLIENT_LABEL).collect())
+}
+
 /// What a session remembers of its client.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct ClientFacts {
@@ -262,17 +274,12 @@ pub(crate) fn from_initialize(
     let init = items
         .into_iter()
         .find(|item| item.get("method").and_then(Value::as_str) == Some("initialize"))?;
-    let label = |pointer: &str| {
-        init.pointer(pointer)
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|v| !v.is_empty())
-            .map(|v| v.chars().take(MAX_CLIENT_LABEL).collect::<String>())
-    };
+    let params = &init["params"];
+    let client = &params["clientInfo"];
     Some(ClientFacts {
-        name: label("/params/clientInfo/name").unwrap_or_else(|| "unnamed MCP client".into()),
-        version: label("/params/clientInfo/version"),
-        protocol: Some(negotiate(label("/params/protocolVersion").as_deref()).to_string()),
+        name: label(&client["name"]).unwrap_or_else(|| UNNAMED_CLIENT.into()),
+        version: label(&client["version"]),
+        protocol: Some(negotiate(label(&params["protocolVersion"]).as_deref()).to_string()),
         holder: None,
     })
 }

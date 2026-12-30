@@ -79,6 +79,33 @@ fn title_of(name: &str) -> String {
     title
 }
 
+/// Refuse an argument the tool does not take.
+///
+/// Every schema says `additionalProperties: false`, and few clients check it. A
+/// model that sends `top_k` for `limit` would otherwise get the answer to
+/// another question.
+pub(crate) fn only_known(tool: &Value, args: &Value) -> Result<(), Error> {
+    let (Some(args), Some(known)) = (
+        args.as_object(),
+        tool["inputSchema"]["properties"].as_object(),
+    ) else {
+        return Ok(());
+    };
+    let Some(unknown) = args.keys().find(|k| !known.contains_key(*k)) else {
+        return Ok(());
+    };
+    let takes = if known.is_empty() {
+        "it takes none".to_string()
+    } else {
+        let names: Vec<&str> = known.keys().map(String::as_str).collect();
+        format!("it takes {}", names.join(", "))
+    };
+    Err(Error::validation(
+        unknown.as_str(),
+        format!("is not an argument of this tool; {takes}"),
+    ))
+}
+
 /// A successful tool result.
 pub(crate) fn success(payload: Value) -> Value {
     // Compact rather than pretty: the reader is a context window, and
@@ -212,6 +239,21 @@ mod tests {
         assert_eq!(tool["annotations"]["destructiveHint"], true);
         assert_eq!(tool["annotations"]["idempotentHint"], true);
         assert_eq!(tool["annotations"]["openWorldHint"], false);
+    }
+
+    #[test]
+    fn a_misspelt_argument_is_named_with_the_ones_the_tool_takes() {
+        let tool = json!({ "name": "get_pages",
+            "inputSchema": { "properties": { "site": {}, "limit": {} } } });
+        assert!(only_known(&tool, &json!({ "site": 1, "limit": 5 })).is_ok());
+        let e = only_known(&tool, &json!({ "site": 1, "top_k": 5 })).unwrap_err();
+        assert_eq!(e.field(), Some("top_k"));
+        let text = e.to_string();
+        assert!(text.contains("site") && text.contains("limit"), "{text}");
+
+        let none = json!({ "name": "list_sites", "inputSchema": { "properties": {} } });
+        let e = only_known(&none, &json!({ "site": 1 })).unwrap_err();
+        assert!(e.to_string().contains("takes none"), "{e}");
     }
 
     #[test]

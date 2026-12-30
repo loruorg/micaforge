@@ -9,7 +9,7 @@
 #   ghcr.io/<owner>/micaforge:<version>       the server, with the tracker in it
 #   ghcr.io/<owner>/micaforge-web:<version>   Caddy with the built web app
 #   @micaforge/sdk, sdk-server, mcp, scan,
-#   devtools and nuxt                         on npm, with provenance
+#   devtools, cli and nuxt                    on npm, with provenance
 #   a GitHub release
 #
 # Order: versions agree, images build and push by digest, the stack built from
@@ -341,7 +341,7 @@ jobs:
           tag=latest
           case "$VERSION" in *-*) tag=next ;; esac
           dest="$RUNNER_TEMP/packs"
-          for pkg in sdk sdk-server mcp scan devtools nuxt; do
+          for pkg in sdk sdk-server mcp scan devtools cli nuxt; do
             name=$(node -p "require('./packages/$pkg/package.json').name")
             if [ -n "$(npm view "$name@$VERSION" version 2>/dev/null)" ]; then
               echo "$name@$VERSION is already on npm"
