@@ -892,7 +892,13 @@ export class Micaforge {
           keepalive: false,
         });
         if (response.ok) {
-          this.log.debug?.(`sent ${what}`);
+          const rejected = rejectedIn(await safeText(response));
+          if (rejected) {
+            this.log.warn(
+              `collector rejected ${rejected} of ${what}: the host name is not a domain of site ` +
+                `${this.siteId}, or the site's settings leave the path or address out`,
+            );
+          } else this.log.debug?.(`sent ${what}`);
           return;
         }
         const retryable = response.status === 429 || response.status >= 500;
@@ -1022,6 +1028,16 @@ function sleep(ms: number): Promise<void> {
     const timer = setTimeout(resolve, ms);
     (timer as { unref?: () => void }).unref?.();
   });
+}
+
+/** How many rows the collector left out of a batch it answered with 202. */
+function rejectedIn(body: string): number {
+  try {
+    const answer = JSON.parse(body) as { data?: { rejected?: unknown } } | null;
+    return Number(answer?.data?.rejected) || 0;
+  } catch {
+    return 0;
+  }
 }
 
 async function safeText(response: { text(): Promise<string> }): Promise<string> {

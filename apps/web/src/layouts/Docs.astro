@@ -14,7 +14,7 @@ import Base from "./Base.astro";
 import Breadcrumbs from "../components/Breadcrumbs.astro";
 import DocsNav from "../components/DocsNav.astro";
 import { IconOut, Mark } from "../components/react/icons";
-import { docHref, isoDay, neighbours } from "../lib/docs";
+import { docHref, neighbours } from "../lib/docs";
 import type { Turn } from "../lib/guides";
 import type { Crumb } from "../lib/schema";
 import "../styles/docs.css";
@@ -31,10 +31,6 @@ interface Props {
   trail?: Crumb[];
   /** The line under the h1. */
   standfirst?: string;
-  /** A dateline under the standfirst, in the data face. Genuine dates only. */
-  stamp?: string;
-  /** When this page was last checked against the code. */
-  updated?: Date;
   /** Previous and next, for a page outside the manual's reading order. */
   turn?: { prev?: Turn; next?: Turn };
   /** Rendered into the right-hand depth scale by the page itself. */
@@ -52,8 +48,6 @@ const {
   heading,
   trail,
   standfirst,
-  stamp,
-  updated,
   turn: ownTurn,
   rail = true,
   index = true,
@@ -125,7 +119,6 @@ const SOURCE = "https://github.com/loruorg/micaforge";
             <header class="doc-sheet__head">
               <h1 class="doc-sheet__title">{heading}</h1>
               {standfirst && <p class="doc-sheet__standfirst">{standfirst}</p>}
-              {stamp && <p class="doc-sheet__stamp">{stamp}</p>}
             </header>
           )
         }
@@ -135,13 +128,8 @@ const SOURCE = "https://github.com/loruorg/micaforge";
         </div>
 
         {
-          (updated || turn.prev || turn.next) && (
+          (turn.prev || turn.next) && (
             <footer class="doc-sheet__foot">
-              {updated && (
-                <p class="doc-sheet__checked">
-                  Checked against the code on <time datetime={isoDay(updated)}>{isoDay(updated)}</time>
-                </p>
-              )}
               {(turn.prev || turn.next) && (
                 <nav class="doc-turn" aria-label={ownTurn ? "Guides" : "Manual"}>
                   {turn.prev ? (

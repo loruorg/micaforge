@@ -219,13 +219,6 @@
   max-width: 58ch;
 }
 
-.doc-sheet__stamp {
-  margin-top: var(--mf-4);
-  font-size: var(--mf-t-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--mf-ink-3);
-}
-
 /* The reading measure is 68ch and belongs to the prose. A sample or a table is
    not read at a measure, it is scanned, so those two are allowed the wider
    column rather than being squeezed into a paragraph's width. */
@@ -415,12 +408,6 @@
   padding-top: var(--mf-5);
 }
 
-.doc-sheet__checked {
-  font-size: var(--mf-t-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--mf-ink-3);
-}
-
 /* Two parallel columns: same rows, same heights, whatever the titles do. */
 .doc-turn {
   margin-top: var(--mf-5);
@@ -562,12 +549,6 @@
 }
 .doc-posts__link:hover { background: var(--mf-ground-3); }
 
-.doc-posts__date {
-  font-family: var(--mf-font-data);
-  font-size: var(--mf-t-xs);
-  color: var(--mf-ink-3);
-  line-height: 1.9;
-}
 .doc-posts__title {
   font-size: var(--mf-t-lg);
   font-weight: 600;

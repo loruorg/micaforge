@@ -35,6 +35,7 @@
 # These names have no fingerprint, so a new version shows after the cache time.
 /fonts/*
   Cache-Control: public, max-age=604800
+  Access-Control-Allow-Origin: https://blog.micaforge.com
 /flags/*
   Cache-Control: public, max-age=604800
 /og/*

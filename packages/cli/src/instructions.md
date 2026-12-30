@@ -26,8 +26,8 @@ npx -y @micaforge/cli signup --email you@example.com --site example.com --code 1
 
 This makes the account when there is none, adds the site, stores an API key in
 `~/.config/micaforge/credentials.json` and prints the script tag with the site id. An account with
-two-factor sign-in also needs `--totp`. When a person already made an API key in Settings, store
-that one:
+two-factor sign-in also needs `--totp`. When a person already made an API key
+under **Your account**, **API keys**, store that one:
 
 ```sh
 printf %s "$KEY" | npx -y @micaforge/cli login --key -
@@ -119,5 +119,5 @@ npx -y @micaforge/cli init
 
 It writes a short skill to `.claude/skills/micaforge/SKILL.md` that points to this guide.
 
-Every page of the documentation has a Markdown copy at its address plus `.md`, and
+Every page of the site has a Markdown copy (`/pricing/` is `/pricing.md`), and
 [llms.txt](https://micaforge.com/llms.txt) lists the main ones.

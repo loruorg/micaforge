@@ -17,7 +17,7 @@ const FILLER = new Set("a an and docs documentation for guide guides how in inde
 const SAME: Record<string, string> = {
   setup: "install", installation: "install", installing: "install",
   robot: "crawler", bot: "crawler", scraper: "crawler", spider: "crawler",
-  auth: "authentication", config: "configuration", setting: "configuration", env: "configuration",
+  openapi: "api", swagger: "api", auth: "authentication", config: "configuration", setting: "configuration", env: "configuration",
   cost: "pricing", price: "pricing", plan: "pricing",
   selfhost: "self hosting", selfhosted: "self hosting", hosted: "hosting", host: "hosting", docker: "self hosting install",
   versu: "vs", compare: "vs", comparison: "vs", competitor: "alternative",
