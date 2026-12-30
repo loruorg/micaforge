@@ -271,6 +271,9 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Build the SDK that the Worker uses
+        run: pnpm --filter "@micaforge/web^..." build
+
       - name: Typecheck
         run: pnpm --filter @micaforge/web typecheck
 

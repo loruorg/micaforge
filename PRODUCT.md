@@ -27,7 +27,7 @@ Delegated (the brief constrained the choice but did not fully specify it).
 - **`packages/sdk`** — the browser tracker, authored in TypeScript, bundled with esbuild
   to a single dependency-free IIFE, plus a typed npm package with framework wrappers.
 - **Deploy** — self-host via one `docker compose up`; the same image runs the managed
-  build. Cloudflare Pages for the static web app.
+  build. Cloudflare Workers for the static web app.
 
 **Why Rust for ingest [assumed rationale, not a user requirement]:** a single small
 Rust binary that holds the whole ingest path is both the honest engineering choice for a

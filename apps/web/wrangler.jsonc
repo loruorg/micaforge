@@ -1,0 +1,34 @@
+// micaforge.com: the static Astro build on Cloudflare Workers static assets.
+// `.github/workflows/web.yml` deploys it. A fork changes `name` and `routes`.
+{
+  "name": "micaforge-web",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  // The server SDK signs its reports with node:crypto.
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "force-trailing-slash",
+    // The Worker answers a miss: see `notFound` in `worker/index.ts`.
+    "not_found_handling": "none",
+    // Not for files that pages load, nor for pages that no crawler may read.
+    "run_worker_first": [
+      "/*",
+      "!/fonts/*",
+      "!/flags/*",
+      "!/og/*",
+      "!/mark.svg",
+      "!/app/*",
+      "!/share/*",
+      "!/status/*"
+    ]
+  },
+  "routes": [
+    { "pattern": "micaforge.com", "custom_domain": true },
+    { "pattern": "www.micaforge.com", "custom_domain": true }
+  ],
+  "observability": { "enabled": false }
+}

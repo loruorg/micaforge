@@ -29,3 +29,6 @@ backups/
 # Swift Package Manager (the Swift SDK builds from the root Package.swift)
 .build/
 .swiftpm/
+
+# wrangler dev state
+.wrangler/

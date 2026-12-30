@@ -6,6 +6,6 @@
     "paths": { "@/*": ["./src/*"] },
     "verbatimModuleSyntax": true
   },
-  "include": [".astro/types.d.ts", "src/**/*", "functions/**/*", "*.mjs"],
+  "include": [".astro/types.d.ts", "src/**/*", "worker/**/*", "*.mjs"],
   "exclude": ["dist", "node_modules"]
 }

@@ -298,6 +298,9 @@ importers:
       '@astrojs/check':
         specifier: ^0.9.12
         version: 0.9.12(prettier@3.10.2)(typescript@6.0.3)
+      '@micaforge/sdk-server':
+        specifier: workspace:*
+        version: link:../../packages/sdk-server
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
