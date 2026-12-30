@@ -8,17 +8,13 @@
  */
 import Docs from "../../layouts/Docs.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
+import KeyFacts from "../../components/KeyFacts.astro";
 import { getCollection } from "astro:content";
 import { docHref, sections } from "../../lib/docs";
 import { breadcrumbNode, collectionNode, graph } from "../../lib/schema";
 import { GUIDES_HREF, guideHref, ordered } from "../../lib/guides";
 
-const snippet = `<script
-  defer
-  data-site="1"
-  data-host="https://analytics.example.com"
-  src="https://analytics.example.com/mf.js"
-></script>`;
+const snippet = `<script defer data-site="1" src="https://api.micaforge.com/mf.js"></script>`;
 
 const entries = await getCollection("docs");
 const register = sections(entries);
@@ -61,10 +57,13 @@ const pages = register.reduce((n, s) => n + s.docs.length, 0) + guides.length;
         <code class="language-html" set:text={snippet} />
       </CodeBlock>
       <p class="doc-open__snippet-note">
-        That line counts people. AI crawlers do not run it, so Micaforge counts them from your
-        server log or a middleware.
+        That line counts people, with your own site id. AI crawlers do not run it, so Micaforge counts
+        them from your server log or a middleware. The <a href="/docs/getting-started/quickstart/">quickstart</a> has
+        both steps.
       </p>
     </div>
+
+    <div class="doc-open__facts"><KeyFacts /></div>
 
     <div class="doc-register">
       {

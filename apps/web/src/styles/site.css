@@ -855,6 +855,10 @@ body:has(.mf-head) { background: var(--mf-ground-2); }
 }
 .mf-404__body { margin-top: var(--mf-4); max-width: 50ch; font-size: var(--mf-t-md); color: var(--mf-ink-2); }
 .mf-404 .mf-next { margin-top: var(--mf-8); }
+.mf-404__near h2 { margin-top: var(--mf-10); font-size: var(--mf-t-lg); font-weight: 600; color: var(--mf-ink); }
+.mf-404__near ul { display: grid; gap: var(--mf-4); max-width: 68ch; margin: var(--mf-5) 0 0; padding: 0; list-style: none; }
+.mf-404__near a { font-weight: 500; color: var(--mf-ink-strong); text-decoration: underline; text-decoration-color: var(--mf-rule-strong); text-underline-offset: 3px; }
+.mf-404__near span { display: block; margin-top: var(--mf-1); font-size: var(--mf-t-sm); line-height: 1.5; color: var(--mf-ink-2); }
 
 /* ── document furniture shared by the legal sheets ───────────────────────── */
 

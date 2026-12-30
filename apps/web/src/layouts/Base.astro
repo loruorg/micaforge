@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import { copyPath, isPublicPage } from "../lib/public-pages";
 import { graph, siteGraph } from "../lib/schema";
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 
 const { title, description, bare = false, ogImage = "/og/default.png", preloadMono = false } = Astro.props;
 /** The dashboard, share and status pages are not indexed and carry no schema. */
-const indexed = !/^\/(app|share|status)(\/|$)/.test(Astro.url.pathname);
+const indexed = isPublicPage(Astro.url.pathname);
 const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://micaforge.com");
 ---
 
@@ -26,6 +27,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://micaforge.c
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical.href} />
+    {indexed && <link rel="alternate" type="text/markdown" href={copyPath(Astro.url.pathname)} />}
     <meta property="og:site_name" content="Micaforge" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />

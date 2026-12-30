@@ -8,10 +8,9 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { isPublicPage } from "../src/lib/public-pages.ts";
 
 const DIST = "dist";
-/** Client-side routes and pages that are not indexed. */
-const PRIVATE = /^\/(app|share|status)(\/|$)/;
 const TITLE_MAX = 60;
 const DESCRIPTION = { min: 70, max: 160 };
 
@@ -45,7 +44,7 @@ const linked = new Set(["/"]);
 const pages = walk(DIST).map((file) => ({ file, path: `/${file.slice(DIST.length + 1, -"index.html".length)}` }));
 
 for (const { file, path } of pages) {
-  if (PRIVATE.test(path)) continue;
+  if (!isPublicPage(path)) continue;
   const html = readFileSync(file, "utf8");
   const bad = (/** @type {string} */ what) => problems.push(`${path}: ${what}`);
 
@@ -77,7 +76,7 @@ for (const { file, path } of pages) {
     if (url.host !== "micaforge.com") continue;
     const to = url.pathname;
     if (to !== path) linked.add(to);
-    if (PRIVATE.test(to)) continue;
+    if (!isPublicPage(to)) continue;
     const target = join(DIST, to);
     if (redirects.has(to)) bad(`links to ${to}, which redirects`);
     else if (to.endsWith("/")) {
@@ -86,7 +85,7 @@ for (const { file, path } of pages) {
     else if (statSync(target).isDirectory()) bad(`links to ${to} without the slash at the end, which redirects`);
   }
 }
-for (const { path } of pages) if (!PRIVATE.test(path) && !linked.has(path)) problems.push(`${path}: no page links to it`);
+for (const { path } of pages) if (isPublicPage(path) && !linked.has(path)) problems.push(`${path}: no page links to it`);
 
 if (problems.length > 0) {
   console.error(`${problems.length} problems:\n${problems.join("\n")}`);

@@ -9,6 +9,7 @@
     "dev": "astro dev --port 4330",
     "build": "astro build",
     "preview": "astro preview --port 4330",
+    "test": "node --test test/",
     "typecheck": "astro check",
     "lint": "astro check",
     "check:seo": "node scripts/check-seo.mjs"
@@ -54,6 +55,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "ultrahtml": "1.7.0"
   }
 }

@@ -4,7 +4,9 @@ import react from "@astrojs/react";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import tailwind from "@tailwindcss/vite";
+import markdownPages from "./markdown-pages.mjs";
 import spaDevRouting from "./spa-dev.mjs";
+import { isPublicPage } from "./src/lib/public-pages.ts";
 import { lastmod } from "./sitemap-dates.mjs";
 
 const site = process.env.PUBLIC_SITE_URL ?? "https://micaforge.com";
@@ -24,9 +26,10 @@ export default defineConfig({
     mdx(),
     sitemap({
       // The dashboard, share and status documents are not pages to index.
-      filter: (page) => !/^\/(app|share|status)(\/|$)/.test(new URL(page).pathname),
+      filter: (page) => isPublicPage(new URL(page).pathname),
       serialize: (item) => ({ ...item, lastmod: lastmod(item.url) }),
     }),
+    markdownPages(),
     spaDevRouting(),
   ],
   vite: { plugins: [tailwind()] },
