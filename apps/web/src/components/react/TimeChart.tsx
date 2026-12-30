@@ -793,33 +793,36 @@ export function TimeChart({
         </div>
       ) : null}
 
-      {/* The same figures as a table, for a reader who cannot use the plot. */}
+      {/* The same figures as a table, for a reader who cannot use the plot. The wrapper hides
+          it: a table ignores a width of 1px and would widen the page on a phone. */}
       {!empty && n <= 400 ? (
-        <table className="mf-sr">
-          <caption>{summary}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{step === "minute" || step === "hour" ? "Time" : "Date"}</th>
-              {series.map((s) => (
-                <th key={s.id} scope="col">
-                  {s.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {times.map((t, i) => (
-              <tr key={t}>
-                <th scope="row">
-                  {step === "minute" || step === "hour" ? bucketText(t, step, timeZone) : dayKey(t, timeZone)}
-                </th>
+        <div className="mf-sr">
+          <table>
+            <caption>{summary}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{step === "minute" || step === "hour" ? "Time" : "Date"}</th>
                 {series.map((s) => (
-                  <td key={s.id}>{s.values[i] == null ? "none" : valueText(s.values[i] as number, unit)}</td>
+                  <th key={s.id} scope="col">
+                    {s.label}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {times.map((t, i) => (
+                <tr key={t}>
+                  <th scope="row">
+                    {step === "minute" || step === "hour" ? bucketText(t, step, timeZone) : dayKey(t, timeZone)}
+                  </th>
+                  {series.map((s) => (
+                    <td key={s.id}>{s.values[i] == null ? "none" : valueText(s.values[i] as number, unit)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </div>
   );
