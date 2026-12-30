@@ -1,0 +1,54 @@
+---
+name: "n8n"
+title: "Micaforge for n8n"
+description: "An n8n node for web analytics: send visitors, sources and AI crawler fetches to Slack or a sheet, and find pages that AI reads for nothing."
+summary: "Read visitors, sources and AI crawler fetches in a workflow, or let an AI agent read them."
+group: "tool"
+order: 1
+repo: "https://github.com/loruorg/micaforge-n8n"
+updated: 2026-12-30
+draft: true
+---
+
+The node reads your Micaforge numbers in an [n8n](https://n8n.io) workflow. An AI agent in n8n can use it as a tool.
+
+## Install the node
+
+1. In n8n, open **Settings > Community nodes > Install** and enter `n8n-nodes-micaforge`.
+2. In Micaforge, open **Account > API keys** and create a key with the scopes `stats:read` and `manage:read`. Add
+   `manage:write` if the workflow writes annotations.
+3. Add the **Micaforge** node to a workflow and create a credential with the key. On your own server, change
+   **Micaforge URL** too.
+
+## What it reads
+
+| Resource | Operation | Result |
+| --- | --- | --- |
+| Visitor | Get Totals | Visitors, sessions, page views, bounce rate and visit time |
+| Visitor | Get Ranking | The top pages, sources, channels, countries, devices, campaigns or events |
+| Visitor | Get Series | One metric for each hour, day or month |
+| AI Crawler | Get Ranking | The crawlers, companies, purposes, pages or status codes with the most fetches |
+| AI Crawler | Get Citation Gap | How often AI read each page, and how many people came from an AI answer |
+| Annotation | Create, Get Many, Delete | Notes on the traffic chart |
+
+Turn on **Only From AI Answers** to count only the visits that ChatGPT, Perplexity, Claude, Gemini and other
+assistants sent.
+
+## A weekly report in Slack
+
+1. **Schedule Trigger**: each Monday at 9:00.
+2. **Micaforge**: Visitor, Get Totals, **Last 7 Days**, with **Compare With the Period Before** on.
+3. **Slack**: send this text.
+
+```text
+{{ $json.visitors }} visitors last week, {{ $json.compare.visitors }} the week before
+```
+
+## Pages that AI reads and nobody visits
+
+1. **Schedule Trigger**: once a week.
+2. **Micaforge**: AI Crawler, Get Citation Gap, **Last 30 Days**.
+3. **Filter**: `verdict` is equal to `extracted`.
+4. **Google Sheets**: append `path`, `agent_fetches` and `answer_arrivals`.
+
+[The Citation Gap](/docs/agents/the-citation-gap/) explains each verdict.

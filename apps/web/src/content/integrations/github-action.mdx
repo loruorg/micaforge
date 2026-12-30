@@ -1,0 +1,67 @@
+---
+name: "GitHub Actions"
+title: "Micaforge for GitHub Actions"
+description: "Mark each deploy or release on your traffic chart from a GitHub workflow, and see what it did to your visitors and AI crawler fetches."
+summary: "Mark a deploy or a release on the traffic chart from a workflow."
+group: "tool"
+order: 2
+repo: "https://github.com/loruorg/micaforge-annotate-action"
+updated: 2026-12-30
+---
+
+This action writes an [annotation](/docs/dashboard/annotations/) on your chart when a workflow runs. When the
+traffic changes, you see which release came before.
+
+## Set it up
+
+1. In Micaforge, open **Account > API keys** and create a key with the scope `manage:write`.
+2. In the repository, open **Settings > Secrets and variables > Actions**. Save the key as `MICAFORGE_API_KEY`.
+3. Add this step after the step that deploys:
+
+```yaml
+- uses: loruorg/micaforge-annotate-action@v1
+  with:
+    api-key: ${{ secrets.MICAFORGE_API_KEY }}
+    site: 1
+```
+
+`site` is the number in **Settings > Tracking setup**. The note has the commit ID and the first line of the
+commit message.
+
+## Mark each release
+
+```yaml
+name: Mark the release
+on:
+  release:
+    types: [published]
+permissions: {}
+jobs:
+  annotate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: loruorg/micaforge-annotate-action@v1
+        with:
+          api-key: ${{ secrets.MICAFORGE_API_KEY }}
+          site: 1
+          color: green
+```
+
+Here the note is "Released" and the name of the release.
+
+## Inputs
+
+| Input | Default | Value |
+| --- | --- | --- |
+| `api-key` | required | An API key with the scope `manage:write` |
+| `site` | required | The site ID |
+| `text` | the release name or the commit | The note, up to 280 characters |
+| `category` | `release` | A word for the kind of event |
+| `color` | `neutral` | `neutral`, `green` or `red` |
+| `host` | `https://api.micaforge.com` | The address of your own server |
+
+The step fails when Micaforge refuses the request. If a deploy must pass in that case, add
+`continue-on-error: true` to the step.
+
+On your own server, the [GitHub App](/docs/integrations/github/) can record deploys, releases and pushes without a
+workflow.

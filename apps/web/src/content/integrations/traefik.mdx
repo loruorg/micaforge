@@ -1,0 +1,70 @@
+---
+name: "Traefik"
+title: "Micaforge for Traefik"
+description: "A Traefik plugin that reports the pages GPTBot, ClaudeBot and other AI crawlers fetch from any service behind your proxy."
+summary: "A middleware that reports AI crawler fetches from any service behind the proxy."
+group: "server"
+order: 2
+repo: "https://github.com/loruorg/micaforge-traefik"
+updated: 2026-12-30
+draft: true
+---
+
+The plugin is a middleware for Traefik 3. It reports each page that an AI or search crawler fetches from a service
+behind the proxy. The service does not change, and requests of people pass through as before.
+
+## Add the plugin
+
+In the static configuration:
+
+```yaml
+experimental:
+  plugins:
+    micaforge:
+      moduleName: github.com/loruorg/micaforge-traefik
+      version: v1.0.0
+```
+
+In the dynamic configuration, make a middleware for each site and add it to its router:
+
+```yaml
+http:
+  middlewares:
+    micaforge-docs:
+      plugin:
+        micaforge:
+          siteID: 1
+          ingestKey: "your-key"
+  routers:
+    docs:
+      rule: Host(`docs.example.com`)
+      service: docs
+      middlewares: [micaforge-docs]
+```
+
+The site ID and the ingest key are in **Settings > Tracking setup** in Micaforge. With Docker labels, the same settings
+are:
+
+```yaml
+labels:
+  - traefik.http.middlewares.micaforge-docs.plugin.micaforge.siteID=1
+  - traefik.http.middlewares.micaforge-docs.plugin.micaforge.ingestKey=your-key
+  - traefik.http.routers.docs.middlewares=micaforge-docs
+```
+
+## Settings
+
+| Setting | Default | Value |
+| --- | --- | --- |
+| `siteID` | required | The site ID |
+| `ingestKey` | required | The ingest key, a secret |
+| `host` | `https://api.micaforge.com` | The address of your own server |
+| `addressHeader` | `X-Real-Ip` | The header with the visitor's address. Behind Cloudflare, use `CF-Connecting-IP` |
+
+Micaforge compares the address with the ranges that the crawler's company publishes, to
+[find fake crawlers](/docs/agents/verifying-agents/), and stores a hash of it.
+
+The plugin sends the fetches in batches, away from the request. When Micaforge does not answer, it keeps up to 1,000
+fetches for a short time, writes an error to the Traefik log, and your site is not affected.
+
+To count people, add [the script tag](/docs/getting-started/script-tag/) to your pages.
