@@ -7,7 +7,6 @@
  * };
  * ```
  */
-import { fileURLToPath } from "node:url";
 import { normalisePlugins, tagAttributes, type PluginName, type TrackerOptions } from "@micaforge/sdk/tag";
 
 export type { PluginName, TrackerOptions } from "@micaforge/sdk/tag";
@@ -28,7 +27,6 @@ export interface PluginOptions {
 /** The part of Docusaurus's plugin contract that this plugin uses. */
 export interface MicaforgePlugin {
   name: string;
-  getClientModules(): string[];
   injectHtmlTags(): { headTags: { tagName: string; attributes: Record<string, string | boolean> }[] };
 }
 
@@ -38,8 +36,6 @@ export function attributes(options: PluginOptions): Record<string, string | bool
     ...options,
     host: options.host || "https://api.micaforge.com",
     plugins: normalisePlugins(options.plugins),
-    // The client module reports page changes, after Docusaurus has set the new title.
-    spa: false,
   });
   if (!tag) throw new Error('@micaforge/docusaurus: "siteKey" must be the numeric site id from Settings > Tracking setup in Micaforge.');
   return tag;
@@ -49,7 +45,6 @@ export default function micaforge(_context: unknown, options: PluginOptions): Mi
   const tag = attributes(options);
   return {
     name: "@micaforge/docusaurus",
-    getClientModules: () => [fileURLToPath(new URL("./client.js", import.meta.url))],
     injectHtmlTags: () => ({ headTags: [{ tagName: "script", attributes: tag }] }),
   };
 }

@@ -22,8 +22,7 @@ export default {
 `siteKey` is the number in **Settings > Tracking setup** in Micaforge. The tracker sends nothing from `localhost`,
 unless you set `tracker: { debug: true }`.
 
-Docusaurus changes pages in the browser. The plugin counts each new page after its title is in place, and does not
-count a jump to a heading.
+Docusaurus changes pages in the browser. Each new page counts. A jump to a heading does not.
 
 ## Options
 

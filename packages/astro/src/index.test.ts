@@ -8,7 +8,7 @@ const setup = (options: MicaforgeOptions) => {
   return calls;
 };
 
-it("injects a loader that adds the tag once and reports page changes", () => {
+it("injects a loader that adds the tag once", () => {
   const { injectScript, addMiddleware } = setup({ siteKey: 3, plugins: ["track404"], tracker: { exclude: ["</script>"] } });
   const [stage, code] = injectScript.mock.calls[0]!;
   expect(stage).toBe("head-inline");
@@ -16,30 +16,19 @@ it("injects a loader that adds the tag once and reports page changes", () => {
   expect(addMiddleware).not.toHaveBeenCalled();
 
   const tags: Record<string, string>[] = [];
-  const pageview = vi.fn();
-  let load = () => {};
   const window: Record<string, unknown> = {};
-  const location = { pathname: "/", search: "" };
   const document = {
     createElement: () => {
       const attributes: Record<string, string> = {};
       return { attributes, setAttribute: (k: string, v: string) => (attributes[k] = v) };
     },
     head: { appendChild: (s: { attributes: Record<string, string> }) => tags.push(s.attributes) },
-    addEventListener: (_: string, f: () => void) => (load = f),
   };
-  runInNewContext(code, { window, document, location });
-  runInNewContext(code, { window, document, location });
+  runInNewContext(code, { window, document });
+  runInNewContext(code, { window, document });
   expect(tags).toEqual([
-    { src: "https://api.micaforge.com/mf.js", "data-site": "3", "data-host": "https://api.micaforge.com", "data-spa": "false", "data-404": "true", "data-exclude": "</script>" },
+    { src: "https://api.micaforge.com/mf.js", "data-site": "3", "data-host": "https://api.micaforge.com", "data-404": "true", "data-exclude": "</script>" },
   ]);
-
-  window["micaforge"] = { pageview };
-  load();
-  expect(pageview).not.toHaveBeenCalled();
-  location.pathname = "/about/";
-  load();
-  expect(pageview).toHaveBeenCalledTimes(1);
 });
 
 it("refuses a site id that is not one", () => {

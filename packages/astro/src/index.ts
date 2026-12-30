@@ -33,7 +33,7 @@ export interface MicaforgeOptions {
 
 export default function micaforge(options: MicaforgeOptions): AstroIntegration {
   const host = options.host || "https://api.micaforge.com";
-  const tag = tagAttributes({ ...options, host, plugins: normalisePlugins(options.plugins), spa: false });
+  const tag = tagAttributes({ ...options, host, plugins: normalisePlugins(options.plugins) });
   if (!tag) throw new Error('@micaforge/astro: "siteKey" must be the numeric site id from Settings > Tracking setup in Micaforge.');
 
   return {

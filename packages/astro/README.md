@@ -25,7 +25,7 @@ export default defineConfig({
 `siteKey` is the number in **Settings > Tracking setup** in Micaforge. It needs Astro 5 or later. The tracker sends
 nothing from `localhost`, unless you set `tracker: { debug: true }`.
 
-With `<ClientRouter />`, a page counts after its title is in place.
+With `<ClientRouter />`, each page a reader opens counts, without a setting for it.
 
 ## AI crawlers
 

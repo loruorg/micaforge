@@ -1,7 +1,7 @@
 ---
 name: "Docusaurus"
 title: "Micaforge for Docusaurus"
-description: "A Docusaurus plugin for cookieless docs analytics: page views with the right titles, copied code blocks, and visits from AI answers."
+description: "A Docusaurus plugin for cookieless docs analytics: page views, scroll depth, copied code blocks, and visits from AI answers."
 summary: "A plugin that counts docs readers, with one entry in the configuration."
 group: "site"
 order: 3
@@ -33,8 +33,7 @@ The tracker sends nothing from `localhost`. To test there, add `tracker: { debug
 
 ## What it counts
 
-Docusaurus changes pages in the browser. The plugin counts each new page after its title is in place, and does not
-count a jump to a heading.
+Docusaurus changes pages in the browser. Each new page counts. A jump to a heading does not.
 
 `track404` reports visits to missing pages with the link that led there. `copy` shows
 [which code blocks people copy](/docs/tracking/copies/), never the text.
