@@ -127,7 +127,7 @@
 
 	# The dashboard is one client-side router (docs/CONTRACT.md 5), so every path
 	# under /app and /share resolves to that island's entry document. This
-	# mirrors apps/web/public/_redirects, which does the same job on Pages.
+	# mirrors apps/web/public/_redirects, which does the same job on Cloudflare.
 	#
 	# The dashboard may not be framed by anyone: it acts with the operator's
 	# session, and a page that can frame it can trick a click.

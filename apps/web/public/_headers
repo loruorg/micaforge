@@ -1,4 +1,4 @@
-# Response headers on Cloudflare Pages. The same rules infra/caddy/Caddyfile
+# Response headers on Cloudflare Workers. The same rules infra/caddy/Caddyfile
 # applies in the self-hosted stack.
 
 /*
@@ -31,3 +31,11 @@
 # Astro fingerprints everything here, so a file never changes under its name.
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+
+# These names have no fingerprint, so a new version shows after the cache time.
+/fonts/*
+  Cache-Control: public, max-age=604800
+/flags/*
+  Cache-Control: public, max-age=604800
+/og/*
+  Cache-Control: public, max-age=14400

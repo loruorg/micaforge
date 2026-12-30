@@ -1,5 +1,5 @@
-# Deploys micaforge.com to Cloudflare Pages on each push to main that touches
-# the web app. Cloudflare's own Git build cannot reach this repository.
+# Deploys micaforge.com to Cloudflare Workers on each push to main that touches
+# the web app or the SDK that its Worker uses.
 
 name: Web
 
@@ -8,15 +8,18 @@ on:
     branches: [main]
     paths:
       - "apps/web/**"
+      - "packages/sdk-server/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - ".github/workflows/web.yml"
   workflow_dispatch:
 
+# A deploy that started always ends: frequent pushes would otherwise stop each
+# one. The newest waiting run replaces an older waiting run.
 concurrency:
   group: web-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions: {}
 
@@ -49,6 +52,9 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Build the SDK that the Worker uses
+        run: pnpm --filter "@micaforge/web^..." build
+
       - name: Build
         env:
           PUBLIC_API_URL: https://api.micaforge.com
@@ -62,17 +68,14 @@ jobs:
         continue-on-error: true
         run: node scripts/indexnow.mjs save "$RUNNER_TEMP/sitemap.xml"
 
-      # Run from apps/web so the upload includes functions/. The token has
-      # Pages Write only. wrangler is pinned: this step holds that token.
+      # The token can change this Worker's account scripts and the routes of
+      # micaforge.com. wrangler is pinned: this step holds that token.
       - name: Deploy
         working-directory: apps/web
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
-        run: >
-          pnpm dlx wrangler@4.171.0 pages deploy dist
-          --project-name micaforge --branch main
-          --commit-hash "$GITHUB_SHA" --commit-dirty=false
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_TOKEN }}
+        run: pnpm dlx wrangler@4.171.0 deploy --message "$GITHUB_SHA"
 
       - name: Submit changed pages to IndexNow
         if: steps.sitemap.outcome == 'success'
