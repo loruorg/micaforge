@@ -1,8 +1,8 @@
 /**
  * Content collections.
  *
- * Four collections: the manual (`docs`), the task guides (`guides`), the argument (`blog`)
- * and the comparisons (`compare`). All are file-backed and static. There is no CMS, no API call at build time, and nothing here
+ * The manual (`docs`), the task guides (`guides`), the argument (`blog`), the comparisons
+ * (`compare`) and the legal pages (`legal`). All are file-backed and static. There is no CMS, no API call at build time, and nothing here
  * reaches the network.
  *
  * The schemas are deliberately strict. A page that forgets its `group` would silently
@@ -121,4 +121,15 @@ const compare = defineCollection({
   }),
 });
 
-export const collections = { docs, blog, guides, compare };
+/** The legal pages. The entry id is the page's path: `privacy`, `terms`, `dpa`. */
+const legal = defineCollection({
+  loader: glob({ base: "./src/content/legal", pattern: "*.md" }),
+  schema: z.object({
+    title: z.string().max(60 - TITLE_SUFFIX.length),
+    description: z.string().max(154),
+    /** The last edit, shown under the title. */
+    updated: z.coerce.date(),
+  }),
+});
+
+export const collections = { docs, blog, guides, compare, legal };
