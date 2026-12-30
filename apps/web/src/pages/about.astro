@@ -3,6 +3,7 @@
 import Base from "../layouts/Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
 import Prose from "../components/Prose.astro";
 import { PRODUCT } from "../lib/facts";
 import { PLANS } from "../lib/plans";
@@ -57,6 +58,7 @@ const FAQ = [
   },
 ];
 
+const trail = [{ name: "About", href: "/about/" }];
 const jsonLd = graph(
   {
     "@type": "AboutPage",
@@ -68,12 +70,12 @@ const jsonLd = graph(
   },
   softwareNode,
   faqNode("/about/", FAQ),
-  breadcrumbNode("/about/", [{ name: "About", href: "/about/" }]),
+  breadcrumbNode("/about/", trail),
 );
 ---
 
 <Base
-  title="About Micaforge"
+  title="About Micaforge, open-source web analytics"
   description="Micaforge is open-source, cookieless web analytics from Internet Technology Services LLC. Key facts, plans, licence and contact."
 >
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
@@ -82,6 +84,7 @@ const jsonLd = graph(
   <main id="main">
     <article class="mf-wrap mf-doc">
       <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
         <h1 class="mf-doc__title">About Micaforge</h1>
         <p class="mf-doc__lede">{PRODUCT.oneLine}</p>
       </header>

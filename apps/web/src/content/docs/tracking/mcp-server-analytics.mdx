@@ -1,5 +1,6 @@
 ---
 title: "MCP server analytics"
+seoTitle: "Analytics for the MCP servers you run"
 description: "Calls, clients, latency and errors of the MCP servers you run, measured inside the server, with no argument values or messages sent."
 group: "tracking"
 order: 15
@@ -49,7 +50,7 @@ the version you choose. A server that builds a new `McpServer` per session wraps
 
 Calls are queued and sent in batches, like every other hit the server SDK sends, to
 `POST /api/log/mcp`, signed with the ingest key exactly as
-[server logs](/docs/agents/shipping-server-logs) are. A call never waits on Micaforge, and a
+[server logs](/docs/agents/shipping-server-logs/) are. A call never waits on Micaforge, and a
 failure to send never reaches your handler.
 
 ## What is recorded
@@ -89,7 +90,7 @@ The built-in redaction replaces the value of any key that looks like a secret or
 (`password`, `token`, `apiKey`, `authorization`, `cookie`, `session`, `email`, `phone`) and
 any string that looks like an email address with `"[redacted]"`. At most 4 KB of JSON is
 kept per call. Stored arguments are never shown in the calls table and never handed to the
-[AI analyst](/docs/dashboard/ask-ai).
+[AI analyst](/docs/dashboard/ask-ai/).
 
 ## Any other MCP server
 
@@ -172,9 +173,9 @@ x-micaforge-signature: t=<unix seconds>,v1=<hex>
 ## This install's own MCP server
 
 Set `MICAFORGE_MCP_SELF_SITE` to a site id on the install, and every call answered by its
-[MCP server](/docs/api/mcp-server) is recorded for that site too, as server `micaforge` on
+[MCP server](/docs/api/mcp-server/) is recorded for that site too, as server `micaforge` on
 `streamable-http`, with the same fields and the same rules. See
-[configuration](/docs/self-hosting/configuration#mcp-server-analytics-of-this-install).
+[configuration](/docs/self-hosting/configuration/#mcp-server-analytics-of-this-install).
 
 ## Reading it
 
@@ -182,9 +183,9 @@ The screen is under **Health, MCP servers**. Choose a server when there are seve
 narrow to tools, resources or prompts. The error rate counts failed calls and tool errors
 together; the readout and each tool's row give the two apart.
 
-The same numbers are in the [stats API](/docs/api/stats-api) under `/api/stats/mcp/*`, in
-the [MCP server](/docs/api/mcp-server) as `get_mcp_server_stats` and `list_mcp_calls`, and
-in [Ask AI](/docs/dashboard/ask-ai) as `get_mcp_servers`. They need `stats:read`.
+The same numbers are in the [stats API](/docs/api/stats-api/) under `/api/stats/mcp/*`, in
+the [MCP server](/docs/api/mcp-server/) as `get_mcp_server_stats` and `list_mcp_calls`, and
+in [Ask AI](/docs/dashboard/ask-ai/) as `get_mcp_servers`. They need `stats:read`.
 
-Calls follow the site's [retention](/docs/privacy/data-retention) like every other event,
+Calls follow the site's [retention](/docs/privacy/data-retention/) like every other event,
 and the site's data reset removes them.

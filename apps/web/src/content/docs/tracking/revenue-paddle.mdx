@@ -1,12 +1,13 @@
 ---
 title: "Revenue from Paddle"
+seoTitle: "Track Paddle revenue by traffic source"
 description: "The notification destination to create in Paddle Billing, the three events Micaforge reads, and what each one records."
 group: "tracking"
 order: 14
 updated: 2026-10-08
 ---
 
-This page connects a Paddle Billing account to [revenue](/docs/tracking/revenue). It needs
+This page connects a Paddle Billing account to [revenue](/docs/tracking/revenue/). It needs
 the admin role on the site in Micaforge. Paddle Classic uses another webhook format and is
 not supported.
 
@@ -25,7 +26,7 @@ not supported.
    `adjustment.updated`. Micaforge reads no others.
 4. Save the destination. Copy its secret key and paste it into the integration in
    Micaforge.
-5. Pass the [checkout reference](/docs/tracking/revenue#paddlejs) to Paddle.js as
+5. Pass the [checkout reference](/docs/tracking/revenue/#paddlejs) to Paddle.js as
    `customData`.
 
 Micaforge seals the secret and never shows it again. To change it, paste the new one into
@@ -54,7 +55,7 @@ of the two events brings the approval.
 ## Attribution
 
 Micaforge reads the checkout reference from `custom_data.mf_ref` on the transaction. The
-Paddle.js sample on the [revenue page](/docs/tracking/revenue#paddlejs) sets it through
+Paddle.js sample on the [revenue page](/docs/tracking/revenue/#paddlejs) sets it through
 `customData`:
 
 ```js

@@ -1,6 +1,7 @@
 ---
 title: "Verify it works"
-description: "Thirty seconds to prove the tracker is reporting, and what to check when it is not."
+seoTitle: "Check that your analytics tracking works"
+description: "Thirty seconds to prove the tracker is reporting, and what to check when it is not: the request, real time and the server half."
 group: "getting-started"
 order: 4
 updated: 2026-08-22
@@ -26,7 +27,7 @@ suppression that stops the tracker reporting from `localhost`, a `.local` host o
 If nothing is logged, the script did not load or `data-site` is missing. Check the
 network tab for `mf.js`.
 
-For a fuller view, load [the DevTools overlay](/docs/getting-started/devtools): it lists
+For a fuller view, load [the DevTools overlay](/docs/getting-started/devtools/): it lists
 every event as it is sent, and for each one the tracker did not send, the rule that
 stopped it.
 
@@ -39,7 +40,7 @@ to read.
 Two failures show up only here:
 
 - `net::ERR_BLOCKED_BY_CLIENT`: a content blocker stopped it. If the loss matters to
-  you, [proxy the script](/docs/tracking/proxying-the-script) through your own domain.
+  you, [proxy the script](/docs/tracking/proxying-the-script/) through your own domain.
 - CORS or a 404: `data-host` points somewhere that is not a Micaforge server. It must be
   the origin, with no path and no trailing slash.
 

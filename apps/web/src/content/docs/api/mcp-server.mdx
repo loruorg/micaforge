@@ -1,6 +1,7 @@
 ---
 title: "MCP server"
-description: "Reports with several dimensions, funnels, realtime, site schema, monitoring and search tools, prompts, the AI analyst, and a few writes, over HTTP or stdio."
+seoTitle: "MCP server for web analytics"
+description: "Let an AI agent read your analytics: reports, funnels, realtime, search data and monitoring over HTTP or stdio, with OAuth or an API key."
 group: "api"
 order: 4
 updated: 2026-12-12
@@ -14,7 +15,7 @@ Authorization: Bearer mfg_…    an API key, or an OAuth access token: mfo_…
 ```
 
 JSON-RPC 2.0 over a single HTTP POST. Nearly every tool is one of the read endpoints,
-answered by the same query functions, over the same [query envelope](/docs/api/stats-api). A
+answered by the same query functions, over the same [query envelope](/docs/api/stats-api/). A
 few tools write, for example a goal, an annotation or a feedback report.
 
 ## Protocol revisions
@@ -25,7 +26,7 @@ and with `2025-11-25` when it is not, which is the negotiation the specification
 A later request whose `MCP-Protocol-Version` header names another revision gets `400`.
 
 `initialize` also returns an `Mcp-Session-Id` header. Send it back on later requests, as MCP
-clients do: it is how a [feedback report](/docs/api/feedback) knows which client sent it.
+clients do: it is how a [feedback report](/docs/api/feedback/) knows which client sent it.
 `DELETE /api/mcp` with the header ends the session.
 
 Without credentials, a client can connect and list the tools, prompts and resources:
@@ -74,7 +75,7 @@ Any MCP client that can send a header will do:
 ```
 
 The endpoint does not accept a session cookie. You can name a key, limit it to one site, and
-revoke it without logging anybody out. See [authentication](/docs/api/authentication).
+revoke it without logging anybody out. See [authentication](/docs/api/authentication/).
 
 ### From a client with only stdio
 
@@ -273,10 +274,10 @@ Start with `list_sites`: it returns the numeric `site` id every other tool needs
 | `get_journeys` | The paths people take, as nodes and links. |
 | `get_web_vitals` | LCP, CLS, INP, FCP and TTFB percentiles, whole-site or per dimension value. |
 | `list_errors` | Client-side exceptions by fingerprint, or one group in full. |
-| `list_annotations` | The [annotations](/docs/dashboard/annotations) overlapping a window. |
-| `ask` | A question for the [AI analyst](/docs/dashboard/ask-ai), answered in words. |
+| `list_annotations` | The [annotations](/docs/dashboard/annotations/) overlapping a window. |
+| `ask` | A question for the [AI analyst](/docs/dashboard/ask-ai/), answered in words. |
 | `list_my_feedback` | The feedback this caller sent, newest first, with each report's status. |
-| `list_deploys` | The deploys, releases and pushes the [GitHub App](/docs/integrations/github) recorded for a site in a window. |
+| `list_deploys` | The deploys, releases and pushes the [GitHub App](/docs/integrations/github/) recorded for a site in a window. |
 
 The report tools take the query envelope: `site`, a window, `compare`, `tz`, `granularity`,
 `filters`, `audience`. `list_annotations` takes `site` and a window.
@@ -341,19 +342,19 @@ model call. `ask` is for a client that would rather have the answer than the row
 | `create_annotation` | `site`, `starts_at`, optional `ends_at`, `text`, optional `color` (`neutral`, `green`, `red`) and `category` | `manage:write` |
 | `delete_annotation` | `id` | `manage:write` |
 | `submit_feedback` | `kind` (`bug`, `problem`, `feature`, `other`), `title`, `body`, optional `severity` and `site` | `stats:read` |
-| `create_github_issue_from_feedback` | `feedback`, optional `site` | `manage:write`, and the site's admins must allow it ([GitHub](/docs/integrations/github#feedback-to-github-issues)) |
+| `create_github_issue_from_feedback` | `feedback`, optional `site` | `manage:write`, and the site's admins must allow it ([GitHub](/docs/integrations/github/#feedback-to-github-issues)) |
 
 A goal's `conditions` is a filter group, the same shape as
-[filters](/docs/dashboard/filters-and-segments), checked exactly as the goals screen checks it.
-See [goals](/docs/dashboard/goals). When an agent should send feedback, and when it should not,
-is on the [feedback](/docs/api/feedback#from-an-agent) page.
+[filters](/docs/dashboard/filters-and-segments/), checked exactly as the goals screen checks it.
+See [goals](/docs/dashboard/goals/). When an agent should send feedback, and when it should not,
+is on the [feedback](/docs/api/feedback/#from-an-agent) page.
 
 ### Feature flags and short links
 
 An agent that ships a feature behind a flag can create the flag, roll it out, switch it off
 and remove it; an agent writing a launch post can make the short links it cites. Each tool
 goes through the same checks, history and audit entry as the dashboard, so a change an agent
-made reads in the [audit log](/docs/dashboard/audit-log) as the key or the person, followed by
+made reads in the [audit log](/docs/dashboard/audit-log/) as the key or the person, followed by
 `via` and the MCP client's name.
 
 | Tool | Arguments | Needs |
@@ -371,8 +372,8 @@ The two deletes are refused unless the call carries `confirm: true`. A deleted f
 its history with it and every SDK falls back to its default; a deleted link answers
 not-found to everyone who still has the address. An agent should ask the person first. An
 argument a tool does not take is refused with its name, so you notice a misspelt `rollout`.
-The flag fields are described in [feature flags](/docs/tracking/feature-flags), the link
-fields in [short links](/docs/dashboard/short-links). The link tools act on a site's links;
+The flag fields are described in [feature flags](/docs/tracking/feature-flags/), the link
+fields in [short links](/docs/dashboard/short-links/). The link tools act on a site's links;
 a link that belongs to the whole organisation is managed in the dashboard.
 
 ```json
@@ -389,8 +390,8 @@ a link that belongs to the whole organisation is managed in the dashboard.
 
 ### Uptime, links and revenue
 
-Six more tools read [uptime monitoring](/docs/dashboard/uptime-monitoring),
-[short links](/docs/dashboard/short-links) and [revenue](/docs/tracking/revenue). They
+Six more tools read [uptime monitoring](/docs/dashboard/uptime-monitoring/),
+[short links](/docs/dashboard/short-links/) and [revenue](/docs/tracking/revenue/). They
 take their own arguments, not the whole query envelope:
 
 | Tool | Arguments | Answers |
@@ -400,13 +401,13 @@ take their own arguments, not the whole query envelope:
 | `list_links` | `site`, `q` | The site's short links, filtered by the text in `q`. |
 | `get_link_stats` | `site`, `link`, `range` | Clicks of one link: people and bots over time, referrers, countries, devices, browsers, targets. `link` is the link id; `range` is `24h`, `7d`, `30d` or `90d`. |
 | `get_revenue_overview` | `site` and a window | Gross, refunds, net, payments and customers, per currency. |
-| `get_revenue_breakdown` | `site`, `range`, `dimension`, `currency` | Revenue by one dimension, per currency. `dimension` takes the values listed under [reading revenue](/docs/tracking/revenue#reading-it); `currency` is optional. |
+| `get_revenue_breakdown` | `site`, `range`, `dimension`, `currency` | Revenue by one dimension, per currency. `dimension` takes the values listed under [reading revenue](/docs/tracking/revenue/#reading-it); `currency` is optional. |
 
 They need `stats:read`, like every other tool here.
 
 ### Google Search
 
-Three tools read [Google Search Console](/docs/integrations/google-search-console) data for a
+Three tools read [Google Search Console](/docs/integrations/google-search-console/) data for a
 site that has connected a property. They take the query envelope's `site` and window
 (`range`, or `start` and `end`, and `compare`); `audience` and `filters` do not apply, because
 these are Google's figures. A site with no property connected answers `not_found`.
@@ -433,7 +434,7 @@ these are Google's figures. A site with no property connected answers `not_found
 
 ### Your own MCP servers
 
-Two tools read [MCP server analytics](/docs/tracking/mcp-server-analytics): the calls the
+Two tools read [MCP server analytics](/docs/tracking/mcp-server-analytics/): the calls the
 MCP servers you run measured, so an agent can ask how its own tools are doing. They take
 `site`, a window (`range`, or `start` and `end`; seven days when you name none) and the
 optional filters `server`, `method` and `client`, and need `stats:read`.
@@ -462,7 +463,7 @@ window is small. For a whole table, use the CSV export.
 ## Measuring this server
 
 Set `MICAFORGE_MCP_SELF_SITE` to a site id, and every tool call, prompt and resource read
-answered here is recorded in [MCP server analytics](/docs/tracking/mcp-server-analytics) for
+answered here is recorded in [MCP server analytics](/docs/tracking/mcp-server-analytics/) for
 that site: the client, the tool, the duration and the status, never argument values or
 results.
 

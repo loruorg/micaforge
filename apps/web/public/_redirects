@@ -9,6 +9,15 @@
 /status/* /status/ 200
 # The address most tools try first.
 /sitemap.xml /sitemap-index.xml 301
+# The notes are part of the docs now, and the blog has its own host.
+/blog/an-ai-crawler-is-not-a-bot/ /why-agent-analytics/ 301
+/blog/an-ai-crawler-is-not-a-bot  /why-agent-analytics/ 301
+/blog/half-an-install/ /docs/getting-started/installation/ 301
+/blog/half-an-install  /docs/getting-started/installation/ 301
+/blog/the-citation-gap/ /docs/agents/the-citation-gap/ 301
+/blog/the-citation-gap  /docs/agents/the-citation-gap/ 301
+/blog/ https://blog.micaforge.com/ 301
+/blog  https://blog.micaforge.com/ 301
 # The changelog page is gone.
 /changelog   /   301
 /changelog/  /   301

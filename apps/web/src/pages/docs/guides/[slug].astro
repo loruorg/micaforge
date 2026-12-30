@@ -16,6 +16,7 @@ import {
   guideJsonLd,
   guideNeighbours,
   guideTitle,
+  guideTrail,
   ordered,
   relatedOf,
 } from "../../../lib/guides";
@@ -37,9 +38,9 @@ const marks = [...headings, { depth: 2, slug: "related-guides", text: "Related g
 <Docs
   title={guideTitle(entry)}
   description={entry.data.description}
-  section="docs"
   current={`guides/${entry.id}`}
   heading={entry.data.title}
+  trail={guideTrail({ name: entry.data.nav, href: guideHref(entry.id) })}
   lastUpdated={entry.data.updated}
   turn={guideNeighbours(all, entry.id)}
 >

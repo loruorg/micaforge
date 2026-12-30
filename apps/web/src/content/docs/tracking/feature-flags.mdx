@@ -1,5 +1,6 @@
 ---
 title: "Feature flags"
+seoTitle: "Feature flags: rollouts and variants"
 description: "Rollouts, variants, audiences, prerequisites and environments, decided the same way in the browser, on your server and in Micaforge."
 group: "tracking"
 order: 9
@@ -8,9 +9,9 @@ updated: 2026-10-09
 
 A flag is on or off for a visitor, or it picks one of its variants. The same rule runs on
 the Micaforge server, in the browser SDK, in the Node SDK and in the [Swift
-SDK](/docs/getting-started/swift). One file of test vectors checks all four, so a page your
+SDK](/docs/getting-started/swift/). One file of test vectors checks all four, so a page your
 server renders and the browser agree on every visitor. In Nuxt, `useFlag()` wraps the
-browser client; see [the Nuxt module](/docs/getting-started/nuxt).
+browser client; see [the Nuxt module](/docs/getting-started/nuxt/).
 
 ```ts
 import { init, flags } from "@micaforge/sdk";
@@ -230,7 +231,7 @@ members can change them.
   incident never sends back a stale rollout.
 - History: every change is kept with who made it and the fields before and after. Any
   change but the creation can be reverted, and the revert is itself a change you can revert.
-  Flag changes also appear in the organisation's [audit log](/docs/dashboard/audit-log).
+  Flag changes also appear in the organisation's [audit log](/docs/dashboard/audit-log/).
 
 A changed flag reaches server SDKs within 30 seconds, the ruleset's cache lifetime, and
 browsers at their next fetch.

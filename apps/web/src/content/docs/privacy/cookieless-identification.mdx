@@ -1,6 +1,7 @@
 ---
 title: "Cookieless identification"
-description: "How a visitor is counted without a cookie, and what that costs you."
+seoTitle: "Cookieless tracking: how visitors are counted"
+description: "How cookieless tracking counts a visitor with a salted hash that changes every day, and what that costs in accuracy."
 group: "privacy"
 order: 2
 updated: 2026-10-08
@@ -38,7 +39,7 @@ A visitor who returns tomorrow is counted as a new visitor.
 - Daily uniques are exact.
 - Weekly and monthly uniques are estimates, and they read **high**, because the same person
   on three days is three visitors.
-- [Retention](/docs/dashboard/retention) cohorts are estimates for the same reason.
+- [Retention](/docs/dashboard/retention/) cohorts are estimates for the same reason.
 
 A tool that shows an exact monthly-unique number without a cookie is either fingerprinting
 or guessing.
@@ -54,7 +55,7 @@ a retention policy and an export obligation.
 
 ## When you do need continuity
 
-Call [`identify()`](/docs/tracking/identify) with your own id. This is for a signed-in
+Call [`identify()`](/docs/tracking/identify/) with your own id. This is for a signed-in
 product where you already know who the reader is, and it makes those rows personal data.
 Send an opaque id.
 

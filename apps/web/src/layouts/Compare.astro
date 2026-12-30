@@ -4,8 +4,10 @@ import { type CollectionEntry, render } from "astro:content";
 import Base from "./Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
 import Prose from "../components/Prose.astro";
 import FactTable from "../components/FactTable.astro";
+import { TITLE_SUFFIX } from "../content.config";
 import { COMPETITORS, fill } from "../lib/facts";
 import { isoDay, longDay } from "../lib/docs";
 import { articleNode, breadcrumbNode, faqNode, graph } from "../lib/schema";
@@ -20,6 +22,12 @@ const { data } = entry;
 const { Content } = await render(entry);
 const path = compareHref(entry.id);
 const faq = data.faq.map((f) => ({ q: f.q, a: fill(f.a) }));
+const trail = [
+  { name: "Compare", href: "/compare/" },
+  { name: data.h1, href: path },
+];
+/** A title that has the name already needs no suffix. */
+const title = data.title.includes("Micaforge") ? data.title : `${data.title}${TITLE_SUFFIX}`;
 const jsonLd = graph(
   articleNode({
     path,
@@ -29,21 +37,19 @@ const jsonLd = graph(
     updated: isoDay(data.updated),
   }),
   faqNode(path, faq),
-  breadcrumbNode(path, [
-    { name: "Compare", href: "/compare/" },
-    { name: data.h1, href: path },
-  ]),
+  breadcrumbNode(path, trail),
 );
 const sources = data.tools.flatMap((id) => COMPETITORS[id].sources.map((url) => ({ url, checked: COMPETITORS[id].checked })));
 ---
 
-<Base title={`${data.title} · Micaforge`} description={data.description}>
+<Base title={title} description={data.description}>
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <SiteHeader />
 
   <main id="main">
     <article class="mf-wrap mf-doc">
       <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
         <h1 class="mf-doc__title">{data.h1}</h1>
         <p class="mf-doc__lede">{fill(data.answer)}</p>
         <div class="mf-doc__meta">

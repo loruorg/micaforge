@@ -1,5 +1,6 @@
 ---
 title: "Event scanner"
+seoTitle: "Scan your code for analytics events"
 description: "micaforge-scan lists every analytics event in your code, checks names and properties, compares them with your site and types track()."
 group: "tracking"
 order: 16
@@ -28,7 +29,7 @@ It reads the code and never runs it.
 - the server SDK: `micaforge.track({ name, props })`, `pageview(req, { name })` and
   `batch([{ type: "event", name }])`;
 - `<TrackClick event>`, Vue's `v-mf` and Svelte's `use:trackClick`;
-- [click tags](/docs/tracking/click-tags): `data-track` with its `data-track-*` properties,
+- [click tags](/docs/tracking/click-tags/): `data-track` with its `data-track-*` properties,
   static or bound, in JSX, Vue, Svelte, Astro and HTML.
 
 It reads `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.vue`, `.svelte`, `.astro` and

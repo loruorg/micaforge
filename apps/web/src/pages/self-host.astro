@@ -13,9 +13,11 @@
 import Base from "../layouts/Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
 import Prose from "../components/Prose.astro";
 import SheetRegister from "../components/SheetRegister.astro";
 import { IconAlert, IconCopy, IconOut } from "../components/react/icons.tsx";
+import { breadcrumbNode, graph, softwareNode } from "../lib/schema";
 
 /** The sheet's own register, written down the wide margin. Every id is a
     heading below. */
@@ -27,13 +29,16 @@ const sections = [
   { id: "limits-h", label: "Limits" },
   { id: "operate-h", label: "Operating it" },
 ];
+const trail = [{ name: "Self-host", href: "/self-host/" }];
+const jsonLd = graph(softwareNode, breadcrumbNode("/self-host/", trail));
 ---
 
 <Base
-  title="Self-host · Micaforge"
-  description="One command, five containers, one 4 GB machine. What runs where, what it needs, and the limits of a single-VPS deployment."
+  title="Self-hosted web analytics, every feature · Micaforge"
+  description="Run open-source web analytics on your own server: one command, five containers, one 4 GB machine. What it needs, and the limits of one server."
   preloadMono={true}
 >
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <SiteHeader />
 
   <main id="main">
@@ -41,7 +46,8 @@ const sections = [
       <SheetRegister sections={sections} />
 
       <header class="mf-doc__head">
-        <h1 class="mf-doc__title">One command, one machine</h1>
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">Self-hosted web analytics on one machine</h1>
         <p class="mf-doc__lede">
           The self-hosted build has every feature of the hosted service. By default it sends no
           visitor data outside your machine.
@@ -227,7 +233,7 @@ cd micaforge
           On its own, the server reads the <code>robots.txt</code>, <code>llms.txt</code>, sitemap
           and pages of the sites you add, and downloads the address ranges that crawler operators
           publish. Mail, AI, chat apps, webhooks, uptime checks and Search Console make calls only
-          after you set them up. <a href="/docs/privacy/gdpr#processors-and-transfers">Every
+          after you set them up. <a href="/docs/privacy/gdpr/#processors-and-transfers">Every
           outbound call</a>
         </p>
 
@@ -286,7 +292,7 @@ cd micaforge
           <dd>
             Version 1.0.0 is the first release, and there is no public benchmark yet. The hosted
             service at micaforge.com runs the main branch. If you would rather not run a server,
-            use the hosted service: it has a <a href="/pricing">free plan</a>.
+            use the hosted service: it has a <a href="/pricing/">free plan</a>.
           </dd>
         </dl>
 
@@ -313,10 +319,10 @@ cd micaforge
       </Prose>
 
       <div class="mf-next">
-        <a class="mf-link" href="/docs/self-hosting/install">The full install guide<IconOut size={13} /></a>
-        <a class="mf-link" href="/docs/self-hosting/configuration">Every configuration value<IconOut size={13} /></a>
-        <a class="mf-link" href="/docs/agents/shipping-server-logs">Shipping the log<IconOut size={13} /></a>
-        <a class="mf-link" href="/docs/self-hosting/scaling">Where the load goes<IconOut size={13} /></a>
+        <a class="mf-link" href="/docs/self-hosting/install/">The full install guide<IconOut size={13} /></a>
+        <a class="mf-link" href="/docs/self-hosting/configuration/">Every configuration value<IconOut size={13} /></a>
+        <a class="mf-link" href="/docs/agents/shipping-server-logs/">Shipping the log<IconOut size={13} /></a>
+        <a class="mf-link" href="/docs/self-hosting/scaling/">Where the load goes<IconOut size={13} /></a>
       </div>
     </article>
   </main>

@@ -13,10 +13,28 @@
 import Base from "../layouts/Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
 import Prose from "../components/Prose.astro";
 import { TimeChart } from "../components/react/TimeChart.tsx";
 import { IconAlert, IconInfo, IconOut } from "../components/react/icons.tsx";
 import { demoRecord } from "../lib/demo";
+import { articleNode, breadcrumbNode, graph } from "../lib/schema";
+
+const title = "AI traffic analytics: crawlers and AI referrals · Micaforge";
+const description =
+  "AI crawlers read your pages, and most analytics tools drop them as bots. What AI traffic is, why to count it, and what the Citation Gap tells you.";
+const path = "/why-agent-analytics/";
+const trail = [{ name: "AI traffic", href: path }];
+const jsonLd = graph(
+  articleNode({
+    path,
+    headline: "AI traffic analytics: the readers you are not counting",
+    description,
+    published: "2026-10-08",
+    updated: "2026-12-30",
+  }),
+  breadcrumbNode(path, trail),
+);
 
 const rec = demoRecord(60);
 
@@ -65,15 +83,17 @@ const verdicts = [
 ---
 
 <Base
-  title="Why agent analytics · Micaforge"
-  description="A growing share of what reads a content site is a machine. What an answer-engine referral is, why filtering bots is the wrong default, and what the Citation Gap tells an operator."
+  title={title}
+  description={description}
 >
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <SiteHeader />
 
   <main id="main">
     <article class="mf-wrap mf-doc">
       <header class="mf-doc__head">
-        <h1 class="mf-doc__title">The readers you are not counting</h1>
+        <Breadcrumbs trail={trail} />
+        <h1 class="mf-doc__title">AI traffic analytics: the readers you are not counting</h1>
         <p class="mf-doc__lede">
           An AI crawler fetches your page, and your analytics drops it as a bot. Later a person
           arrives from an answer written from that page, and nothing connects that visit to the
@@ -306,13 +326,13 @@ const verdicts = [
       </section>
 
       <div class="mf-next">
-        <a class="mf-link" href="/docs/agents/what-micaforge-counts-as-an-agent">
+        <a class="mf-link" href="/docs/agents/what-micaforge-counts-as-an-agent/">
           How an agent is named and verified<IconOut size={13} />
         </a>
-        <a class="mf-link" href="/docs/agents/shipping-server-logs">
+        <a class="mf-link" href="/docs/agents/shipping-server-logs/">
           Shipping the log<IconOut size={13} />
         </a>
-        <a class="mf-link" href="/self-host">Install it on one machine<IconOut size={13} /></a>
+        <a class="mf-link" href="/self-host/">Install it on one machine<IconOut size={13} /></a>
       </div>
     </article>
   </main>

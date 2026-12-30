@@ -59,7 +59,13 @@ export const faqNode = (path: string, faq: { q: string; a: string }[]) => ({
   })),
 });
 
-export const breadcrumbNode = (path: string, trail: { name: string; href: string }[]) => ({
+/** One step of the path to a page. The last step is the page itself. */
+export interface Crumb {
+  name: string;
+  href: string;
+}
+
+export const breadcrumbNode = (path: string, trail: Crumb[]) => ({
   "@type": "BreadcrumbList",
   "@id": `${abs(path)}#breadcrumb`,
   itemListElement: [{ name: "Home", href: "/" }, ...trail].map((c, i) => ({
@@ -70,8 +76,15 @@ export const breadcrumbNode = (path: string, trail: { name: string; href: string
   })),
 });
 
-export const articleNode = (a: { path: string; headline: string; description: string; published: string; updated?: string }) => ({
-  "@type": "Article",
+export const articleNode = (a: {
+  path: string;
+  headline: string;
+  description: string;
+  published: string;
+  updated?: string;
+  type?: "Article" | "TechArticle";
+}) => ({
+  "@type": a.type ?? "Article",
   "@id": `${abs(a.path)}#article`,
   headline: a.headline,
   description: a.description,
@@ -83,6 +96,23 @@ export const articleNode = (a: { path: string; headline: string; description: st
   author: ref(ORG_ID),
   publisher: ref(ORG_ID),
   isPartOf: ref(SITE_ID),
+});
+
+/** A page that lists other pages. */
+export const collectionNode = (c: { path: string; name: string; description: string; items: Crumb[] }) => ({
+  "@type": "CollectionPage",
+  "@id": `${abs(c.path)}#list`,
+  name: c.name,
+  description: c.description,
+  url: abs(c.path),
+  inLanguage: "en",
+  isPartOf: ref(SITE_ID),
+  publisher: ref(ORG_ID),
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: c.items.length,
+    itemListElement: c.items.map((item, i) => ({ "@type": "ListItem", position: i + 1, name: item.name, url: abs(item.href) })),
+  },
 });
 
 export const graph = (...nodes: object[]) => ({ "@context": "https://schema.org", "@graph": nodes });

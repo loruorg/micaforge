@@ -13,6 +13,7 @@ import Base from "../../layouts/Base.astro";
 import { articleNode, breadcrumbNode, graph } from "../../lib/schema";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import Prose from "../../components/Prose.astro";
 import SheetRegister from "../../components/SheetRegister.astro";
 import { IconCheck, IconPartial, IconClose, IconInfo, IconOut } from "../../components/react/icons.tsx";
@@ -124,19 +125,21 @@ const sections = [
   { id: "move-h", label: "How to move" },
 ];
 
+const title = "Micaforge vs Google Analytics 4 (GA4), row by row";
+const description =
+  "Micaforge compared with GA4: why the numbers will disagree, what you give up by leaving, and the one measurement a JavaScript tag cannot make.";
+const path = "/vs/google-analytics/";
+const trail = [
+  { name: "Compare", href: "/compare/" },
+  { name: "Micaforge vs Google Analytics", href: path },
+];
 const jsonLd = graph(
-  articleNode({ path: "/vs/google-analytics/", headline: "Micaforge vs Google Analytics", description: "Micaforge and Google Analytics, row by row.", published: "2026-10-08" }),
-  breadcrumbNode("/vs/google-analytics/", [
-    { name: "Compare", href: "/compare/" },
-    { name: "Micaforge vs Google Analytics", href: "/vs/google-analytics/" },
-  ]),
+  articleNode({ path, headline: "Micaforge vs Google Analytics", description, published: "2026-10-08" }),
+  breadcrumbNode(path, trail),
 );
 ---
 
-<Base
-  title="Micaforge vs Google Analytics 4"
-  description="Micaforge compared with GA4: why the numbers will disagree, what you give up by leaving, and the one measurement a JavaScript tag cannot make."
->
+<Base title={title} description={description}>
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <SiteHeader />
 
@@ -145,6 +148,7 @@ const jsonLd = graph(
       <SheetRegister sections={sections} />
 
       <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
         <h1 class="mf-doc__title">Micaforge vs Google Analytics 4</h1>
         <p class="mf-doc__lede">
           The two tools count sessions, users and bots differently, so the numbers will not match
@@ -270,12 +274,12 @@ const jsonLd = graph(
               <tr>
                 <th scope="row">Next</th>
                 <td>
-                  <a class="mf-btn mf-btn--primary" href="/self-host">
+                  <a class="mf-btn mf-btn--primary" href="/self-host/">
                     <span class="mf-btn__label">Install Micaforge</span>
                   </a>
                 </td>
                 <td>
-                  <a class="mf-link" href="/docs/migrating/from-google-analytics">
+                  <a class="mf-link" href="/docs/migrating/from-google-analytics/">
                     Import your GA4 history<IconOut size={13} />
                   </a>
                 </td>
@@ -320,7 +324,7 @@ const jsonLd = graph(
             <li>Consent banners are already part of your site and you accept that.</li>
           </ul>
           <div class="mf-pick__foot">
-            <a class="mf-link" href="/docs/migrating/from-google-analytics">
+            <a class="mf-link" href="/docs/migrating/from-google-analytics/">
               What an import would look like<IconOut size={13} />
             </a>
           </div>
@@ -335,7 +339,7 @@ const jsonLd = graph(
             <li>You can ship a web server access log.</li>
           </ul>
           <div class="mf-pick__foot">
-            <a class="mf-btn mf-btn--primary" href="/self-host">
+            <a class="mf-btn mf-btn--primary" href="/self-host/">
               <span class="mf-btn__label">Install it</span>
             </a>
           </div>
@@ -343,9 +347,9 @@ const jsonLd = graph(
       </div>
 
       <div class="mf-next">
-        <a class="mf-link" href="/why-agent-analytics">Why count AI traffic<IconOut size={13} /></a>
-        <a class="mf-link" href="/vs/plausible">Micaforge vs Plausible<IconOut size={13} /></a>
-        <a class="mf-link" href="/docs/migrating/from-google-analytics">Importing your GA4 history<IconOut size={13} /></a>
+        <a class="mf-link" href="/why-agent-analytics/">Why count AI traffic<IconOut size={13} /></a>
+        <a class="mf-link" href="/vs/plausible/">Micaforge vs Plausible<IconOut size={13} /></a>
+        <a class="mf-link" href="/docs/migrating/from-google-analytics/">Importing your GA4 history<IconOut size={13} /></a>
       </div>
     </article>
   </main>

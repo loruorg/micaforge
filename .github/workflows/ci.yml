@@ -282,6 +282,10 @@ jobs:
           PUBLIC_SITE_URL: http://localhost:4330
         run: pnpm --filter @micaforge/web build
 
+      # Dead links, redirected links, repeated titles and other search faults.
+      - name: Search checks
+        run: pnpm --filter @micaforge/web check:seo
+
   # ---------------------------------------------------------------------
   stack:
     name: Self-hosting stack

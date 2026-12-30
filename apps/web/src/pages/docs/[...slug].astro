@@ -11,6 +11,7 @@ import type { GetStaticPaths } from "astro";
 import Docs from "../../layouts/Docs.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
 import OnThisPage from "../../components/OnThisPage.astro";
+import { TITLE_SUFFIX } from "../../content.config";
 import { DOC_GROUPS, docHref, isoDay, published } from "../../lib/docs";
 import { articleNode, breadcrumbNode, graph } from "../../lib/schema";
 
@@ -21,24 +22,29 @@ export const getStaticPaths = (async () => {
 
 const { entry } = Astro.props;
 const { Content, headings } = await render(entry);
-const path = `${docHref(entry.id).replace(/\/$/, "")}/`;
+const path = docHref(entry.id);
 const group = DOC_GROUPS.find((g) => g.key === entry.data.group);
 const day = entry.data.updated && isoDay(entry.data.updated);
-const crumbs = breadcrumbNode(path, [
+const trail = [
   { name: "Documentation", href: "/docs/" },
-  { name: group ? `${group.label}: ${entry.data.title}` : entry.data.title, href: path },
-]);
+  ...(group ? [{ name: group.label, href: `/docs/#${group.key}` }] : []),
+  { name: entry.data.title, href: path },
+];
+const crumbs = breadcrumbNode(path, trail);
 const jsonLd = day
-  ? graph(articleNode({ path, headline: entry.data.title, description: entry.data.description, published: day, updated: day }), crumbs)
+  ? graph(
+      articleNode({ path, headline: entry.data.title, description: entry.data.description, published: day, updated: day, type: "TechArticle" }),
+      crumbs,
+    )
   : graph(crumbs);
 ---
 
 <Docs
-  title={`${entry.data.title} · Micaforge`}
+  title={`${entry.data.seoTitle}${TITLE_SUFFIX}`}
   description={entry.data.description}
-  section="docs"
   current={entry.id}
   heading={entry.data.title}
+  trail={trail}
   standfirst={entry.data.description}
   updated={entry.data.updated}
 >

@@ -106,7 +106,7 @@ export function neighbours(entries: DocEntry[], id: string): Neighbours {
 }
 
 /** A docs URL. One definition, so a rename cannot leave half the links behind. */
-export const docHref = (id: string): string => `/docs/${id}`;
+export const docHref = (id: string): string => `/docs/${id}/`;
 
 /** `2026-08-22`. The data face renders these, so they are held to one width. */
 export const isoDay = (d: Date): string => d.toISOString().slice(0, 10);

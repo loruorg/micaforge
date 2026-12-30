@@ -1,5 +1,6 @@
 ---
 title: "Revenue"
+seoTitle: "Revenue attribution for Stripe and Paddle"
 description: "Payments from Stripe or Paddle, matched to the visit that led to them, and the checkout reference that makes the match exact."
 group: "tracking"
 order: 12
@@ -29,12 +30,12 @@ You give the provider that address, and you give Micaforge the provider's signin
 The secret is sealed at rest with XChaCha20-Poly1305, keyed from
 `MICAFORGE_SECRET_KEY_BASE`, and it is never shown again. Rotating that key makes the sealed
 secret unreadable, so paste the secret again after a rotation. See
-[configuration](/docs/self-hosting/configuration).
+[configuration](/docs/self-hosting/configuration/).
 
 The steps for each provider:
 
-- [Stripe](/docs/tracking/revenue-stripe)
-- [Paddle](/docs/tracking/revenue-paddle)
+- [Stripe](/docs/tracking/revenue-stripe/)
+- [Paddle](/docs/tracking/revenue-paddle/)
 
 ## What is recorded
 
@@ -57,7 +58,7 @@ Micaforge tries three things, in this order, and stops at the first that works:
 1. **The checkout reference**, `mf_ref`. You pass it to the provider when the checkout
    starts, and it comes back in the webhook. This is the exact method. See below.
 2. **The customer's email**, Stripe only. It is matched against ids sent with
-   [`identify()`](/docs/tracking/identify) that are that email address, ignoring case. The
+   [`identify()`](/docs/tracking/identify/) that are that email address, ignoring case. The
    payment takes the attribution of that id's first visit in the last 90 days.
 3. None: the payment is still counted, as unattributed.
 
@@ -196,7 +197,7 @@ With the npm package, use its `checkoutRef()` instead.
 ## Without the checkout reference
 
 For Stripe, the email fallback can still match a payment. It works only if you send the
-email address itself as the id in `identify()`. The [identify page](/docs/tracking/identify)
+email address itself as the id in `identify()`. The [identify page](/docs/tracking/identify/)
 advises an opaque id instead, because an email address in `identified_id` is personal data
 in your event store. The checkout reference needs neither, so prefer it.
 
@@ -206,7 +207,7 @@ Paddle.
 ## Reading it
 
 The Revenue screen reads these endpoints. They take the
-[query envelope](/docs/api/stats-api) plus an optional `currency`:
+[query envelope](/docs/api/stats-api/) plus an optional `currency`:
 
 ```http
 GET /api/revenue/overview?site=1&range=30d
@@ -219,5 +220,5 @@ GET /api/revenue/payments?site=1&limit=50
 `dimension` is one of `channel`, `source`, `referrer_host`, `utm_source`, `utm_medium`,
 `utm_campaign`, `country`, `device_type`, `browser`, `entry_path` or `attribution`.
 
-An agent can read the same data through the [MCP server](/docs/api/mcp-server), with
+An agent can read the same data through the [MCP server](/docs/api/mcp-server/), with
 `get_revenue_overview` and `get_revenue_breakdown`.

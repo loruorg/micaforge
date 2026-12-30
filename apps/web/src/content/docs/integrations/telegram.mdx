@@ -1,5 +1,6 @@
 ---
 title: "Telegram"
+seoTitle: "Set up the Telegram bot"
 description: "Ask about a site from a Telegram chat, get new investigations there, and create the bot with BotFather."
 group: "integrations"
 order: 3
@@ -15,14 +16,14 @@ nothing Telegram sends is acted on.
 
 ## What it does
 
-- Answers questions. A question goes to the [AI analyst](/docs/dashboard/ask-ai), which
+- Answers questions. A question goes to the [AI analyst](/docs/dashboard/ask-ai/), which
   runs the dashboard's own queries against the linked site and answers in the chat.
 - Reports today. `/stats` replies with today's visitors, pageviews, AI crawler fetches
   and AI-answer visits, straight from the store, with no model involved.
-- Posts what changed. Every new [investigation](/docs/dashboard/insights) on the site is
+- Posts what changed. Every new [investigation](/docs/dashboard/insights/) on the site is
   posted to each linked chat, and each update to it is a reply to that first message.
 - Takes feedback. `/feedback` files a report with the people who run this install. See
-  [feedback](/docs/api/feedback).
+  [feedback](/docs/api/feedback/).
 
 ## Commands
 
@@ -39,8 +40,8 @@ nothing Telegram sends is acted on.
 In a group with more than one bot, add the bot's username to the command so the right bot
 takes it: `/ask@your_micaforge_bot which pages grew this week?`
 
-The commands are the same on [Slack](/docs/integrations/slack) and
-[Discord](/docs/integrations/discord); only the syntax differs.
+The commands are the same on [Slack](/docs/integrations/slack/) and
+[Discord](/docs/integrations/discord/); only the syntax differs.
 
 ## Before you start
 
@@ -52,7 +53,7 @@ The commands are the same on [Slack](/docs/integrations/slack) and
 - Questions need the AI analyst. Without `MICAFORGE_LLM_BASE_URL` and
   `MICAFORGE_LLM_MODEL`, the bot still links chats, reports `/stats` and posts
   investigations, but it cannot answer a question. See
-  [configuring a model](/docs/dashboard/ask-ai#configuring-a-model).
+  [configuring a model](/docs/dashboard/ask-ai/#configuring-a-model).
 
 ## Create the bot
 
@@ -144,7 +145,7 @@ then runs the question in the background and sends the answer to the chat when i
 
 When an investigation opens on a site, each chat linked to that site gets a message with what
 changed and by how much. Updates to the same investigation follow as replies to that
-message, so one change stays in one place. See [insights](/docs/dashboard/insights).
+message, so one change stays in one place. See [insights](/docs/dashboard/insights/).
 
 ## Telegram as an alert channel
 
@@ -173,7 +174,7 @@ A read returns `"telegram": { "chat_id": "…", "bot_token_sealed": "…" }`. Se
 back unchanged on a `PATCH` to keep the token, or send a new `bot_token` to replace it.
 
 The instance bot can also receive new feedback for the whole install. See
-[the feedback channel](/docs/self-hosting/configuration#feedback-channel-off-by-default).
+[the feedback channel](/docs/self-hosting/configuration/#feedback-channel-off-by-default).
 
 ## What leaves the server
 
@@ -210,7 +211,7 @@ from the internet over HTTPS on a port Telegram accepts.
 [plain messages in groups](#plain-messages-in-groups).
 
 **The bot says AI is off on this server.** Set the `MICAFORGE_LLM_*` variables. See
-[configuring a model](/docs/dashboard/ask-ai#configuring-a-model).
+[configuring a model](/docs/dashboard/ask-ai/#configuring-a-model).
 
 **The server will not start and names a `MICAFORGE_TELEGRAM_*` variable.** Either only one
 of the two is set, or the secret has a character outside `A-Z`, `a-z`, `0-9`, `_` and `-`,

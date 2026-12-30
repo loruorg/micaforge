@@ -1,6 +1,7 @@
 ---
 title: "Installation"
-description: "Two halves: a script tag for the people, a server log for the machines."
+seoTitle: "Install web and AI crawler analytics"
+description: "Install Micaforge in two halves: a script tag that counts people, and a server log or middleware that counts AI crawlers."
 group: "getting-started"
 order: 1
 updated: 2026-08-22
@@ -23,7 +24,7 @@ A site, created in the dashboard, which gives you two things:
 - the **host** your Micaforge server answers on, for example
   `https://analytics.example.com`
 
-Self-hosting instead? [Install the stack first](/docs/self-hosting/install); it prints
+Self-hosting instead? [Install the stack first](/docs/self-hosting/install/); it prints
 both values when it finishes.
 
 ## Half one: the browser
@@ -44,13 +45,13 @@ page.
 By default it sends a pageview on load, follows client-side navigation, records engagement
 time and scroll depth, reports outbound link clicks and file downloads, and collects Core
 Web Vitals. You can turn off each of these with an attribute: see [the script
-tag](/docs/getting-started/script-tag).
+tag](/docs/getting-started/script-tag/).
 
 If you would rather install from npm, or you are in React, Next, Vue or Svelte, use
-[the package](/docs/getting-started/npm) instead. Do not do both on one page: the SDK
+[the package](/docs/getting-started/npm/) instead. Do not do both on one page: the SDK
 adopts an already-running tracker rather than starting a second one, but a second script
-tag would double-count. In Nuxt, [the module](/docs/getting-started/nuxt) adds the tag
-for you. For an iOS, macOS or other Apple app, use [the Swift SDK](/docs/getting-started/swift).
+tag would double-count. In Nuxt, [the module](/docs/getting-started/nuxt/) adds the tag
+for you. For an iOS, macOS or other Apple app, use [the Swift SDK](/docs/getting-started/swift/).
 
 ## Half two: the machines
 
@@ -66,7 +67,7 @@ npx --package=@micaforge/sdk-server micaforge-shipper \
 
 Or, if your site is a Node application, add the middleware for your framework and skip
 the log entirely. Both paths, the log formats they expect, and the ingest key are in
-[shipping server logs](/docs/agents/shipping-server-logs).
+[shipping server logs](/docs/agents/shipping-server-logs/).
 
 ## What each half can see
 
@@ -86,6 +87,6 @@ set `humans: false` when the tracker is on the page, or each pageview counts twi
 ## Then check it
 
 Load a page of your own site and open [verify it
-works](/docs/getting-started/verify-it-works). It takes about thirty seconds. The two most
+works](/docs/getting-started/verify-it-works/). It takes about thirty seconds. The two most
 common install faults, a wrong `data-host` and a tracker suppressed on localhost, both look
 like "no traffic yet".

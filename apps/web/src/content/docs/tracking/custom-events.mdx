@@ -1,6 +1,7 @@
 ---
 title: "Custom events"
-description: "track(), event properties, and what belongs in a property rather than a name."
+seoTitle: "Custom event tracking with track()"
+description: "Send custom events with track(): how to name them, what belongs in a property, and where the events appear."
 group: "tracking"
 order: 2
 updated: 2026-10-08
@@ -22,7 +23,7 @@ track("signup", { plan: "pro", seats: 5 });
 ```
 
 For a click you need no script: put `data-tags` on the script tag and `data-track="signup"`
-on the button. See [Click tags](/docs/tracking/click-tags).
+on the button. See [Click tags](/docs/tracking/click-tags/).
 
 ## Names
 
@@ -80,11 +81,11 @@ micaforge.track({ name: "purchase", url: "https://example.com/checkout/done", re
 ## Queued calls
 
 If you call `micaforge(...)` before the deferred script has loaded, install [the queue
-snippet](/docs/getting-started/script-tag) and the tracker replays the queue when it loads.
+snippet](/docs/getting-started/script-tag/) and the tracker replays the queue when it loads.
 
 ## Where they appear
 
 Custom events show up under Events with their counts and property breakdowns, they can be
-the definition of a [goal](/docs/dashboard/goals), and they can be a step in a
-[funnel](/docs/dashboard/funnels). They are also readable through
+the definition of a [goal](/docs/dashboard/goals/), and they can be a step in a
+[funnel](/docs/dashboard/funnels/). They are also readable through
 `GET /api/stats/events`.

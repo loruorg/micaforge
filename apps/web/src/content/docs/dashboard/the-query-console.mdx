@@ -1,6 +1,7 @@
 ---
 title: "The query console"
-description: "Building a read by hand, and seeing the exact request before it is sent."
+seoTitle: "Query console: build a report by hand"
+description: "Build a report by hand, see the exact API request before it is sent, and export the result as CSV."
 group: "dashboard"
 order: 8
 updated: 2026-08-22
@@ -13,13 +14,13 @@ It is at `/app/:site/query`. Nothing on it writes to your site.
 
 ## What you are building
 
-The console composes the same [query envelope](/docs/api/stats-api) every screen uses:
+The console composes the same [query envelope](/docs/api/stats-api/) every screen uses:
 
 - the endpoint: overview, timeseries or breakdown
 - the window: a range or explicit start and end, plus a comparison
 - the audience: human, agent or all
 - the dimension, for a breakdown
-- the conditions, as [filters](/docs/dashboard/filters-and-segments) with `and`/`or`
+- the conditions, as [filters](/docs/dashboard/filters-and-segments/) with `and`/`or`
 
 ## Running a query
 
@@ -27,7 +28,7 @@ The console runs only when you tell it to. If you change the query after the las
 screen says so. `Cmd`/`Ctrl` + `Enter` runs it from anywhere on the screen.
 
 The URL on the screen is the one that is sent. Copy it into `curl` with [an API
-key](/docs/api/authentication), and you get the same result.
+key](/docs/api/authentication/), and you get the same result.
 
 ```sh
 curl "https://analytics.example.com/api/stats/breakdown?site=1&range=30d&audience=agent&dimension=operator" \
@@ -43,4 +44,4 @@ API does not expose.
 
 Any console result exports as CSV through `GET /api/stats/export.csv` with the same
 envelope, and a saved reading can become a panel on a
-[custom dashboard](/docs/dashboard/dashboards).
+[custom dashboard](/docs/dashboard/dashboards/).

@@ -1,5 +1,6 @@
 ---
 title: "Slack"
+seoTitle: "Set up the Slack app"
 description: "Ask about a site from Slack, get new investigations in a channel, and create the Slack app."
 group: "integrations"
 order: 1
@@ -15,15 +16,15 @@ nothing Slack sends is acted on.
 
 ## What it does
 
-- Answers questions. A question in Slack goes to the [AI analyst](/docs/dashboard/ask-ai),
+- Answers questions. A question in Slack goes to the [AI analyst](/docs/dashboard/ask-ai/),
   which runs the dashboard's own queries against the linked site. A mention or a direct
   message is answered in a thread; a `/micaforge` command is answered in the channel.
 - Reports today. `stats` replies with today's visitors, pageviews, AI crawler fetches and
   AI-answer visits, straight from the store, with no model involved.
-- Posts what changed. Every new [investigation](/docs/dashboard/insights) on the site is
+- Posts what changed. Every new [investigation](/docs/dashboard/insights/) on the site is
   posted to each linked channel, and each update to it goes into the same thread.
 - Takes feedback. `feedback` files a report with the people who run this install. See
-  [feedback](/docs/api/feedback).
+  [feedback](/docs/api/feedback/).
 
 ## Commands
 
@@ -44,8 +45,8 @@ Two more ways to ask, both answered in a thread:
 - Send it a direct message. A direct message with the app is a channel like any other,
   so link it with a code first, and you can ask about a site without posting in public.
 
-The commands are the same on [Discord](/docs/integrations/discord) and
-[Telegram](/docs/integrations/telegram); only the syntax differs.
+The commands are the same on [Discord](/docs/integrations/discord/) and
+[Telegram](/docs/integrations/telegram/); only the syntax differs.
 
 ## Before you start
 
@@ -56,7 +57,7 @@ The commands are the same on [Discord](/docs/integrations/discord) and
 - Questions need the AI analyst. Without `MICAFORGE_LLM_BASE_URL` and
   `MICAFORGE_LLM_MODEL`, the app still links channels, reports `stats` and posts
   investigations, but it cannot answer a question. See
-  [configuring a model](/docs/dashboard/ask-ai#configuring-a-model).
+  [configuring a model](/docs/dashboard/ask-ai/#configuring-a-model).
 
 ## Create the Slack app
 
@@ -161,7 +162,7 @@ and an event Slack sends twice is answered once.
 
 When an investigation opens on a site, each channel linked to that site gets a message with
 what changed and by how much. Updates to the same investigation follow in that message's
-thread, so one change is one thread. See [insights](/docs/dashboard/insights).
+thread, so one change is one thread. See [insights](/docs/dashboard/insights/).
 
 ## Slack as an alert channel
 
@@ -204,7 +205,7 @@ minutes off. Check NTP on the host.
 that channel. Run `/invite @Micaforge` in it.
 
 **The app says AI is off on this server.** Set the `MICAFORGE_LLM_*` variables. See
-[configuring a model](/docs/dashboard/ask-ai#configuring-a-model).
+[configuring a model](/docs/dashboard/ask-ai/#configuring-a-model).
 
 **The app says the daily limit is reached.** The organisation has asked
 `MICAFORGE_LLM_DAILY_LIMIT` questions today, counted across the dashboard, MCP, chat and

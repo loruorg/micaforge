@@ -51,7 +51,7 @@ Replace `1` with your site id. On a self-hosted install, use your own Micaforge 
 `src`.
 
 To set any other tracker option, add it as another attribute in the same object, for
-example `"data-404": true` or `"data-tags": true`. [The script tag](/docs/getting-started/script-tag)
+example `"data-404": true` or `"data-tags": true`. [The script tag](/docs/getting-started/script-tag/)
 lists them all.
 
 ## 3. Check that page changes count
@@ -80,7 +80,7 @@ separate channels. [How to track traffic from ChatGPT](/docs/guides/track-chatgp
 shows which pages the assistants send people to.
 
 To see the words people searched on Google before they arrived, connect
-[Google Search Console](/docs/integrations/google-search-console).
+[Google Search Console](/docs/integrations/google-search-console/).
 
 ## 5. Count clicks without code
 
@@ -135,7 +135,7 @@ by host:
 | Host | Use |
 | --- | --- |
 | Cloudflare Pages | The middleware in [how to track AI crawlers on Cloudflare](/docs/guides/track-ai-crawlers-cloudflare/). Put `_routes.json` in `static/`, which Docusaurus copies to the build output, and exclude `/assets/*`. |
-| Vercel | A [Vercel log drain](/docs/agents/vercel-log-drains) |
+| Vercel | A [Vercel log drain](/docs/agents/vercel-log-drains/) |
 | Your own server | The log shipper in [how to see which AI crawlers visit your website](/docs/guides/see-ai-crawlers/) |
 | GitHub Pages | No access log. See [GitHub Pages](/docs/guides/github-pages-analytics/) for the workaround. |
 
@@ -143,7 +143,7 @@ by host:
 
 | What you see | Cause and fix |
 | --- | --- |
-| Nothing arrives | Open the live page source and look for `mf.js` with your `data-site` in `<head>`. If it is there, follow [verify it works](/docs/getting-started/verify-it-works). |
+| Nothing arrives | Open the live page source and look for `mf.js` with your `data-site` in `<head>`. If it is there, follow [verify it works](/docs/getting-started/verify-it-works/). |
 | Only the first page of a visit counts | The entry has `"data-spa": "false"`, or a plugin replaced the router. Remove the attribute. |
 | The build fails after the swizzle | The wrapper must import from `@theme-original/NotFound`, not from `@theme/NotFound`. |
 | A Content Security Policy error in the console | Allow `https://api.micaforge.com` in `script-src` and `connect-src`. |

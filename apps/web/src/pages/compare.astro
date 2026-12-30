@@ -4,11 +4,12 @@ import { getCollection } from "astro:content";
 import Base from "../layouts/Base.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
 import Prose from "../components/Prose.astro";
 import FactTable from "../components/FactTable.astro";
 import { COMPETITOR_IDS } from "../lib/facts";
 import { compareHref } from "../lib/compare";
-import { breadcrumbNode, graph } from "../lib/schema";
+import { breadcrumbNode, collectionNode, graph } from "../lib/schema";
 
 const entries = (await getCollection("compare")).sort((a, b) => a.data.h1.localeCompare(b.data.h1));
 const link = (e: (typeof entries)[number]) => ({ href: compareHref(e.id), label: e.data.h1 });
@@ -24,18 +25,27 @@ const GROUPS = [
   { title: "Alternatives", links: entries.filter((e) => e.id.startsWith("alternatives/")).map(link) },
   { title: "The whole category", links: entries.filter((e) => !e.id.includes("/")).map(link) },
 ];
-const jsonLd = graph(breadcrumbNode("/compare/", [{ name: "Compare", href: "/compare/" }]));
+const title = "Compare web analytics tools: price, AI traffic · Micaforge";
+const description =
+  "Micaforge, Google Analytics, Plausible, Umami, Fathom, Simple Analytics, PostHog and Matomo in one table: price, licence, cookies and AI traffic.";
+const trail = [{ name: "Compare", href: "/compare/" }];
+const items = GROUPS.flatMap((g) => g.links.map((l) => ({ name: l.label, href: l.href })));
+const jsonLd = graph(
+  collectionNode({ path: "/compare/", name: "Compare web analytics tools", description, items }),
+  breadcrumbNode("/compare/", trail),
+);
 ---
 
 <Base
-  title="Compare web analytics tools · Micaforge"
-  description="Micaforge, Google Analytics, Plausible, Umami, Fathom, Simple Analytics, PostHog and Matomo in one table: price, licence, cookies and AI traffic."
+  title={title}
+  description={description}
 >
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
   <SiteHeader />
   <main id="main">
     <div class="mf-wrap mf-doc">
       <header class="mf-doc__head">
+        <Breadcrumbs trail={trail} />
         <h1 class="mf-doc__title">Compare web analytics tools</h1>
         <p class="mf-doc__lede">
           Eight tools in one table, then a page for each pair. Each competitor page says where the other tool is better.

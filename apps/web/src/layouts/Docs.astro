@@ -11,22 +11,24 @@
  */
 import { getCollection } from "astro:content";
 import Base from "./Base.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
 import DocsNav from "../components/DocsNav.astro";
 import { IconOut, Mark } from "../components/react/icons";
 import { docHref, isoDay, neighbours } from "../lib/docs";
 import type { Turn } from "../lib/guides";
+import type { Crumb } from "../lib/schema";
 import "../styles/docs.css";
 
 interface Props {
   /** The document title, for the tab and the search result. */
   title: string;
   description: string;
-  /** Which top-level section is being read, for the bar. */
-  section?: "docs" | "blog";
   /** The docs entry id being read, e.g. `agents/the-citation-gap`. */
   current?: string;
   /** The h1 on the sheet. Omit and the page supplies its own opening. */
   heading?: string;
+  /** The path to this page, from the first step under Home to the page itself. */
+  trail?: Crumb[];
   /** The line under the h1. */
   standfirst?: string;
   /** A dateline under the standfirst, in the data face. Genuine dates only. */
@@ -48,9 +50,9 @@ interface Props {
 const {
   title,
   description,
-  section = "docs",
   current,
   heading,
+  trail,
   standfirst,
   stamp,
   updated,
@@ -61,8 +63,8 @@ const {
   prose = true,
 } = Astro.props;
 
-const entries = index && section === "docs" ? await getCollection("docs") : [];
-const guides = index && section === "docs" ? await getCollection("guides") : [];
+const entries = index ? await getCollection("docs") : [];
+const guides = index ? await getCollection("guides") : [];
 const manual = current ? neighbours(entries, current) : {};
 const turn: { prev?: Turn; next?: Turn } = ownTurn ?? {
   prev: manual.prev && { href: docHref(manual.prev.id), title: manual.prev.data.title },
@@ -72,8 +74,8 @@ const turn: { prev?: Turn; next?: Turn } = ownTurn ?? {
 // `short` is what a narrow bar shows. Both strings are in the markup, so the label a
 // reader sees is never waiting on a script or a media query to be written.
 const bar = [
-  { href: "/docs", label: "Documentation", short: "Docs", key: "docs" },
-  { href: "/blog", label: "Blog", short: "Blog", key: "blog" },
+  { href: "/docs/", label: "Documentation", short: "Docs", key: "docs" },
+  { href: "https://blog.micaforge.com/", label: "Blog", short: "Blog", key: "blog" },
 ];
 
 const SOURCE = "https://github.com/loruorg/micaforge";
@@ -94,7 +96,7 @@ const SOURCE = "https://github.com/loruorg/micaforge";
               <a
                 class="doc-bar__link"
                 href={item.href}
-                aria-current={item.key === section ? "page" : undefined}
+                aria-current={item.key === "docs" ? "page" : undefined}
               >
                 <span class="doc-bar__long">{item.label}</span>
                 <span class="doc-bar__short">{item.short}</span>
@@ -113,13 +115,14 @@ const SOURCE = "https://github.com/loruorg/micaforge";
         index && (
           <aside class="doc-body__index">
             <slot name="index">
-              {section === "docs" && <DocsNav entries={entries} guides={guides} current={current} />}
+              {<DocsNav entries={entries} guides={guides} current={current} />}
             </slot>
           </aside>
         )
       }
 
       <main class="doc-sheet mf-panel" id="main">
+        {trail && <Breadcrumbs trail={trail} />}
         {
           heading && (
             <header class="doc-sheet__head">
@@ -187,8 +190,9 @@ const SOURCE = "https://github.com/loruorg/micaforge";
           Micaforge is free software under AGPL-3.0. The tracker and the SDK are MIT.
         </p>
         <nav class="doc-foot__links" aria-label="Elsewhere">
-          <a class="doc-foot__link" href="/docs">Documentation</a>
-          <a class="doc-foot__link" href="/blog">Blog</a>
+          <a class="doc-foot__link" href="/docs/">Documentation</a>
+          <a class="doc-foot__link" href="https://blog.micaforge.com/">Blog</a>
+          <a class="doc-foot__link" href="/llms.txt">llms.txt</a>
           <a class="doc-foot__link" href={SOURCE} rel="noreferrer">
             <span>Source</span>
             <IconOut size={12} />

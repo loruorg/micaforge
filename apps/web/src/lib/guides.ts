@@ -8,7 +8,7 @@
 import type { CollectionEntry } from "astro:content";
 import { TITLE_SUFFIX } from "../content.config";
 import { isoDay } from "./docs";
-import { ORG_ID } from "./schema";
+import { type Crumb, ORG_ID, breadcrumbNode } from "./schema";
 
 export type GuideEntry = CollectionEntry<"guides">;
 
@@ -57,24 +57,12 @@ export function relatedOf(entries: GuideEntry[], guide: GuideEntry): GuideEntry[
 
 const PUBLISHER = { "@type": "Organization", "@id": ORG_ID, name: "Micaforge", url: "https://micaforge.com/" };
 
-/** Home, Docs, Guides, then whatever `tail` adds. */
-function breadcrumbs(site: URL, tail: { name: string; href: string }[]) {
-  const trail = [
-    { name: "Home", href: "/" },
-    { name: "Docs", href: "/docs/" },
-    { name: "Guides", href: GUIDES_HREF },
-    ...tail,
-  ];
-  return {
-    "@type": "BreadcrumbList",
-    itemListElement: trail.map((step, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: step.name,
-      item: new URL(step.href, site).href,
-    })),
-  };
-}
+/** Docs, Guides, then whatever `tail` adds. */
+export const guideTrail = (...tail: Crumb[]): Crumb[] => [
+  { name: "Documentation", href: "/docs/" },
+  { name: "Guides", href: GUIDES_HREF },
+  ...tail,
+];
 
 /** TechArticle and BreadcrumbList for one guide. */
 export function guideJsonLd(site: URL, guide: GuideEntry) {
@@ -98,7 +86,7 @@ export function guideJsonLd(site: URL, guide: GuideEntry) {
         publisher: PUBLISHER,
         isPartOf: { "@type": "CollectionPage", "@id": `${new URL(GUIDES_HREF, site).href}#list` },
       },
-      breadcrumbs(site, [{ name: guide.data.title, href: guideHref(guide.id) }]),
+      breadcrumbNode(guideHref(guide.id), guideTrail({ name: guide.data.title, href: guideHref(guide.id) })),
     ],
   };
 }
@@ -130,7 +118,7 @@ export function guidesIndexJsonLd(site: URL, guides: GuideEntry[], name: string,
           })),
         },
       },
-      breadcrumbs(site, []),
+      breadcrumbNode(GUIDES_HREF, guideTrail()),
     ],
   };
 }

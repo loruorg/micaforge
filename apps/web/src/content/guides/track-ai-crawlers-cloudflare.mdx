@@ -159,7 +159,7 @@ Put a `_routes.json` file in the build output directory. In most frameworks, a f
 Change the folder names to the ones your build writes. `exclude` always wins over
 `include`. The file can hold at most 100 rules, of up to 100 characters each. Keep
 `robots.txt`, `llms.txt` and `sitemap.xml` included: crawlers fetch them, and Micaforge
-uses those fetches in its [robots.txt and llms.txt report](/docs/agents/robots-and-llms-txt).
+uses those fetches in its [robots.txt and llms.txt report](/docs/agents/robots-and-llms-txt/).
 
 ## 5. Deploy and send a test fetch
 
@@ -235,5 +235,5 @@ and read the function logs with `npx wrangler pages deployment tail --project-na
 | `202` with `"accepted":0,"rejected":1` | The row was refused: its host is not your site's domain or a subdomain of it, its path is excluded, or an ingest guard blocks the address. Add a host under **Settings**, **Ingest guards**, **Hostnames**. |
 | `429`, `rate_limited` | Too many batches for one site. The answer carries `Retry-After: 60`. |
 
-The middleware covers crawlers only. Put the [script tag](/docs/getting-started/script-tag)
+The middleware covers crawlers only. Put the [script tag](/docs/getting-started/script-tag/)
 on your pages for people, and the two halves will not count the same request twice.

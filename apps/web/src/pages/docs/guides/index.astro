@@ -7,12 +7,12 @@
  */
 import { getCollection } from "astro:content";
 import Docs from "../../../layouts/Docs.astro";
-import { guideHref, guidesIndexJsonLd, ordered } from "../../../lib/guides";
+import { guideHref, guideTrail, guidesIndexJsonLd, ordered } from "../../../lib/guides";
 
 const guides = ordered(await getCollection("guides"));
 const site = Astro.site ?? new URL("https://micaforge.com");
 
-const title = "Guides: step-by-step tasks";
+const title = "Web analytics guides, step by step";
 const description =
   "Step-by-step guides for Micaforge: track ChatGPT traffic, see and block AI crawlers, add analytics to Astro, Docusaurus and GitHub Pages.";
 const jsonLd = guidesIndexJsonLd(site, guides, title, description);
@@ -21,9 +21,9 @@ const jsonLd = guidesIndexJsonLd(site, guides, title, description);
 <Docs
   title={`${title} · Micaforge`}
   description={description}
-  section="docs"
   current="guides"
   heading="Guides"
+  trail={guideTrail()}
   standfirst="Each guide covers one task, from the first step to the result on your dashboard. The documentation has every option and limit."
   rail={false}
   prose={false}

@@ -1,5 +1,6 @@
 ---
 title: "Insights"
+seoTitle: "Insights: why a metric changed"
 description: "Investigations that open when a number moves, check themselves again, and explain the likely cause."
 group: "dashboard"
 order: 10
@@ -53,7 +54,7 @@ same change again updates it rather than opening a second one.
   and change.
 - The evidence: every query behind the findings, then every query the model ran for the
   explanation, each with its stats request and its SQL, the same way
-  [Ask AI](/docs/dashboard/ask-ai#the-queries-behind-an-answer) shows them.
+  [Ask AI](/docs/dashboard/ask-ai/#the-queries-behind-an-answer) shows them.
 - The explanation: the model's reading of the likely causes.
 - The timeline: when it opened, each re-check, the explanation, each status change, and
   each post to a chat channel, oldest first.
@@ -77,9 +78,9 @@ whose cause you already know. Viewers can read investigations and not change the
 ## The explanation
 
 With a model configured, a new investigation is handed to the AI analyst with the same tools
-as [Ask AI](/docs/dashboard/ask-ai#what-the-model-can-call), bounded to the site. It looks for
+as [Ask AI](/docs/dashboard/ask-ai/#what-the-model-can-call), bounded to the site. It looks for
 the likely causes: which pages, sources or crawlers carried the change, and whether an
-[annotation](/docs/dashboard/annotations) you wrote lines up with it. Its queries are added to
+[annotation](/docs/dashboard/annotations/) you wrote lines up with it. Its queries are added to
 the evidence, after the statistical ones.
 
 Explanations count against the daily limit, the same as questions.
@@ -103,12 +104,12 @@ timezone. It is off by default, per person and per site:
 turn on **Send me the weekly digest** in **Site setup → AI insights**.
 
 It needs the install to send mail. Without a mail transport the setting says so, and nothing
-is sent. See [mail](/docs/self-hosting/configuration#mail-off-by-default).
+is sent. See [mail](/docs/self-hosting/configuration/#mail-off-by-default).
 
 ## In chat
 
-Every channel linked to the site through [Slack](/docs/integrations/slack),
-[Discord](/docs/integrations/discord) or [Telegram](/docs/integrations/telegram) gets new
+Every channel linked to the site through [Slack](/docs/integrations/slack/),
+[Discord](/docs/integrations/discord/) or [Telegram](/docs/integrations/telegram/) gets new
 investigations as they open. Updates to the same investigation are posted as replies to its
 first message, so one change stays in one place.
 

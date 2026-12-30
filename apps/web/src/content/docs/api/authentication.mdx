@@ -1,6 +1,7 @@
 ---
 title: "Authentication"
-description: "Session cookies for the dashboard, bearer keys for everything else, and a signature for ingest."
+seoTitle: "API authentication: keys, OAuth and sessions"
+description: "How to authenticate with the Micaforge API: bearer keys and OAuth tokens, session cookies for the dashboard, and a signature for server-side ingest."
 group: "api"
 order: 1
 updated: 2026-10-08
@@ -47,7 +48,7 @@ Six values:
 | `manage:read` | Management `GET`s: sites, goals, funnels, alerts, flags, and the flag ruleset a server SDK decides with. |
 | `manage:write` | Management writes. Everything a member could do in the dashboard. |
 | `ingest:write` | `POST /api/log/edge`, for a shipper or a proxy module. |
-| `audit:read` | The organisation's [audit log](/docs/dashboard/audit-log), for a security tool. Needs a key granted on the organisation, not bound to one site. |
+| `audit:read` | The organisation's [audit log](/docs/dashboard/audit-log/), for a security tool. Needs a key granted on the organisation, not bound to one site. |
 | `export:read` | `GET /api/export/raw`, every recorded row of a site as a ZIP. Not implied by `stats:read`. |
 
 A key with no scopes given gets `stats:read`.
@@ -75,7 +76,7 @@ An MCP client can connect without a key: it sends a person to a consent screen, 
 picks an organisation and scopes, and the client receives an access token, `mfo_…`, that
 lives an hour, and a refresh token, `mfr_…`. The token acts for that person, never above
 `member`, and works only on `/api/mcp`. Every approved client is listed, and revoked, in
-Account → Connected apps. The flow is in [MCP server](/docs/api/mcp-server#oauth-for-client-authors).
+Account → Connected apps. The flow is in [MCP server](/docs/api/mcp-server/#oauth-for-client-authors).
 
 ## Session cookies
 
@@ -115,7 +116,7 @@ current authenticator code, not just the session.
 
 ## Share slugs
 
-A [shared dashboard](/docs/dashboard/sharing) is read without an account. The credential
+A [shared dashboard](/docs/dashboard/sharing/) is read without an account. The credential
 is one query parameter, `?share=`, on every request the shared view makes: the link's slug,
 or, for a password-protected link, the short-lived `mfs_…` token that
 `POST /api/share/:slug/unlock` returns. No header is read. The server answers only within
@@ -137,7 +138,7 @@ x-micaforge-signature: t=1787306400,v1=9f0c…
 HMAC-SHA256, keyed with the ingest key, over `${t}.${body}`: the unix timestamp in `t`,
 one `.`, then the exact bytes of the body. The timestamp is signed, a `t` more than five
 minutes from the server's clock is refused, and an exact repeat is refused, so a captured
-batch cannot be replayed. Details in [the events API](/docs/api/events-api).
+batch cannot be replayed. Details in [the events API](/docs/api/events-api/).
 
 ## Failures
 

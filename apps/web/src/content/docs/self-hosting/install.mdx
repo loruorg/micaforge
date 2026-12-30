@@ -1,6 +1,7 @@
 ---
 title: "Installing the stack"
-description: "One machine, five containers, about ten minutes."
+seoTitle: "Install with Docker Compose on one server"
+description: "Install Micaforge on one machine with Docker Compose: five containers, about ten minutes, and what to do when it is up."
 group: "self-hosting"
 order: 1
 updated: 2026-10-08
@@ -8,7 +9,7 @@ updated: 2026-10-08
 
 The self-hosted build has every feature of the hosted service. By default it sends no visitor
 data outside your machine. [Processors and
-transfers](/docs/privacy/gdpr#processors-and-transfers) lists every outbound call.
+transfers](/docs/privacy/gdpr/#processors-and-transfers) lists every outbound call.
 
 ## What you need
 
@@ -112,14 +113,14 @@ schema on boot. You do not run anything.
    ```
 
 2. **Add your site** and paste the snippet it gives you. See
-   [installation](/docs/getting-started/installation).
+   [installation](/docs/getting-started/installation/).
 
 3. **Ship a server log**, or the agent half stays empty. See
-   [shipping server logs](/docs/agents/shipping-server-logs).
+   [shipping server logs](/docs/agents/shipping-server-logs/).
 
 4. Save the secret key somewhere else. `MICAFORGE_SECRET_KEY_BASE` is what sealed values
    in your database can be read with. Keep it in a password manager and not in your backups:
-   see [backups](/docs/self-hosting/backups).
+   see [backups](/docs/self-hosting/backups/).
 
 ## Day-to-day
 

@@ -1,6 +1,7 @@
 ---
 title: "The DevTools overlay"
-description: "See every event the tracker sends, and why it did not send the rest, on your own page."
+seoTitle: "DevTools overlay: debug analytics events"
+description: "See every event the tracker sends from your own page, and the reason for each one it did not send."
 group: "getting-started"
 order: 7
 updated: 2026-10-09
@@ -55,11 +56,11 @@ if (import.meta.env.DEV) {
 }
 ```
 
-If you start the tracker with `init()` from [the npm package](/docs/getting-started/npm),
+If you start the tracker with `init()` from [the npm package](/docs/getting-started/npm/),
 pass the same settings as `tracker: { site, host, mask, exclude, ... }`, so the panel can
 explain a refusal. A script-tag tracker is read from its tag.
 
-In Nuxt, set `devtools: true` in the [module's options](/docs/getting-started/nuxt). It
+In Nuxt, set `devtools: true` in the [module's options](/docs/getting-started/nuxt/). It
 loads in development only, unless you also set `production: true` for a staging build.
 
 ## Use it
@@ -71,4 +72,4 @@ shows only the events sent, not sent, or with warnings. **Clear** empties the li
 
 On `localhost` the tracker sends nothing without `data-debug`. This is the most common
 finding on a development machine. See [verify it
-works](/docs/getting-started/verify-it-works) for the rest of the checklist.
+works](/docs/getting-started/verify-it-works/) for the rest of the checklist.

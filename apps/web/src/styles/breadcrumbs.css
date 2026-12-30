@@ -1,0 +1,6 @@
+.mf-crumbs { margin-bottom: var(--mf-6); font-size: var(--mf-t-sm); color: var(--mf-ink-3); }
+.mf-crumbs ol { display: flex; flex-wrap: wrap; gap: var(--mf-1) var(--mf-2); margin: 0; padding: 0; list-style: none; }
+.mf-crumbs li { display: flex; align-items: center; gap: var(--mf-2); min-width: 0; }
+.mf-crumbs li + li::before { content: "/" / ""; color: var(--mf-rule-strong); }
+.mf-crumbs a { color: inherit; text-decoration: none; transition: color var(--mf-dur-1) linear; }
+.mf-crumbs a:hover { color: var(--mf-ink-strong); }

@@ -1,8 +1,7 @@
 /**
  * Content collections.
  *
- * Four collections: the manual (`docs`), the task guides (`guides`), the argument (`blog`)
- * and the comparisons (`compare`). All are file-backed and static. There is no CMS, no API call at build time, and nothing here
+ * The manual (`docs`), the task guides (`guides`) and the comparisons (`compare`). All are file-backed and static. There is no CMS, no API call at build time, and nothing here
  * reaches the network.
  *
  * The schemas are deliberately strict. A page that forgets its `group` would silently
@@ -28,13 +27,21 @@ export const DOC_GROUP_KEYS = [
   "integrations",
 ] as const;
 
+/** What follows the page title in every `<title>`. */
+export const TITLE_SUFFIX = " · Micaforge";
+
+/** A search result cuts a longer `<title>`. */
+const fits = (title: string) => title.length + TITLE_SUFFIX.length < 60;
+
 const docs = defineCollection({
   loader: glob({ base: "./src/content/docs", pattern: "**/*.mdx" }),
   schema: z.object({
     /** Sentence case, and short enough to sit in the left index without wrapping twice. */
     title: z.string().max(60),
+    /** The `<title>` before the suffix: what a person types into a search engine. */
+    seoTitle: z.string().refine(fits, "the <title> must be under 60 characters"),
     /** One line. Rendered under the title, and used as the page description. */
-    description: z.string().max(180),
+    description: z.string().min(80).max(154),
     /** Position inside the group. Ties fall back to the title. */
     order: z.number().int().default(100),
     /** Which section of the manual this belongs to. Must match the directory. */
@@ -45,23 +52,6 @@ const docs = defineCollection({
     draft: z.boolean().default(false),
   }),
 });
-
-const blog = defineCollection({
-  loader: glob({ base: "./src/content/blog", pattern: "**/*.mdx" }),
-  schema: z.object({
-    title: z.string().max(90),
-    description: z.string().max(220),
-    /** Publication date. Drives the order of the index. */
-    updated: z.coerce.date(),
-    /** Ordering hint when two posts share a date. Lower is earlier. */
-    order: z.number().int().default(100),
-    group: z.string().default("post"),
-    draft: z.boolean().default(false),
-  }),
-});
-
-/** What follows the page title in every `<title>`. */
-export const TITLE_SUFFIX = " · Micaforge";
 
 /**
  * Task guides: one job per page, start to finish, at `/docs/guides/<id>/`.
@@ -92,7 +82,7 @@ const guides = defineCollection({
       cta: z.object({ text: z.string(), label: z.string(), href: z.string() }),
       draft: z.boolean().default(false),
     })
-    .refine((g) => (g.seoTitle ?? g.title).length + TITLE_SUFFIX.length < 60, {
+    .refine((g) => fits(g.seoTitle ?? g.title), {
       message: "the <title> must be under 60 characters: set or shorten seoTitle",
       path: ["seoTitle"],
     }),
@@ -121,4 +111,4 @@ const compare = defineCollection({
   }),
 });
 
-export const collections = { docs, blog, guides, compare };
+export const collections = { docs, guides, compare };

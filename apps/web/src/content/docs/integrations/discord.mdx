@@ -1,5 +1,6 @@
 ---
 title: "Discord"
+seoTitle: "Set up the Discord app"
 description: "Ask about a site with a Discord slash command, get new investigations in a channel, and create the app."
 group: "integrations"
 order: 2
@@ -15,14 +16,14 @@ nothing Discord sends is acted on.
 
 ## What it does
 
-- Answers questions. A question goes to the [AI analyst](/docs/dashboard/ask-ai), which
+- Answers questions. A question goes to the [AI analyst](/docs/dashboard/ask-ai/), which
   runs the dashboard's own queries against the linked site and answers in the channel.
 - Reports today. `stats` replies with today's visitors, pageviews, AI crawler fetches and
   AI-answer visits, straight from the store, with no model involved.
-- Posts what changed. Every new [investigation](/docs/dashboard/insights) on the site is
+- Posts what changed. Every new [investigation](/docs/dashboard/insights/) on the site is
   posted to each linked channel, and each update to it is a reply to that first message.
 - Takes feedback. `feedback` files a report with the people who run this install. See
-  [feedback](/docs/api/feedback).
+  [feedback](/docs/api/feedback/).
 
 ## Commands
 
@@ -41,8 +42,8 @@ option as you type.
 The app reads nothing but these commands. It does not answer mentions or ordinary messages,
 and it needs no privileged intent.
 
-The commands are the same on [Slack](/docs/integrations/slack) and
-[Telegram](/docs/integrations/telegram); only the syntax differs.
+The commands are the same on [Slack](/docs/integrations/slack/) and
+[Telegram](/docs/integrations/telegram/); only the syntax differs.
 
 ## Before you start
 
@@ -53,7 +54,7 @@ The commands are the same on [Slack](/docs/integrations/slack) and
 - Questions need the AI analyst. Without `MICAFORGE_LLM_BASE_URL` and
   `MICAFORGE_LLM_MODEL`, the app still links channels, reports `stats` and posts
   investigations, but it cannot answer a question. See
-  [configuring a model](/docs/dashboard/ask-ai#configuring-a-model).
+  [configuring a model](/docs/dashboard/ask-ai/#configuring-a-model).
 
 ## Create the Discord application
 
@@ -156,7 +157,7 @@ background, and sends the answer when it is ready.
 When an investigation opens on a site, each channel linked to that site gets a message with
 what changed and by how much. Updates to the same investigation follow as replies to that
 message, so one change stays in one place. The app posts these with its bot token, so it
-needs to see the channel and send messages in it. See [insights](/docs/dashboard/insights).
+needs to see the channel and send messages in it. See [insights](/docs/dashboard/insights/).
 
 ## Discord as an alert channel
 
@@ -175,7 +176,7 @@ Through the API, the channel is one more key in the alert's `channels` document:
 ```
 
 The same kind of URL can also receive new feedback for the whole install. See
-[the feedback channel](/docs/self-hosting/configuration#feedback-channel-off-by-default).
+[the feedback channel](/docs/self-hosting/configuration/#feedback-channel-off-by-default).
 
 ## What leaves the server
 
@@ -207,7 +208,7 @@ channel, send messages or read message history in it, or the bot has never conne
 gateway (step 8 above). Check the channel's permissions for the app.
 
 **The app says AI is off on this server.** Set the `MICAFORGE_LLM_*` variables. See
-[configuring a model](/docs/dashboard/ask-ai#configuring-a-model).
+[configuring a model](/docs/dashboard/ask-ai/#configuring-a-model).
 
 **The server will not start and names a `MICAFORGE_DISCORD_*` variable.** Either one of the
 three is missing, or the public key is not 64 hex characters. Set all three, or none.

@@ -1,0 +1,23 @@
+---
+/** The path to this page, in words. The last step is the page and is not a link. */
+import type { Crumb } from "../lib/schema";
+import "../styles/breadcrumbs.css";
+
+interface Props {
+  trail: Crumb[];
+}
+
+const steps = [{ name: "Home", href: "/" }, ...Astro.props.trail];
+---
+
+<nav class="mf-crumbs" aria-label="Breadcrumb">
+  <ol>
+    {
+      steps.map((step, i) => (
+        <li>
+          {i < steps.length - 1 ? <a href={step.href}>{step.name}</a> : <span aria-current="page">{step.name}</span>}
+        </li>
+      ))
+    }
+  </ol>
+</nav>

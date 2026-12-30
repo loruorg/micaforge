@@ -115,7 +115,7 @@ Add `data-tags` to the script tag, then `data-track` to the submit button:
 
 Each click sends a custom event named `contact_click` with the property
 `{ "form": "contact" }`. Name it as a click, because a click is what it counts.
-[Click tags](/docs/tracking/click-tags) has the rules.
+[Click tags](/docs/tracking/click-tags/) has the rules.
 
 ## 4. Make it a goal
 
@@ -157,14 +157,14 @@ print(res.json()["data"]["id"])
 | Field | Values |
 | --- | --- |
 | `kind` | `event` for a custom event, `path` for a page reached, also `outbound`, `file`, `revenue` |
-| `conditions` | Filters in the [filter shape](/docs/dashboard/filters-and-segments). All must match. |
+| `conditions` | Filters in the [filter shape](/docs/dashboard/filters-and-segments/). All must match. |
 | `value_cents` | Optional. What one conversion is worth, in minor units. |
 
 If your form sends people to a thank-you page, a `path` goal needs no event:
 `"kind": "path"` with `[{ "dimension": "pathname", "op": "starts_with", "value": "/thanks" }]`.
 
 Open **Goals** to see conversions, and filter any screen by the goal to see the pages,
-sources and campaigns of the visits that converted. [Goals](/docs/dashboard/goals) has the
+sources and campaigns of the visits that converted. [Goals](/docs/dashboard/goals/) has the
 five kinds.
 
 ## 5. Find where people give up
@@ -195,7 +195,7 @@ Abandoned forms show the field where people stopped. Add `data-frustration` to t
 tag. When someone types into a form and then leaves the page without sending it, the tracker
 reports the form by its `id` or `name` and the last field touched by its `name`. It never
 sends the value. The reports are on the **Frustration** screen, under Behavior. See
-[frustration signals](/docs/tracking/frustration-signals).
+[frustration signals](/docs/tracking/frustration-signals/).
 
 ## 6. Read the counts from the API
 
@@ -233,5 +233,5 @@ Add `event=signup&properties=1` to break one event down by its properties.
 | The goal call answers `403` | The key lacks **Change site configuration**, or it is limited to another site. |
 | The goal call answers `422` | The answer names the field. A condition must use `dimension`, `op` and `value`. |
 
-[Custom events](/docs/tracking/custom-events) covers names, properties and default
+[Custom events](/docs/tracking/custom-events/) covers names, properties and default
 properties in full.

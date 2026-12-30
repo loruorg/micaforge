@@ -1,6 +1,7 @@
 ---
 title: "Troubleshooting"
-description: "Common faults, most frequent first, and how to fix each one."
+seoTitle: "Troubleshoot a self-hosted install"
+description: "Common faults of a self-hosted install, most frequent first, and the fix for each: no data, certificates, signatures and mail."
 group: "self-hosting"
 order: 6
 updated: 2026-10-08
@@ -40,7 +41,7 @@ is not a Micaforge server.
 whose page hostname is not one of the site's is refused the same way.
 
 **A content blocker.** `net::ERR_BLOCKED_BY_CLIENT` in the network tab. If the loss matters,
-[proxy the script](/docs/tracking/proxying-the-script).
+[proxy the script](/docs/tracking/proxying-the-script/).
 
 ## No agent data
 
@@ -106,7 +107,7 @@ docker compose logs --tail 40 micaforge
 
 Expected. No `.mmdb` on disk means no geography, because a self-hosted install makes no
 outbound call to resolve an address. See
-[configuration](/docs/self-hosting/configuration).
+[configuration](/docs/self-hosting/configuration/).
 
 Country may still be present without the city database, because most hosts pass it in a
 request header.
@@ -146,11 +147,11 @@ docker compose exec postgres psql -U micaforge -d micaforge \
 - Everyone is in one country, or visitors are far too few: your proxy's address is being
   recorded rather than the client's. Set `MICAFORGE_TRUSTED_PROXIES` in `.env` to your
   proxy's ranges (`private_ranges` for a proxy on the same network) and run `docker compose
-  up -d caddy`. See [configuration](/docs/self-hosting/configuration).
+  up -d caddy`. See [configuration](/docs/self-hosting/configuration/).
 - Every agent fails verification: the same fault. The published-range check is being run
   against your proxy.
 - Visitors look low across days: without a cookie, a visitor who returns tomorrow is a
-  new visitor. See [cookieless identification](/docs/privacy/cookieless-identification).
+  new visitor. See [cookieless identification](/docs/privacy/cookieless-identification/).
 
 ## Asking for help
 
