@@ -24,7 +24,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import process from "node:process";
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const EDGE_PATH = "/api/log/edge";
 const SIGNATURE_HEADER = "x-micaforge-signature";
 
@@ -45,6 +45,7 @@ const MIRROR = [
   ["gptbot", "gptbot", "openai"],
   ["oai-searchbot", "oai-searchbot", "openai"],
   ["chatgpt-user", "chatgpt-user", "openai"],
+  ["oai-adsbot", "oai-adsbot", "openai"],
   ["claudebot", "claudebot", "anthropic"],
   ["claude-user", "claude-user", "anthropic"],
   ["claude-searchbot", "claude-searchbot", "anthropic"],
@@ -60,14 +61,19 @@ const MIRROR = [
   ["bingpreview", "bingpreview", "microsoft"],
   ["meta-externalagent", "meta-externalagent", "meta"],
   ["meta-externalfetcher", "meta-externalfetcher", "meta"],
+  ["meta-webindexer", "meta-webindexer", "meta"],
   ["facebookbot", "facebookbot", "meta"],
   ["facebookexternalhit", "facebookexternalhit", "meta"],
   ["applebot-extended", "applebot-extended", "apple"],
   ["amazonbot", "amazonbot", "amazon"],
+  ["amzn-searchbot", "amzn-searchbot", "amazon"],
+  ["amzn-user", "amzn-user", "amazon"],
   ["bytespider", "bytespider", "bytedance"],
   ["ccbot", "ccbot", "common-crawl"],
   ["cohere-training-data-crawler", "cohere-training-data-crawler", "cohere"],
   ["mistralai-user", "mistralai-user", "mistral"],
+  ["mistralai-index", "mistralai-index", "mistral"],
+  ["mistralai-training", "mistralai-training", "mistral"],
   ["duckassistbot", "duckassistbot", "duckduckgo"],
   ["ai2bot", "ai2bot", "allen-institute"],
   ["diffbot", "diffbot", "diffbot"],

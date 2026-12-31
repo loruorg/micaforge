@@ -1,6 +1,6 @@
 {
   "name": "@micaforge/astro",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Web analytics for Astro and Starlight: adds the cookieless Micaforge tracker to every page and reports AI crawlers such as GPTBot and ClaudeBot from the server",
   "license": "MIT",
   "type": "module",

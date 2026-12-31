@@ -1,6 +1,6 @@
 {
   "name": "@micaforge/docusaurus",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Web analytics for Docusaurus: counts docs readers without cookies, and the visitors that ChatGPT, Perplexity, Claude and Gemini send you",
   "license": "MIT",
   "type": "module",

@@ -26,7 +26,7 @@ import process from "node:process";
 import { createInterface } from "node:readline";
 
 /** This package's version, sent in the `User-Agent`. */
-export const VERSION = "1.1.0";
+export const VERSION = "1.2.0";
 
 /** How long one request may take before it is answered with an error. */
 export const TIMEOUT_MS = 60_000;

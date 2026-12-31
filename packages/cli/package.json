@@ -1,6 +1,6 @@
 {
   "name": "@micaforge/cli",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Set up Micaforge web analytics from a terminal or a coding agent: account, site, script tag, AI crawler feed, a check of the setup, and reports",
   "license": "MIT",
   "type": "module",

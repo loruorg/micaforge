@@ -16,7 +16,7 @@ import { get, report } from "./reports.mjs";
 import { check, init, mcp, sites, tag } from "./setup.mjs";
 import { RUN } from "./text.mjs";
 
-export const VERSION = "1.1.0";
+export const VERSION = "1.2.0";
 
 /**
  * @typedef {{ values: Record<string, string>, on: Set<string>, words: string[], api: Api,
