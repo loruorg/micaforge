@@ -15,7 +15,8 @@ on:
     - cron: "23 4 * * 1"
 
 concurrency:
-  group: codeql-${{ github.ref }}
+  # Each run on main has its own group, so a newer push never cancels it.
+  group: codeql-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 permissions: {}

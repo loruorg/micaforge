@@ -16,9 +16,10 @@ on:
   workflow_dispatch:
 
 # A deploy that started always ends: frequent pushes would otherwise stop each
-# one. The newest waiting run replaces an older waiting run.
+# one. Each waiting run gets its turn.
 concurrency:
   group: web-${{ github.ref }}
+  queue: max
   cancel-in-progress: false
 
 permissions: {}

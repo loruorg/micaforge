@@ -22,7 +22,8 @@ on:
       - .github/workflows/swift.yml
 
 concurrency:
-  group: swift-${{ github.ref }}
+  # Each run on main has its own group, so a newer push never cancels it.
+  group: swift-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 permissions: {}
