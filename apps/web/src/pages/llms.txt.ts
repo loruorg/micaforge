@@ -14,6 +14,7 @@ import { abs } from "../lib/schema";
 /** The manual pages for each task, in the order of the task. An id that names no page fails the build. */
 const DOCS: Record<string, string[]> = {
   Install: [
+    "getting-started/coding-agents",
     "getting-started/quickstart",
     "getting-started/script-tag",
     "getting-started/npm",

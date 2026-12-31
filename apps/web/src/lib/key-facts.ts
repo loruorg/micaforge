@@ -22,5 +22,5 @@ export const KEY_FACTS: { label: string; text: string }[] = [
     text: `The free hosted plan has ${FREE_EVENTS} events a month and ${FREE.sites} sites, with no credit card. Paid plans start at $${FIRST_PAID.monthly} a month. Every plan has every feature, and AI crawler hits are free.`,
   },
   { label: "Self-hosting", text: "Free under AGPL-3.0, with every feature. It runs on one server with Docker." },
-  { label: "How to start", text: "Sign in with your email at https://micaforge.com/app/, add your site and paste one script tag." },
+  { label: "How to start", text: "Sign in with your email at https://micaforge.com/app/, add your site and paste one script tag. A coding agent runs npx -y @micaforge/cli instructions." },
 ];

@@ -21,7 +21,7 @@ names the agent, records what it fetched, and puts that next to the human number
 - Self-hosting: Free under AGPL-3.0, with every feature. It runs on one server with
   Docker.
 - How to start: Sign in with your email at https://micaforge.com/app/, add your site and
-  paste one script tag.
+  paste one script tag. A coding agent runs npx -y @micaforge/cli instructions.
 
 ## The Citation Gap
 
@@ -79,6 +79,13 @@ salt is discarded after 48 hours, and no raw IP address is ever stored on a huma
 By default, a self-hosted install sends no visitor data outside the machine, and locations come
 from a database on disk. [Every outbound
 call](https://micaforge.com/docs/privacy/gdpr#processors-and-transfers) is listed in the docs.
+
+## Coding agents
+
+`npx -y @micaforge/cli instructions` prints the whole setup as commands: account, script tag,
+crawler feed, check, reports and MCP. The same guide is
+[on the site](https://micaforge.com/docs/getting-started/coding-agents/), and each page there has
+a Markdown copy (`/pricing/` is `/pricing.md`).
 
 ## Self-hosting
 
