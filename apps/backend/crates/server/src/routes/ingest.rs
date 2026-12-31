@@ -3067,7 +3067,10 @@ mod tests {
         let docs = site("example.com", &["example.dev"]);
         let host = |raw: &str| signed_host(&docs, raw);
         assert_eq!(host("").as_deref(), Some("example.com"));
-        assert_eq!(host("docs.example.com").as_deref(), Some("docs.example.com"));
+        assert_eq!(
+            host("docs.example.com").as_deref(),
+            Some("docs.example.com")
+        );
         assert_eq!(host("www.example.dev").as_deref(), Some("example.dev"));
         assert_eq!(host("other.com"), None);
     }
