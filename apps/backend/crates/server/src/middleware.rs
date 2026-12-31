@@ -603,6 +603,13 @@ pub fn permissions_policy() -> SetResponseHeaderLayer<HeaderValue> {
     )
 }
 
+/// Let every site load the tracker and read its answers. A page that isolates
+/// itself with `Cross-Origin-Embedder-Policy: require-corp` refuses a script
+/// that does not say this, and then nothing on it is counted.
+pub fn embeddable() -> SetResponseHeaderLayer<HeaderValue> {
+    header("cross-origin-resource-policy", "cross-origin")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -739,6 +746,23 @@ mod tests {
             .unwrap();
         assert_eq!(pixel.status(), StatusCode::OK);
         assert_eq!(pixel.headers()["content-type"], "image/gif");
+    }
+
+    #[tokio::test]
+    async fn an_isolated_page_may_load_the_tracker() {
+        use tower::ServiceExt;
+
+        let app = axum::Router::new()
+            .route("/mf.js", axum::routing::get(|| async { "" }))
+            .layer(embeddable());
+        let script = app
+            .oneshot(Request::get("/mf.js").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(
+            script.headers()["cross-origin-resource-policy"],
+            "cross-origin"
+        );
     }
 
     #[test]

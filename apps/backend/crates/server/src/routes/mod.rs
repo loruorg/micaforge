@@ -236,7 +236,8 @@ pub fn router(cfg: &Config) -> Router<AppState> {
         .merge(log_drain::router())
         .merge(model_context::collection_router())
         .method_not_allowed_fallback(crate::unknown::no_method)
-        .layer(axum::middleware::from_fn(middleware::timeout));
+        .layer(axum::middleware::from_fn(middleware::timeout))
+        .layer(middleware::embeddable());
 
     let oauth_public = oauth::public()
         .method_not_allowed_fallback(crate::unknown::no_method)
