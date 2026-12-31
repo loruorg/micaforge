@@ -43,6 +43,7 @@ function stubBrowser(
     fetch?: "ok" | "throw" | "missing";
     image?: "ok" | "throw";
     referrer?: string;
+    title?: string;
   } = {},
 ) {
   const sent: Sent[] = [];
@@ -71,7 +72,11 @@ function stubBrowser(
 
   const document: any = {
     referrer: opts.referrer === undefined ? "https://chatgpt.com/" : opts.referrer,
+    title: opts.title ?? "Docs",
     visibilityState: "visible",
+    get hidden() {
+      return this.visibilityState == "hidden";
+    },
     documentElement: { scrollHeight: 2000, clientHeight: 800 },
     addEventListener: listen("d:"),
     querySelector: () => null,
@@ -191,11 +196,12 @@ describe("payload construction", () => {
       vh: 720,
       l: "en-GB",
       tz: "Europe/Lisbon",
+      title: "Docs",
     });
   });
 
   it("omits every empty, zero and absent field rather than sending it", () => {
-    const b = stubBrowser({ referrer: "" });
+    const b = stubBrowser({ referrer: "", title: "" });
     b.window.screen = { width: 0, height: 0 };
     b.window.innerWidth = 0;
     b.window.innerHeight = 0;
@@ -232,7 +238,7 @@ describe("payload construction", () => {
     const b = stubBrowser();
     const mf = start();
     mf.track("x", { a: 1 });
-    const allowed = "s t n u r w h vw vh l tz d sc p id v e sr a".split(" ");
+    const allowed = "s t n u r w h vw vh l tz d sc p id v e sr a title".split(" ");
     for (const hit of b.sent) for (const k of Object.keys(hit.body)) expect(allowed).toContain(k);
   });
 
@@ -306,6 +312,43 @@ describe("payload construction", () => {
       expect(hit.body.t).not.toBe("engagement");
     }
     vi.restoreAllMocks();
+  });
+});
+
+describe("the page title", () => {
+  it("goes with every hit of the page the document loaded", () => {
+    const b = stubBrowser({ title: "Pricing" });
+    const mf = start();
+    mf.track("signup");
+    expect(b.sent.map((hit) => hit.body.title)).toEqual(["Pricing", "Pricing"]);
+  });
+
+  it("is left out after a client-side navigation, when it can still be the old page's", async () => {
+    const b = stubBrowser({ title: "Home" });
+    start();
+    b.goto("/pricing");
+    b.window.history.pushState({}, "", "/pricing");
+    await tick();
+    expect(b.sent[1].body.u).toBe("https://example.com/pricing");
+    expect(b.sent[1].body).not.toHaveProperty("title");
+  });
+
+  it("is left out when a mask or a stripped query changed the address", () => {
+    const masked = stubBrowser({ href: "https://example.com/users/123", title: "Ann Lee" });
+    start({ mask: ["/users/*"] });
+    expect(masked.sent[0].body.u).toBe("https://example.com/users/*");
+    expect(masked.sent[0].body).not.toHaveProperty("title");
+
+    const stripped = stubBrowser({ href: "https://example.com/search?q=ann", title: "ann - Search" });
+    start({ stripQuery: true });
+    expect(stripped.sent[0].body.u).toBe("https://example.com/search");
+    expect(stripped.sent[0].body).not.toHaveProperty("title");
+  });
+
+  it("stays on a page that a mask and a stripped query do not touch", () => {
+    const b = stubBrowser({ href: "https://example.com/pricing", title: "Pricing" });
+    start({ mask: ["/users/*"], stripQuery: true });
+    expect(b.sent[0].body.title).toBe("Pricing");
   });
 });
 

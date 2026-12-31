@@ -48,6 +48,9 @@ The mask applies to the page URL and to the referrer, so the address of the prev
 on your own site is masked too. It applies to every event: pageviews, custom events,
 error reports and frustration signals.
 
+A page with a masked address sends no title, because a title such as "Ann Lee, order 12"
+repeats what the mask hides. The same is true when `data-strip-query` changes the address.
+
 ## data-strip-query
 
 Remove query parameters before the URL is sent:

@@ -254,7 +254,7 @@ const TABS: { id: TabId; label: string; note: string }[] = [
   {
     id: "page_title",
     label: "Page titles",
-    note: "The same traffic grouped by page title.",
+    note: "The same traffic grouped by page title. A page opened inside a single-page app has no title.",
   },
 ];
 
@@ -401,7 +401,7 @@ export function PagesScreen() {
     if (tab === "entry_path")
       return [pathCell, entries, visitors, bounce, time, scroll];
     if (tab === "exit_path") return [pathCell, exits, exitRate, pageviews, time, scroll];
-    if (tab === "page_title") return [pathCell, pageviews, visitors, time, scroll];
+    if (tab === "page_title") return [pathCell, pageviews, visitors, time];
     return [pathCell, pageviews, visitors, entries, exits, bounce, time, scroll];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, machines]);

@@ -43,8 +43,9 @@ The tracker's own endpoint. Keys are one or two characters because the payload r
   "sc": 68,
   "p": { "plan": "pro" },
   "id": "u_123",
-  "v": "1.0.0",
-  "e": { "lcp": 1180 }
+  "v": "1.2.0",
+  "e": { "lcp": 1180 },
+  "title": "Install the CLI"
 }
 ```
 
@@ -62,6 +63,7 @@ The tracker's own endpoint. Keys are one or two characters because the payload r
 | `id` | The `identify()` id. |
 | `v` | SDK version. |
 | `e` | Web Vitals. |
+| `title` | The page title. The tracker sends it for the page the browser loaded. |
 
 The answer is `204 No Content`. A payload for an unknown site or a hostname that is not the
 site's gets `403`. A hit dropped for any other reason (an excluded path, a rate limit, an

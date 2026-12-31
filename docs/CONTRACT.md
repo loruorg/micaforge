@@ -140,7 +140,7 @@ CREATE TABLE IF NOT EXISTS agent_events (
   asn_org         LowCardinality(String) DEFAULT '',
   country         LowCardinality(FixedString(2)) DEFAULT '  ',
   ip_hash         String DEFAULT '',        -- salted, rotating; never the raw IP
-  robots_allowed  Int8 DEFAULT -1,          -- -1 unknown, 0 disallowed by robots.txt, 1 allowed
+  robots_allowed  Int8 DEFAULT -1,          -- -1 unknown, 0 disallowed by robots.txt, 1 allowed; a fetch of /robots.txt is never 0
   llms_listed     Int8 DEFAULT -1,          -- -1 no llms.txt, 0 absent from it, 1 listed in it
   conditional     UInt8 DEFAULT 0           -- 1 = If-None-Match / If-Modified-Since (a re-crawl check)
 ) ENGINE = MergeTree
@@ -468,7 +468,8 @@ GET /api/stats/report            ?dimensions=a,b (0–4) &metrics=x,y (1–10) &
 GET /api/stats/realtime          last 5 min: live visitors, live agents, current pages; plus
                                  window_minutes, visitors_in_window, agent_fetches_in_window,
                                  top_countries, top_agents
-GET /api/stats/pages             pages with entries, exits, exit_rate (exits over pageviews), scroll, time
+GET /api/stats/pages             pages with entries, exits, exit_rate (exits over pageviews), scroll, time;
+                                 ?dimension=entry_path|exit_path|page_title answers a ranked breakdown
 GET /api/stats/sources           channels → sources → campaigns, hierarchical; ?dimension=channel
                                  for human traffic adds conversions and conversion_rate per row and
                                  the site's conversion_rate, against any of the site's goals (null
@@ -773,9 +774,15 @@ against the organisation owner's memberships but never carries the owner's autho
   "v": "1.0.0",           // sdk version
   "e": { "lcp": 1180 },   // web vitals, when present
   "sr": 25,               // data-sample rate, only from a sampled visitor
-  "a": 1                  // automation bitmask, only when nonzero
+  "a": 1,                 // automation bitmask, only when nonzero
+  "title": "Docs"         // document.title, only on the page the document loaded
 }
 ```
+
+`title` goes with the hits of the page that the document loaded. After a client-side
+navigation it is absent, because routers set `document.title` after the address and it can
+still be the previous page's. It is also absent when `data-mask` or `data-strip-query`
+changed the address, because a title can repeat what they hide.
 
 `a` is a bitmask of browser automation the tracker saw on the page, read once per load:
 `1` `navigator.webdriver === true`; `2` CDP-driver globals (`$cdc_…`/`cdc_…`,
@@ -787,8 +794,8 @@ checks found automation (edge and server SDK only). Any nonzero bit files the hi
 bot (`bot_events`, reason `automation:<webdriver|cdp|selenium|headless_brand|site>`),
 whatever the headers say. It never renames a hit as a catalog agent.
 
-Keys are one to two characters on purpose: the payload rides in a `sendBeacon` and the
-tracker's whole job is to be small. There is no time key: the server stamps each hit
+Keys are one to two characters on purpose, except `title`, which the batch route already
+read: the payload rides in a `sendBeacon` and the tracker's whole job is to be small. There is no time key: the server stamps each hit
 with its own receive time. The server derives IP-based fields (country, ASN) and
 never returns them to the page. `navigator.userAgent` is not sent; the server reads the
 request header.

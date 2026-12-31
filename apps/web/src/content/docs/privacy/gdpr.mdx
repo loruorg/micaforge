@@ -63,9 +63,9 @@ change that:
    opaque id, send only the traits you need, and say so in your privacy notice.
 2. Properties: they are stored verbatim. An email address in a property is personal data
    in your store.
-3. URLs: a path can carry a name or a token. `data-exclude` drops paths, and
-   `data-mask` and `data-strip-query` replace identifiers and drop parameters, before
-   anything is sent.
+3. URLs and page titles: a path or a title can carry a name or a token. `data-exclude`
+   drops pages, and `data-mask` and `data-strip-query` replace identifiers and drop
+   parameters, before anything is sent. A page whose address they change sends no title.
 
 ## Data subject requests
 

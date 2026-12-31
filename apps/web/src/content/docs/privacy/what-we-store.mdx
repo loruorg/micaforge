@@ -63,12 +63,13 @@ a repeat crawler counts as one client.
 Properties are stored exactly as sent. An email address in a property is personal data
 in your event store. Nothing strips it. Send opaque values.
 
-A URL can carry a customer name, an invite token or an unreleased product name. Use
-`data-exclude` for paths that should never be reported, and remember that a [shared
+A URL or a page title can carry a customer name, an invite token or an unreleased product
+name. Use `data-exclude` for paths that should never be reported, and remember that a [shared
 dashboard](/docs/dashboard/sharing/) publishes the pages report.
 
 You can mask paths. `data-mask="/users/*"` reports `/users/12345` as `/users/*`, and
-`data-strip-query` drops query parameters, both in the browser before anything is sent. See
+`data-strip-query` drops query parameters, both in the browser before anything is sent. A
+page whose address they change sends no title. See
 [Sampling and masking](/docs/tracking/sampling-and-masking/).
 
 Nothing attaches an id unless you call it. When you do, each `identify()` or `setTraits()`

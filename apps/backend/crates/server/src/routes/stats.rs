@@ -389,14 +389,14 @@ fn shape_realtime(live: &stats::Realtime) -> Value {
 // ---------------------------------------------------------------------------
 
 /// The page dimensions `/api/stats/pages` reports on.
-const PAGE_DIMENSIONS: &[&str] = &["pathname", "entry_path", "exit_path"];
+const PAGE_DIMENSIONS: &[&str] = &["pathname", "entry_path", "exit_path", "page_title"];
 
 /// `GET /api/stats/pages` — pages with entries, exits, scroll and time.
 ///
 /// Two readings sit behind one endpoint. The human record of `pathname` gets the
 /// full page report, because entries, exits, scroll depth and engagement time
 /// only exist for a person in a browser. Everything else — an entry or exit
-/// path, or any path at all when the audience is machines — is a ranked
+/// path, a title, or any path at all when the audience is machines — is a ranked
 /// breakdown, because that is the honest shape of what is known.
 async fn pages(
     State(st): State<AppState>,
@@ -948,4 +948,21 @@ async fn events(
         }),
         meta,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The tabs of the Pages screen, by the dimension each one asks for.
+    #[test]
+    fn the_page_report_answers_every_tab_of_the_pages_screen() {
+        for raw in ["pathname", "entry_path", "exit_path", "page_title"] {
+            assert!(
+                dimension_within(raw, "the page report", PAGE_DIMENSIONS).is_ok(),
+                "{raw}"
+            );
+        }
+        assert!(dimension_within("browser", "the page report", PAGE_DIMENSIONS).is_err());
+    }
 }

@@ -2306,8 +2306,8 @@ struct Payload {
     #[serde(default, deserialize_with = "flexible_u32")]
     a: u32,
 
-    /// Page title. Not sent by the browser tracker, which has no room for it;
-    /// filled in by the server SDKs, which do.
+    /// Page title. The browser tracker sends it for the page the document
+    /// loaded; the native and server SDKs send it on every pageview.
     #[serde(default)]
     title: Option<String>,
     /// Experiment key, from a server SDK.

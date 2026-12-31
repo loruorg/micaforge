@@ -29,7 +29,7 @@ import type {
 declare const __MF_VERSION__: string;
 
 /** The `v` field on every payload (`sdk_version`). */
-export const VERSION = typeof __MF_VERSION__ != "undefined" ? __MF_VERSION__ : "1.1.0";
+export const VERSION = typeof __MF_VERSION__ != "undefined" ? __MF_VERSION__ : "1.2.0";
 
 /** The only key this SDK ever writes to storage. */
 export const OPT_OUT_KEY = "mf-opt-out";
@@ -176,6 +176,7 @@ export function createTracker(config: TrackerConfig): TrackerApi {
   let defaults: Props = { ...config.props };
   let identity = config.identity || "";
   let lastUrl = "";
+  let title = "";
   let engagedMs = 0;
   let visibleSince = 0;
   let scrollPct = 0;
@@ -229,7 +230,8 @@ export function createTracker(config: TrackerConfig): TrackerApi {
   const emit = (t: EventKind, o: any): void => {
     try {
       if (blocked() || isExcluded(LOC.pathname, config.exclude)) return;
-      const p: any = { s: site, t: t, u: maskUrl(o.url || currentUrl(), config), v: VERSION },
+      const url = o.url || currentUrl(),
+        p: any = { s: site, t: t, u: maskUrl(url, config), v: VERSION },
         // `raw` events (identify, error reports, frustration signals) carry their
         // own properties only: a trait change or a crash report is not a page
         // event that should inherit the page's default properties.
@@ -251,6 +253,9 @@ export function createTracker(config: TrackerConfig): TrackerApi {
           e: o.vitals,
           sr: rate < 100 && rate,
           a: auto,
+          // A title often repeats what the mask or the strip hid ("Ann Lee, order 12"),
+          // so an address that either of them changed goes without one.
+          title: p.u == url && title,
         };
       for (const k in rest) if (rest[k]) p[k] = rest[k];
       if (Object.keys(props).length) p.p = props;
@@ -263,7 +268,7 @@ export function createTracker(config: TrackerConfig): TrackerApi {
 
   /* engagement time and scroll depth, both per page */
 
-  const isVisible = () => D.visibilityState != "hidden";
+  const isVisible = () => !D.hidden;
 
   const stopClock = () => {
     if (visibleSince) {
@@ -325,12 +330,19 @@ export function createTracker(config: TrackerConfig): TrackerApi {
     // exactly what makes it dangerous: it is not obviously wrong in a payload,
     // and it lands on the engagement figure of every first pageview.
     // `lastUrl` is empty until the first pageview, so it doubles as "one was sent".
-    const d = lastUrl ? engagedMs : 0,
-      sc = lastUrl ? scrollPct : 0;
+    //
+    // Routers set the title after the address, so after a client-side navigation
+    // `document.title` can still be the previous page's. Only the page that the
+    // document loaded has a title that is known to be its own.
+    title = "";
+    if (!lastUrl) {
+      engagedMs = scrollPct = 0;
+      title = D.title;
+    }
     lastUrl = url;
+    emit("pageview", { ...ov, url: url, d: engagedMs, sc: scrollPct });
     engagedMs = scrollPct = 0;
     startClock();
-    emit("pageview", { url: url, referrer: ov && ov.referrer, props: ov && ov.props, d: d, sc: sc });
     measure();
   };
 

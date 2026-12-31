@@ -397,7 +397,8 @@ pub async fn pages(ch: &Ch, env: &QueryEnvelope) -> Result<Vec<PageRow>> {
 FROM (
   SELECT
     pathname AS path,
-    argMax(page_title, timestamp) AS title,
+    -- Not every hit of a page carries its title, so the latest one that does.
+    argMaxIf(page_title, timestamp, page_title != '') AS title,
     toUInt64(countIf(kind = 'pageview')) AS pageviews,
     uniq(visitor_id) AS visitors,
     uniqIf(session_id, s_counts = 1 AND pathname = s_entry) AS entries,

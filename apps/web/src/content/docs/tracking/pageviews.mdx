@@ -27,7 +27,8 @@ The payload uses one and two character keys to stay small, because it is sent wi
   "tz": "Europe/Lisbon",
   "d": 4210,
   "sc": 68,
-  "v": "1.0.0"
+  "v": "1.2.0",
+  "title": "Install the CLI"
 }
 ```
 
@@ -48,6 +49,18 @@ page. The query string is kept whole, and its parameters are also stored as a ma
 Campaign parameters (`utm_source`, `utm_medium`, `utm_campaign`, `utm_term`,
 `utm_content`) and click ids (`gclid`, `fbclid`, `msclkid`, `ttclid`) are lifted into
 their own columns.
+
+## The page title
+
+The tracker sends `document.title` with the hits of the page that the browser loaded. **Pages**,
+**Page titles** groups pageviews by it.
+
+Two cases send no title, and show as "(not set)":
+
+- A page opened by client-side navigation. Routers change the address first and the title
+  after, so the title could still be the previous page's.
+- A page whose address `data-mask` or `data-strip-query` changed. Its title can repeat the
+  name or the search that you hide.
 
 ## Sending one by hand
 

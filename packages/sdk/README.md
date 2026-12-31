@@ -104,7 +104,7 @@ value: `data-forms` on its own means the same as `data-forms="true"`.
 | `data-engagement` | `true` | Track how long each page was visible. |
 | `data-debug` | `false` | Log every payload to the console, and report from `localhost` and `file://` too. |
 | `data-sample` | everyone | Keep this percent of visitors (`0`-`100`), drawn in the browser per visitor and day from the date and the user agent. Nothing is stored; the rate is sent as `sr`. |
-| `data-mask` | none | Comma-separated path globs reported as the glob itself: `data-mask="/users/*"` sends `/users/*`, never the id. Applies to the page and the referrer. |
+| `data-mask` | none | Comma-separated path globs reported as the glob itself: `data-mask="/users/*"` sends `/users/*`, never the id. Applies to the page and the referrer. A page with a masked address sends no title. |
 | `data-strip-query` | off | On its own, drop the whole query string. With a list, drop those parameters: `data-strip-query="token,email"`. |
 | `data-errors` | `false` | Capture uncaught errors and unhandled rejections. Loads the `errors` plugin. |
 | `data-release` | none | Your release name, sent with every captured error. |
@@ -416,6 +416,7 @@ second. Nothing is awaited, so the tracker cannot hold up your page. The full sh
 | `e` | web vitals, once per page |
 | `sr` | the `data-sample` rate, only from a sampled visitor |
 | `a` | browser automation bitmask (1 webdriver, 2 CDP globals, 4 Selenium-family globals, 8 HeadlessChrome brand), only when nonzero; such hits are filed as bots |
+| `title` | `document.title`, for the page the browser loaded. Left out after a client-side navigation, and when `data-mask` or `data-strip-query` changed the address |
 
 Empty, zero and absent fields are left out rather than sent.
 

@@ -81,6 +81,8 @@ export interface Payload {
   sr?: number;
   /** browser automation bitmask, sent only when nonzero: 1 webdriver, 2 CDP globals, 4 Selenium-family globals, 8 HeadlessChrome brand */
   a?: number;
+  /** document.title, on the page the document loaded and only when `mask` and `stripQuery` left its URL as it was */
+  title?: string;
 }
 
 /**
