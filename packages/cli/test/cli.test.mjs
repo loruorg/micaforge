@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { readArgs } from "../src/args.mjs";
 import { COMMANDS, VERSION, main } from "../src/cli.mjs";
 import { domainOf } from "../src/account.mjs";
@@ -223,4 +225,13 @@ test("a domain is taken out of an address", () => {
   assert.equal(domainOf("https://www.Example.com/path"), "example.com");
   assert.equal(domainOf("docs.example.com"), "docs.example.com");
   assert.throws(() => domainOf("localhost"), /is not a domain/);
+});
+
+test("a reader that stops early, such as head, gets no crash", async () => {
+  const child = spawn(process.execPath, [fileURLToPath(new URL("../bin/micaforge.mjs", import.meta.url)), "instructions"], { stdio: ["ignore", "pipe", "pipe"] });
+  child.stdout.destroy();
+  let err = "";
+  child.stderr.on("data", (chunk) => (err += String(chunk)));
+  const code = await new Promise((resolve) => child.on("close", resolve));
+  assert.deepEqual([code, err], [0, ""]);
 });
