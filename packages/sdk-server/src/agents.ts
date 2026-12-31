@@ -49,11 +49,12 @@ export interface AgentGuess {
  * +https://openai.com/gptbot)`.
  */
 const MIRROR: ReadonlyArray<readonly [string, string, string]> = [
-  // OpenAI. Three tokens, three jobs. Blocking one does not block the others, which is
+  // OpenAI. Each token has its own job. Blocking one does not block the others, which is
   // exactly why they are reported apart rather than as one "OpenAI" row.
   ["GPTBot", "gptbot", "openai"],
   ["OAI-SearchBot", "oai-searchbot", "openai"],
   ["ChatGPT-User", "chatgpt-user", "openai"],
+  ["OAI-AdsBot", "oai-adsbot", "openai"],
   // Anthropic.
   ["ClaudeBot", "claudebot", "anthropic"],
   ["Claude-User", "claude-user", "anthropic"],
@@ -75,15 +76,20 @@ const MIRROR: ReadonlyArray<readonly [string, string, string]> = [
   // Meta.
   ["meta-externalagent", "meta-externalagent", "meta"],
   ["meta-externalfetcher", "meta-externalfetcher", "meta"],
+  ["meta-webindexer", "meta-webindexer", "meta"],
   ["FacebookBot", "facebookbot", "meta"],
   ["facebookexternalhit", "facebookexternalhit", "meta"],
   // The rest of the AI crawl surface.
   ["Applebot-Extended", "applebot-extended", "apple"],
   ["Amazonbot", "amazonbot", "amazon"],
+  ["Amzn-SearchBot", "amzn-searchbot", "amazon"],
+  ["Amzn-User", "amzn-user", "amazon"],
   ["Bytespider", "bytespider", "bytedance"],
   ["CCBot", "ccbot", "common-crawl"],
   ["cohere-training-data-crawler", "cohere-training-data-crawler", "cohere"],
   ["MistralAI-User", "mistralai-user", "mistral"],
+  ["MistralAI-Index", "mistralai-index", "mistral"],
+  ["MistralAI-Training", "mistralai-training", "mistral"],
   ["DuckAssistBot", "duckassistbot", "duckduckgo"],
   ["AI2Bot", "ai2bot", "allen-institute"],
   ["Diffbot", "diffbot", "diffbot"],

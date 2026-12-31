@@ -33,13 +33,24 @@
     "followsRobots": true
   },
   {
+    "slug": "oai-adsbot",
+    "name": "OAI-AdsBot",
+    "operator": "OpenAI",
+    "purpose": "eval",
+    "token": "OAI-AdsBot",
+    "inRequests": true,
+    "ranges": "https://openai.com/adsbot.json",
+    "docs": "https://platform.openai.com/docs/bots",
+    "followsRobots": true
+  },
+  {
     "slug": "claudebot",
     "name": "ClaudeBot",
     "operator": "Anthropic",
     "purpose": "training",
     "token": "ClaudeBot",
     "inRequests": true,
-    "ranges": null,
+    "ranges": "https://claude.com/crawling/bots.json",
     "docs": "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
     "followsRobots": true
   },
@@ -50,7 +61,7 @@
     "purpose": "rag",
     "token": "Claude-User",
     "inRequests": true,
-    "ranges": null,
+    "ranges": "https://claude.com/crawling/bots.json",
     "docs": "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
     "followsRobots": true
   },
@@ -61,7 +72,7 @@
     "purpose": "search",
     "token": "Claude-SearchBot",
     "inRequests": true,
-    "ranges": null,
+    "ranges": "https://claude.com/crawling/bots.json",
     "docs": "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
     "followsRobots": true
   },
@@ -220,6 +231,17 @@
     "followsRobots": true
   },
   {
+    "slug": "meta-webindexer",
+    "name": "meta-webindexer",
+    "operator": "Meta",
+    "purpose": "search",
+    "token": "meta-webindexer",
+    "inRequests": true,
+    "ranges": null,
+    "docs": "https://developers.facebook.com/docs/sharing/webmasters/web-crawlers",
+    "followsRobots": true
+  },
+  {
     "slug": "facebookbot",
     "name": "FacebookBot",
     "operator": "Meta",
@@ -270,9 +292,31 @@
     "purpose": "search",
     "token": "Amazonbot",
     "inRequests": true,
-    "ranges": null,
+    "ranges": "https://amzndevresources.com/amazonbot/amazonbot-ip-addresses.json",
     "docs": "https://developer.amazon.com/amazonbot",
     "followsRobots": true
+  },
+  {
+    "slug": "amzn-searchbot",
+    "name": "Amzn-SearchBot",
+    "operator": "Amazon",
+    "purpose": "search",
+    "token": "Amzn-SearchBot",
+    "inRequests": true,
+    "ranges": "https://amzndevresources.com/amazonbot/searchbot-ip-addresses.json",
+    "docs": "https://developer.amazon.com/amazonbot",
+    "followsRobots": true
+  },
+  {
+    "slug": "amzn-user",
+    "name": "Amzn-User",
+    "operator": "Amazon",
+    "purpose": "rag",
+    "token": "Amzn-User",
+    "inRequests": true,
+    "ranges": "https://amzndevresources.com/amazonbot/amznuser-ip-addresses.json",
+    "docs": "https://developer.amazon.com/amazonbot",
+    "followsRobots": false
   },
   {
     "slug": "bytespider",
@@ -292,7 +336,7 @@
     "purpose": "training",
     "token": "CCBot",
     "inRequests": true,
-    "ranges": null,
+    "ranges": "https://index.commoncrawl.org/ccbot.json",
     "docs": "https://commoncrawl.org/ccbot",
     "followsRobots": true
   },
@@ -325,6 +369,28 @@
     "purpose": "rag",
     "token": "MistralAI-User",
     "inRequests": true,
+    "ranges": "https://mistral.ai/mistralai-user-ips.json",
+    "docs": "https://docs.mistral.ai/robots",
+    "followsRobots": true
+  },
+  {
+    "slug": "mistralai-index",
+    "name": "MistralAI-Index",
+    "operator": "Mistral AI",
+    "purpose": "search",
+    "token": "MistralAI-Index",
+    "inRequests": true,
+    "ranges": "https://mistral.ai/mistralai-index-ips.json",
+    "docs": "https://docs.mistral.ai/robots",
+    "followsRobots": true
+  },
+  {
+    "slug": "mistralai-training",
+    "name": "MistralAI-Training",
+    "operator": "Mistral AI",
+    "purpose": "training",
+    "token": "MistralAI-Training",
+    "inRequests": true,
     "ranges": null,
     "docs": "https://docs.mistral.ai/robots",
     "followsRobots": true
@@ -347,7 +413,7 @@
     "purpose": "rag",
     "token": "DuckAssistBot",
     "inRequests": true,
-    "ranges": null,
+    "ranges": "https://duckduckgo.com/duckassistbot.json",
     "docs": "https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot/",
     "followsRobots": true
   },

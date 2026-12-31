@@ -531,7 +531,7 @@ export function VerifiedMark({ state }: { state: "verified" | "unverified" | "fa
     state === "verified"
       ? "Verified against the operator's published address ranges"
       : state === "failed"
-        ? "Claimed this agent, but the address did not match the operator's ranges"
+        ? "No fetch in this period was verified against the operator's published address ranges"
         : "No published ranges to check against";
   return (
     <span className="mf-verified" data-state={state} title={label}>

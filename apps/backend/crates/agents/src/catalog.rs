@@ -333,7 +333,19 @@ pub static CATALOG: &[AgentDef] = &[
     )
     .ranges("https://openai.com/chatgpt-user.json")
     .docs("https://platform.openai.com/docs/bots"),
+    // Visits only the landing pages of ads that were submitted to ChatGPT, to
+    // check them against the ad policy and to decide when an ad is relevant.
+    AgentDef::new(
+        "oai-adsbot",
+        "OAI-AdsBot",
+        "openai",
+        Purpose::Eval,
+        &["OAI-AdsBot"],
+    )
+    .ranges("https://openai.com/adsbot.json")
+    .docs("https://platform.openai.com/docs/bots"),
     // -- Anthropic ---------------------------------------------------------
+    // One range document covers all three.
     AgentDef::new(
         "claudebot",
         "ClaudeBot",
@@ -341,6 +353,7 @@ pub static CATALOG: &[AgentDef] = &[
         Purpose::Training,
         &["ClaudeBot"],
     )
+    .ranges("https://claude.com/crawling/bots.json")
     .docs("https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"),
     AgentDef::new(
         "claude-user",
@@ -349,6 +362,7 @@ pub static CATALOG: &[AgentDef] = &[
         Purpose::Rag,
         &["Claude-User"],
     )
+    .ranges("https://claude.com/crawling/bots.json")
     .docs("https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"),
     AgentDef::new(
         "claude-searchbot",
@@ -357,6 +371,7 @@ pub static CATALOG: &[AgentDef] = &[
         Purpose::Search,
         &["Claude-SearchBot"],
     )
+    .ranges("https://claude.com/crawling/bots.json")
     .docs("https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"),
     // Retired tokens, kept because they are still written in a great many
     // robots.txt files and still turn up in old log archives an operator
@@ -490,6 +505,14 @@ pub static CATALOG: &[AgentDef] = &[
     )
     .docs("https://developers.facebook.com/docs/sharing/webmasters/web-crawlers"),
     AgentDef::new(
+        "meta-webindexer",
+        "meta-webindexer",
+        "meta",
+        Purpose::Search,
+        &["meta-webindexer"],
+    )
+    .docs("https://developers.facebook.com/docs/sharing/webmasters/web-crawlers"),
+    AgentDef::new(
         "facebookbot",
         "FacebookBot",
         "meta",
@@ -531,7 +554,29 @@ pub static CATALOG: &[AgentDef] = &[
         Purpose::Search,
         &["Amazonbot"],
     )
+    .ranges("https://amzndevresources.com/amazonbot/amazonbot-ip-addresses.json")
     .docs("https://developer.amazon.com/amazonbot"),
+    AgentDef::new(
+        "amzn-searchbot",
+        "Amzn-SearchBot",
+        "amazon",
+        Purpose::Search,
+        &["Amzn-SearchBot"],
+    )
+    .ranges("https://amzndevresources.com/amazonbot/searchbot-ip-addresses.json")
+    .docs("https://developer.amazon.com/amazonbot"),
+    // Amazon: it acts for a person and "may not follow all robots.txt
+    // directives".
+    AgentDef::new(
+        "amzn-user",
+        "Amzn-User",
+        "amazon",
+        Purpose::Rag,
+        &["Amzn-User"],
+    )
+    .ranges("https://amzndevresources.com/amazonbot/amznuser-ip-addresses.json")
+    .docs("https://developer.amazon.com/amazonbot")
+    .ignores_robots(),
     // -- ByteDance ---------------------------------------------------------
     AgentDef::new(
         "bytespider",
@@ -551,6 +596,7 @@ pub static CATALOG: &[AgentDef] = &[
         Purpose::Training,
         &["CCBot"],
     )
+    .ranges("https://index.commoncrawl.org/ccbot.json")
     .docs("https://commoncrawl.org/ccbot"),
     // -- Cohere ------------------------------------------------------------
     AgentDef::new(
@@ -569,6 +615,25 @@ pub static CATALOG: &[AgentDef] = &[
         Purpose::Rag,
         &["MistralAI-User"],
     )
+    .ranges("https://mistral.ai/mistralai-user-ips.json")
+    .docs("https://docs.mistral.ai/robots"),
+    AgentDef::new(
+        "mistralai-index",
+        "MistralAI-Index",
+        "mistral",
+        Purpose::Search,
+        &["MistralAI-Index"],
+    )
+    .ranges("https://mistral.ai/mistralai-index-ips.json")
+    .docs("https://docs.mistral.ai/robots"),
+    // Mistral publishes no range document for this one.
+    AgentDef::new(
+        "mistralai-training",
+        "MistralAI-Training",
+        "mistral",
+        Purpose::Training,
+        &["MistralAI-Training"],
+    )
     .docs("https://docs.mistral.ai/robots"),
     // -- You.com -----------------------------------------------------------
     AgentDef::new("youbot", "YouBot", "you", Purpose::Search, &["YouBot"])
@@ -581,6 +646,7 @@ pub static CATALOG: &[AgentDef] = &[
         Purpose::Rag,
         &["DuckAssistBot"],
     )
+    .ranges("https://duckduckgo.com/duckassistbot.json")
     .docs("https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot/"),
     AgentDef::new(
         "duckduckbot",
@@ -976,6 +1042,30 @@ mod tests {
                 "meta-externalagent",
             ),
             ("CCBot/2.0 (https://commoncrawl.org/faq/)", "ccbot"),
+            (
+                "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-AdsBot/1.0; +https://openai.com/adsbot",
+                "oai-adsbot",
+            ),
+            (
+                "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-SearchBot/0.1) Chrome/119.0.6045.214 Safari/537.36",
+                "amzn-searchbot",
+            ),
+            (
+                "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-User/0.1) Chrome/119.0.6045.214 Safari/537.36",
+                "amzn-user",
+            ),
+            (
+                "meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+                "meta-webindexer",
+            ),
+            (
+                "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Index/1.0; +https://docs.mistral.ai/robots)",
+                "mistralai-index",
+            ),
+            (
+                "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Training/1.0; +https://docs.mistral.ai/robots)",
+                "mistralai-training",
+            ),
         ];
         for (ua, slug) in cases {
             assert_eq!(find_by_ua(ua).map(|d| d.slug), Some(slug), "ua: {ua}");

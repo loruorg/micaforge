@@ -379,7 +379,7 @@ function ObservedPanel({
     key: "robots",
     head: "robots.txt",
     render: (r) => (
-      <span className="mf-flag" data-tone={robotsState(r) === "allowed" ? "allow" : robotsState(r) === "disallowed" ? "deny" : "none"}>
+      <span className="mf-ruling" data-tone={robotsState(r) === "allowed" ? "allow" : robotsState(r) === "disallowed" ? "deny" : "none"}>
         {robotsState(r) === "allowed" ? <IconCheck size={12} /> : robotsState(r) === "disallowed" ? <IconClose size={12} /> : null}
         {robotsState(r) === "allowed" ? "Allowed" : robotsState(r) === "disallowed" ? "Disallowed" : "Unlisted"}
       </span>
@@ -423,7 +423,7 @@ function ObservedPanel({
       render: (r) =>
         r.violations > 0 ? (
           <span
-            className="mf-flag mf-data"
+            className="mf-ruling mf-data"
             data-tone={r.verified_violations > 0 ? "deny" : "none"}
             title={
               r.verified_violations > 0
@@ -800,8 +800,8 @@ export function PolicyScreen() {
               <div>
                 <h3 className="mf-finding__title">How verification works here</h3>
                 <p className="mf-finding__body">
-                  Micaforge checks the IP address of every crawler fetch against the IP ranges and
-                  reverse-DNS suffixes the operator publishes, using the catalog in{" "}
+                  Micaforge checks the IP address of every crawler fetch against the IP ranges the
+                  operator publishes, using the catalog in{" "}
                   <span className="mf-path">agent_catalog</span>. A match makes the crawler verified. No
                   published ranges, or an IP address outside them, leaves it unverified, and an unverified
                   fetch is never counted as a violation, whatever name its user-agent claims.

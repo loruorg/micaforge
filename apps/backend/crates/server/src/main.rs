@@ -52,7 +52,7 @@ use tracing_subscriber::EnvFilter;
 use micaforge_agents::verify::RangeStore;
 use micaforge_core::{Config, Error, Result};
 use micaforge_enrich::Geo;
-use micaforge_jobs::{refresh_agent_ranges, JobCtx, Worker};
+use micaforge_jobs::{enqueue_now, refresh_agent_ranges, JobCtx, Kind, Worker};
 use micaforge_mail::Mailer;
 use micaforge_server::state::AppState;
 use micaforge_store::models::catalog;
@@ -345,6 +345,18 @@ async fn run() -> Result<()> {
 
     // 7c. The job queue: seed the recurring rows, then start the lanes.
     micaforge_jobs::schedule_recurring(&pg).await?;
+    // An upgrade can bring operators whose ranges this install never fetched.
+    // The next sweep may be twelve hours away, and until it runs their genuine
+    // crawlers count as unverified. A fresh install has its first sweep in ten
+    // minutes and needs no other.
+    if loaded > 0 && lacks_a_published_list(&*ranges.read().await) {
+        enqueue_now(
+            &pg,
+            Kind::RefreshAgentRanges,
+            &refresh_agent_ranges::Payload {},
+        )
+        .await?;
+    }
     let worker = Worker::spawn(
         JobCtx {
             pg: pg.clone(),
@@ -617,6 +629,11 @@ async fn reload_ranges(pg: &micaforge_store::PgPool, into: &RwLock<RangeStore>) 
     filled
 }
 
+/// Whether the catalog names a range document that `store` holds nothing from.
+fn lacks_a_published_list(store: &RangeStore) -> bool {
+    micaforge_agents::catalog::verifiable().any(|def| !store.has(def.slug))
+}
+
 /// Keep the in-memory ranges in step with the ones the refresh job writes.
 ///
 /// The job stamps `mf:agents:ranges:refreshed_at` in Redis when it finishes, so
@@ -692,5 +709,20 @@ async fn shutdown_signal() {
     tokio::select! {
         () = ctrl_c => tracing::info!("SIGINT received"),
         () = terminate => tracing::info!("SIGTERM received"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_upgrade_that_adds_an_operator_is_noticed() {
+        let mut store = RangeStore::new();
+        for def in micaforge_agents::catalog::verifiable() {
+            assert!(lacks_a_published_list(&store), "{} is missing", def.slug);
+            store.insert(def.slug, vec!["192.0.2.0/24".parse().unwrap()]);
+        }
+        assert!(!lacks_a_published_list(&store));
     }
 }

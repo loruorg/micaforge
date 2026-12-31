@@ -19,7 +19,7 @@ column stores `1` for the first and `0` for the other two.
 | `failed` | The operator publishes ranges, and this address is not in them. Someone is using the name without the addresses. |
 | `unknown` | Nothing to check against: the operator publishes nothing, or the ranges have not been fetched. |
 
-`unknown` does not mean failed. Most operators publish nothing, so their traffic cannot be
+`unknown` does not mean failed. The traffic of an operator that publishes nothing cannot be
 checked.
 
 ## The proof
@@ -27,8 +27,10 @@ checked.
 The page of each [AI crawler](/ai-crawlers/) links the list of its operator, when there is one.
 
 Several operators serve a machine-readable document listing the CIDRs their crawlers fetch
-from: OpenAI, Anthropic, Google, Microsoft and others do. A source address inside one of
-those ranges is proof. The catalog carries the URL of each document, so you can read it.
+from: OpenAI, Anthropic, Perplexity, Google, Microsoft, Apple, Amazon, Mistral, DuckDuckGo
+and Common Crawl do. ByteDance and Meta give none on their crawler pages. A source address
+inside one of those ranges is proof. The catalog carries the URL of each document, so you can
+read it.
 
 Some operators document a hostname suffix instead. Micaforge does not look up hostnames, so
 those fetches stay `unknown`.
@@ -36,8 +38,9 @@ those fetches stay `unknown`.
 ## Where the ranges come from
 
 A background job downloads each operator's document about ten minutes after the first start,
-then every 12 hours. Until it has run, every fetch is `unknown`. The requests go to the
-operators' own servers and carry nothing about your traffic.
+then every 12 hours. It also runs after an upgrade that adds an operator. Until it has run,
+every fetch is `unknown`. The requests go to the operators' own servers and carry nothing
+about your traffic.
 
 ## Reading it
 
@@ -54,6 +57,7 @@ The address is outside the ranges that operator published at the time of the che
 be a scraper that uses a crawler's name. It can also be:
 
 - a range the operator added and has not published yet
+- a fetch stored before Micaforge checked the list of that operator
 - a fetch through a proxy or a CDN that rewrote the source address
 - your own log recording your proxy's address rather than the client's, in which case every
   check fails until you log `X-Forwarded-For`

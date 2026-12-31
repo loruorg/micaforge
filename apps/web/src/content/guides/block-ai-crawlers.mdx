@@ -29,9 +29,10 @@ Block by what a crawler does. These are the names for `robots.txt`, grouped by p
 | Perplexity | | [`PerplexityBot`](/ai-crawlers/perplexitybot/) | [`Perplexity-User`](/ai-crawlers/perplexity-user/) |
 | Google | [`Google-Extended`](/ai-crawlers/google-extended/) | `Googlebot` | `Google-CloudVertexBot` |
 | Apple | [`Applebot-Extended`](/ai-crawlers/applebot-extended/) | `Applebot` | |
-| Meta | [`meta-externalagent`](/ai-crawlers/meta-externalagent/), `FacebookBot` | | `meta-externalfetcher` |
+| Meta | [`meta-externalagent`](/ai-crawlers/meta-externalagent/), `FacebookBot` | `meta-webindexer` | `meta-externalfetcher` |
 | Amazon | [`Amazonbot`](/ai-crawlers/amazonbot/) | `Amzn-SearchBot` | `Amzn-User` |
-| Others | [`CCBot`](/ai-crawlers/ccbot/), [`Bytespider`](/ai-crawlers/bytespider/), `cohere-training-data-crawler`, `AI2Bot`, `Diffbot` | `YouBot` | [`MistralAI-User`](/ai-crawlers/mistralai-user/), [`DuckAssistBot`](/ai-crawlers/duckassistbot/), `cohere-ai` |
+| Mistral | `MistralAI-Training` | `MistralAI-Index` | [`MistralAI-User`](/ai-crawlers/mistralai-user/) |
+| Others | [`CCBot`](/ai-crawlers/ccbot/), [`Bytespider`](/ai-crawlers/bytespider/), `cohere-training-data-crawler`, `AI2Bot`, `Diffbot` | `YouBot` | [`DuckAssistBot`](/ai-crawlers/duckassistbot/), `cohere-ai` |
 
 Other sites have made the same choice: in [our survey](/research/ai-crawlers-robots-txt/), most sites that
 block GPTBot leave OAI-SearchBot open.
@@ -122,7 +123,8 @@ before your change keep the old verdict.
 
 The panel **What crawlers actually did** lists every crawler that fetched the site in the
 period. For each one it shows the rule your `robots.txt` gives it, its **Fetches**, and
-how many were **Against rule**. Select a row to highlight that crawler's rule in the file.
+how many were **Against rule**. A fetch of `/robots.txt` itself is never against a rule.
+Select a row to highlight that crawler's rule in the file.
 
 The panel **Fetched anyway** lists the paths a crawler fetched that its own rule
 disallows. Micaforge lists a crawler there only when the fetch came from an address the

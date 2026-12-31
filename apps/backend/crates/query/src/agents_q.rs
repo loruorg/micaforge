@@ -220,16 +220,16 @@ pub struct AgentBreakdownRow {
 pub enum Verification {
     /// Some of its fetches came from the operator's published addresses.
     Verified,
-    /// The operator publishes no addresses or reverse-DNS names, so the claim
-    /// cannot be checked.
+    /// The operator publishes no addresses, so the claim cannot be checked. A
+    /// reverse-DNS name alone does not count: nothing here looks host names up.
     Unverified,
-    /// The operator can be checked and none of the fetches passed.
+    /// The operator publishes addresses and none of the fetches matched one.
     Failed,
 }
 
 impl Verification {
     /// Read a crawler's verified share, 0 to 100, against whether its operator
-    /// gives any way to check it: published ranges or a reverse-DNS suffix.
+    /// publishes the ranges to check it with.
     pub fn read(checkable: bool, verified_pct: f64) -> Self {
         if verified_pct > 0.0 {
             Verification::Verified
@@ -261,10 +261,7 @@ fn enrich_from_catalog(dimension: &str, row: &mut AgentBreakdownRow) {
         Some(micaforge_agents::catalog::purpose_display(def.purpose.as_str()).to_string());
     row.docs_url = def.docs_url.map(str::to_string);
     row.respects_robots = Some(def.respects_robots);
-    row.verified = Some(Verification::read(
-        def.publishes_ranges() || !def.rdns_suffixes.is_empty(),
-        row.verified_pct,
-    ));
+    row.verified = Some(Verification::read(def.publishes_ranges(), row.verified_pct));
 }
 
 #[derive(Debug, Row, Deserialize)]

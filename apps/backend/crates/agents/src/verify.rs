@@ -431,7 +431,7 @@ pub fn parse_ip(raw: &str) -> Option<IpAddr> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::find_by_slug;
+    use crate::catalog::{find_by_slug, find_by_ua};
 
     fn net(s: &str) -> IpNet {
         IpNet::from_str(s).unwrap()
@@ -525,6 +525,48 @@ mod tests {
         }"#;
         let ranges = parse_range_document(body).unwrap();
         assert_eq!(ranges.len(), 2);
+    }
+
+    /// From the user agent and the address of a request to the verdict, with the
+    /// document at <https://claude.com/crawling/bots.json>, cut to three entries.
+    #[test]
+    fn a_request_from_a_published_claudebot_address_is_verified() {
+        const DOCUMENT: &str = r#"{
+            "creationTime": "2026-12-19T23:26:35Z",
+            "prefixes": [
+                { "ipv4Prefix": "216.73.216.0/22" },
+                { "ipv4Prefix": "34.162.230.222/32" },
+                { "ipv4Prefix": "34.162.244.71/32" }
+            ]
+        }"#;
+        for (ua, slug) in [
+            ("Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)", "claudebot"),
+            ("Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)", "claude-user"),
+            ("Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +claudebot@anthropic.com)", "claude-searchbot"),
+        ] {
+            let def = find_by_ua(ua).unwrap();
+            assert_eq!(def.slug, slug);
+            assert_eq!(def.ip_ranges_url, Some("https://claude.com/crawling/bots.json"));
+
+            let mut store = RangeStore::new();
+            store.insert(def.slug, parse_range_document(DOCUMENT).unwrap());
+            let verify = |addr: &str| store.verify(def.slug, parse_ip(addr).unwrap());
+            assert_eq!(verify("216.73.216.14").as_u8(), 1);
+            assert_eq!(verify("34.162.230.222"), Verification::Verified);
+            // The name without the address.
+            assert_eq!(verify("203.0.113.9"), Verification::Failed);
+        }
+    }
+
+    /// Amazon writes whole addresses, with no prefix length, under the same key.
+    #[test]
+    fn a_document_of_bare_addresses_parses() {
+        let body =
+            r#"{"prefixes":[{"ipv4Prefix":"100.24.149.244"},{"ipv4Prefix":"100.24.167.60"}]}"#;
+        assert_eq!(
+            parse_range_document(body).unwrap(),
+            vec![net("100.24.149.244/32"), net("100.24.167.60/32")]
+        );
     }
 
     #[test]

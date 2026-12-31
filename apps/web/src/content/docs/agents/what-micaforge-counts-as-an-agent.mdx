@@ -24,7 +24,7 @@ row in the agent report.
 ## Named, from a catalog
 
 A client is an agent when its user agent carries a product token from the compiled-in
-catalog: 54 entries at the time of writing, each with a slug, the operator behind it,
+catalog: 60 entries, each with a slug, the operator behind it,
 what the fetch is for, the operator's own documentation link, and their published IP
 ranges or reverse-DNS suffixes where those exist.
 
@@ -52,9 +52,9 @@ different consequences for you, so each agent has a purpose.
 | --- | --- | --- |
 | `training` | Bulk collection for a corpus | GPTBot, ClaudeBot, CCBot, Bytespider |
 | `rag` | Fetched to ground an answer, usually while someone waits | ChatGPT-User, Claude-User, Perplexity-User |
-| `search` | Building a search or answer index | OAI-SearchBot, PerplexityBot, Googlebot, Applebot |
+| `search` | Building a search or answer index | OAI-SearchBot, Claude-SearchBot, PerplexityBot, Googlebot |
 | `preview` | Rendering a link unfurl | Slackbot, Discordbot, Twitterbot |
-| `eval` | Benchmarking, evaluation, one-off research | GoogleOther, Google-InspectionTool |
+| `eval` | Benchmarking, evaluation, one-off research | GoogleOther, OAI-AdsBot |
 | `unknown` | Named, but the operator has not said what for | SemrushBot, AhrefsBot |
 
 Operators run several agents with different jobs, so each agent is reported on its own. If

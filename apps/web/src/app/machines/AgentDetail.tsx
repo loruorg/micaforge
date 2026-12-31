@@ -523,7 +523,7 @@ export function AgentDetail({
               {agent.verified === "verified"
                 ? `${pct((agent.verified_pct ?? 0) / 100)} of fetches came from the operator's published addresses`
                 : agent.verified === "failed"
-                  ? "No fetch came from an address the operator publishes"
+                  ? "No fetch in this period was verified against the operator's published addresses"
                   : "The operator publishes no addresses to check against"}
             </dd>
             <dt>Your robots.txt</dt>
