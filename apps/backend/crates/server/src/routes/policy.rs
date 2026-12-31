@@ -36,7 +36,7 @@ use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use micaforge_agents::catalog::{AgentDef, CATALOG};
 use micaforge_agents::{policy as agent_policy, LlmsTxt, PolicyReport, Robots};
-use micaforge_core::{Error, QueryEnvelope, Table};
+use micaforge_core::{Error, QueryEnvelope, Table, ROBOTS_ALLOWED};
 use micaforge_query::exec::{fetch_all, fetch_optional, ms_to_opt_dt};
 use micaforge_query::sql::{millis, scope_predicate};
 use micaforge_store::models::catalog as policy_store;
@@ -414,7 +414,7 @@ struct ViolationTotalsRow {
 /// Shared with the MCP tool of the same name, so an agent asking the question
 /// and a person reading the screen get the same rows from the same statement.
 ///
-/// The predicate is `robots_allowed = 0` — the value recorded on the fetch
+/// The predicate is [`ROBOTS_ALLOWED`]` = 0` — the value recorded on the fetch
 /// itself, at the moment it happened, against the file that was in force then.
 /// Re-deciding it now against today's `robots.txt` would report violations of a
 /// rule that did not exist yet.
@@ -431,7 +431,7 @@ pub(super) async fn violations_report(
   toUInt64(uniq(agent_id)) AS agents,
   toUInt64(uniq(pathname)) AS paths
 FROM agent_events
-WHERE {scope} AND robots_allowed = 0"
+WHERE {scope} AND {ROBOTS_ALLOWED} = 0"
     );
     let summary = fetch_optional::<ViolationTotalsRow>(
         &st.ch,
@@ -452,7 +452,7 @@ WHERE {scope} AND robots_allowed = 0"
   {first} AS first_seen_ms,
   {last} AS last_seen_ms
 FROM agent_events
-WHERE {scope} AND robots_allowed = 0
+WHERE {scope} AND {ROBOTS_ALLOWED} = 0
 GROUP BY agent_id, pathname
 ORDER BY fetches DESC, agent_id ASC, pathname ASC
 LIMIT {limit} OFFSET {offset}",

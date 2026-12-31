@@ -611,6 +611,14 @@ const FORMAT_EXPR: &str = r"multiIf(
     OR match(lower(pathname), '(\\.html{0,1}|/[^/.]*)$'), 'html',
   'other')";
 
+/// The robots.txt verdict on an agent fetch: `-1`, `0` or `1`.
+///
+/// `/robots.txt` is allowed whatever the rules say (RFC 9309 §2.2.2), and ingest
+/// records it so. Rows stored by an earlier version can hold a `0` for it, so
+/// every report reads the verdict through this and none reads the bare column.
+pub const ROBOTS_ALLOWED: &str =
+    "toInt8(if(robots_allowed = 0 AND pathname = '/robots.txt', 1, robots_allowed))";
+
 /// `column` with the value cleared on an `internal` hit, whose referrer is the
 /// site itself.
 pub fn internal_masked(column: &str) -> String {
@@ -792,6 +800,7 @@ impl Dimension {
             Dimension::Goal => ("event_name".to_string(), Vec::new()),
 
             Dimension::Format => (FORMAT_EXPR.to_string(), Vec::new()),
+            Dimension::RobotsAllowed => (ROBOTS_ALLOWED.to_string(), Vec::new()),
 
             // A hit from the site's own pages is navigation, not acquisition:
             // its referrer is the site itself, so it names no source. Rows
@@ -1769,6 +1778,14 @@ mod tests {
             assert!(expr.contains(&format!("'{format}'")), "{format}");
         }
         assert_eq!(Dimension::Format.table(), Table::AgentEvents);
+    }
+
+    #[test]
+    fn a_filter_on_the_robots_verdict_never_blames_a_read_of_robots_txt() {
+        let (expr, params) = Dimension::RobotsAllowed.column_expr();
+        assert_eq!(expr, ROBOTS_ALLOWED);
+        assert!(!expr.contains('?'));
+        assert!(params.is_empty());
     }
 
     /// Every dimension the contract lists must parse, round-trip, and produce a

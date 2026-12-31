@@ -259,6 +259,17 @@ Allow: /
     }
 
     #[test]
+    fn reading_robots_txt_never_breaks_a_rule() {
+        let robots = robots::parse("User-agent: *\nDisallow: /\n");
+        for def in CATALOG {
+            let (allowed, _) = evaluate(&robots, None, def, "/robots.txt");
+            assert!(!is_violation(allowed), "{}", def.slug);
+            assert_eq!(robots_allowed_flag(allowed), 1, "{}", def.slug);
+            assert!(is_violation(evaluate(&robots, None, def, "/").0));
+        }
+    }
+
+    #[test]
     fn a_robots_token_only_agent_is_still_evaluated() {
         // Google-Extended never sends a request, but a site's opt-out of
         // training is exactly what the policy screen exists to show.

@@ -110,8 +110,14 @@ impl Group {
     ///
     /// `path` should carry the query string when there is one, because a rule
     /// like `Disallow: /*?` is written to match on it.
+    ///
+    /// `/robots.txt` itself is always allowed (RFC 9309 §2.2.2): a crawler has
+    /// to read the file to obey it.
     pub fn allows(&self, path: &str) -> bool {
         let target = normalize_path(path);
+        if target.split('?').next() == Some("/robots.txt") {
+            return true;
+        }
         let mut best: Option<(usize, bool)> = None;
 
         for rule in &self.rules {
@@ -683,6 +689,17 @@ mod tests {
         assert!(!robots.allows("x", "/private"));
         assert_eq!(robots.sitemaps.len(), 2);
         assert_eq!(robots.sitemaps[0], "https://example.com/sitemap.xml");
+    }
+
+    #[test]
+    fn robots_txt_is_allowed_whatever_the_rules_say() {
+        let robots = parse("User-agent: *\nDisallow: /\nDisallow: /robots.txt\n");
+        assert!(robots.allows("GPTBot", "/robots.txt"));
+        assert!(robots.allows("GPTBot", "/robots.txt?v=2"));
+        assert!(robots.allows("GPTBot", "https://example.com/robots.txt"));
+        // Only the file at the root is the one a crawler obeys.
+        assert!(!robots.allows("GPTBot", "/docs/robots.txt"));
+        assert!(!robots.allows("GPTBot", "/robots.txt.html"));
     }
 
     #[test]

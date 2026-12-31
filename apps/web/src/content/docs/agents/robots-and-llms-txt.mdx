@@ -86,6 +86,9 @@ API: `GET /api/agents/breakdown?dimension=format`, or a filter such as
 A violation is a fetch of a path your site disallowed. An unverified fetch is not one, and
 neither is an operator who does not say whether they obey `robots.txt`.
 
+A fetch of `/robots.txt` never counts against a rule, even with `Disallow: /`. A crawler has
+to read the file to obey it.
+
 A site with no `robots.txt`, or one whose file never mentions this agent and has no `*`
 group, has no policy for it. Micaforge reports that as `-1`, not as allowed.
 

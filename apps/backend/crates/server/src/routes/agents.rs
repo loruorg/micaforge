@@ -37,7 +37,7 @@ use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use micaforge_agents::catalog::{AgentDef, CATALOG};
 use micaforge_agents::{llms_txt, policy as agent_policy, robots, LlmsTxt, Robots};
-use micaforge_core::{Audience, Dimension, Error, QueryEnvelope, Table};
+use micaforge_core::{Audience, Dimension, Error, QueryEnvelope, Table, ROBOTS_ALLOWED};
 use micaforge_query::agents_q;
 use micaforge_query::exec::{fetch_all, ms_to_opt_dt};
 use micaforge_query::sql::{millis, scope_predicate};
@@ -176,10 +176,10 @@ pub(super) async fn observations(
   toUInt64(countIf(verified = 1)) AS verified_fetches,
   toUInt64(uniq(pathname)) AS unique_paths,
   toUInt64(sum(bytes)) AS bytes,
-  toUInt64(countIf(robots_allowed = 1)) AS allowed_fetches,
-  toUInt64(countIf(robots_allowed = 0)) AS disallowed_fetches,
-  toUInt64(countIf(robots_allowed = 0 AND verified = 1)) AS verified_disallowed_fetches,
-  toUInt64(countIf(robots_allowed = -1)) AS unstated_fetches,
+  toUInt64(countIf({ROBOTS_ALLOWED} = 1)) AS allowed_fetches,
+  toUInt64(countIf({ROBOTS_ALLOWED} = 0)) AS disallowed_fetches,
+  toUInt64(countIf({ROBOTS_ALLOWED} = 0 AND verified = 1)) AS verified_disallowed_fetches,
+  toUInt64(countIf({ROBOTS_ALLOWED} = -1)) AS unstated_fetches,
   toUInt64(countIf(llms_listed = 1)) AS llms_listed_fetches,
   toUInt64(countIf(conditional = 1)) AS conditional_fetches,
   {first} AS first_seen_ms,
@@ -636,6 +636,58 @@ mod tests {
             ..unverified.clone()
         };
         assert_eq!(Compliance::read(&verified), Compliance::Violation);
+    }
+
+    /// A row stored before ingest allowed `/robots.txt` still says 0 for it.
+    #[tokio::test]
+    #[ignore = "needs a ClickHouse server"]
+    async fn a_stored_read_of_robots_txt_is_not_counted_against_the_rule() {
+        use crate::routes::flags::tests::{drop_clickhouse, live_clickhouse};
+        use chrono::{Duration, Utc};
+        use micaforge_core::TimeRange;
+        use micaforge_store::ch::AgentEventRow;
+
+        let ch = live_clickhouse().await;
+        let fetch = |path: &str| AgentEventRow {
+            site_id: 7,
+            timestamp: Utc::now(),
+            agent_id: "claudebot".into(),
+            verified: 1,
+            pathname: path.into(),
+            robots_allowed: 0,
+            ..AgentEventRow::default()
+        };
+        let mut insert = ch
+            .client()
+            .insert::<AgentEventRow>("agent_events")
+            .await
+            .unwrap();
+        for path in ["/robots.txt", "/robots.txt", "/private"] {
+            insert.write(&fetch(path)).await.unwrap();
+        }
+        insert.end().await.unwrap();
+
+        let end = Utc::now() + Duration::minutes(1);
+        let mut env = QueryEnvelope::new(
+            7,
+            TimeRange::new(end - Duration::hours(1), end, chrono_tz::UTC),
+        );
+        env.audience = Audience::Agent;
+        let seen = observations(&ch, &env).await.unwrap();
+        let claudebot = &seen["claudebot"];
+        assert_eq!(claudebot.fetches, 3);
+        assert_eq!(claudebot.allowed_fetches, 2);
+        assert_eq!(claudebot.disallowed_fetches, 1);
+        assert_eq!(claudebot.verified_disallowed_fetches, 1);
+
+        env.filters = serde_json::from_value(serde_json::json!({
+            "filters": [{ "dimension": "robots_allowed", "op": "is", "value": 0 }],
+        }))
+        .unwrap();
+        let against = observations(&ch, &env).await.unwrap();
+        assert_eq!(against["claudebot"].fetches, 1);
+
+        drop_clickhouse(&ch).await;
     }
 
     #[test]
