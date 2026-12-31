@@ -283,7 +283,7 @@ function AgentSheet({
           render: (r) => {
             const s = robotsState(r.robots_allowed);
             return (
-              <span className="mf-flag" data-tone={s === "allowed" ? "allow" : s === "disallowed" ? "deny" : "none"}>
+              <span className="mf-ruling" data-tone={s === "allowed" ? "allow" : s === "disallowed" ? "deny" : "none"}>
                 {s === "allowed" ? <IconCheck size={12} /> : s === "disallowed" ? <IconClose size={12} /> : null}
                 {robotsWord(s)}
               </span>

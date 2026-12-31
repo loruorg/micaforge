@@ -534,18 +534,18 @@
 .mf-panel--bank > .mf-verdicts:last-child { border-bottom: 0; }
 .mf-wedge .mf-panel > .mf-finding:first-child { border-top: 0; }
 
-/* ── an allow / deny / no-rule flag ──────────────────────────────────────
+/* ── an allow / deny / no-rule ruling ────────────────────────────────────
    Tone plus a drawn mark, so the answer never rests on colour alone. */
 
-.mf-flag {
+.mf-ruling {
   display: inline-flex;
   align-items: center;
   gap: var(--mf-2);
   white-space: nowrap;
   color: var(--mf-ink-2);
 }
-.mf-flag[data-tone="deny"] { color: var(--mf-danger); }
-.mf-flag[data-tone="none"] { color: var(--mf-ink-3); }
+.mf-ruling[data-tone="deny"] { color: var(--mf-danger); }
+.mf-ruling[data-tone="none"] { color: var(--mf-ink-3); }
 
 /* ── a change figure ─────────────────────────────────────────────────────
    The sign carries the direction, so the meaning survives with no colour. */
