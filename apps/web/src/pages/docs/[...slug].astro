@@ -21,8 +21,10 @@ export const getStaticPaths = (async () => {
 }) satisfies GetStaticPaths;
 
 const { entry } = Astro.props;
-/** The examples of the manual work on each install, so they name no real one. */
-const namesExample = entry.data.group !== "self-hosting" && entry.body?.includes("https://analytics.example.com");
+/** The examples of the manual work on each install, so they name no real one. A page that gives the hosted address needs no note. */
+const names = (address: string) => entry.body?.includes(address);
+const namesExample =
+  entry.data.group !== "self-hosting" && names("https://analytics.example.com") && !names("https://api.micaforge.com");
 const { Content, headings } = await render(entry);
 const path = docHref(entry.id);
 const group = DOC_GROUPS.find((g) => g.key === entry.data.group);
