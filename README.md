@@ -1,5 +1,7 @@
 # Micaforge
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-loruorg-micaforge-c0b62dda/badge.svg)](https://www.tensorblock.co/mcp/servers/github-loruorg-micaforge-c0b62dda)
+
 Open-source, cookieless web and product analytics that counts AI crawlers and AI answers
 next to your human visitors.
 
